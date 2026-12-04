@@ -1,7 +1,7 @@
 # Stage 1 — Environment and MCP Bootstrap
 
 Date: 2026-12-04  
-Status: **MCP protocol bootstrap PASS; repository commit pending local Git identity.**
+Status: **COMPLETE — protocol checks passed, two commits created, private GitHub repository synchronized.**
 
 ## 1. Environment verification
 
@@ -24,9 +24,9 @@ Node.js meets the official SDK v2 minimum of Node.js 20+. The current developmen
 
 - Initialized a separate Git repository at `C:\Users\evgeny\zone-mcp`.
 - Initial branch: `main`.
-- No remote has been configured.
-- Git local/global `user.name` and `user.email` were not configured at verification time.
-- No commit was created and no author identity was fabricated. The first commit is pending the user's preferred Git identity.
+- Private GitHub remote: `https://github.com/berkcoff/zone-mcp`; visibility verified as `PRIVATE`; default branch `main`; local `main` tracks `origin/main`.
+- Local Git identity configured: `kot-begem0t <berckof@gmail.com>`; no global identity settings changed.
+- Two commits were created using the owner-provided identity.
 - No broad `git add` operation was used.
 
 ## 3. Dependencies
@@ -88,13 +88,13 @@ system_info call: OK
 All OS capabilities remain disabled.
 ```
 
-## 6. Known blockers / remaining Stage 1 work
+## 6. Completion record
 
-1. Configure the user's preferred Git commit identity (local repo identity or global identity); then create the reviewed documentation baseline commit and implementation commit.
-2. Review exact staged paths before each commit; no blind add-all.
+1. Documentation baseline commit: `1f242e558448d22cfb43c033a87132f89fe83323`.
+2. MCP SDK v2 bootstrap commit: `791c1b38dfcf49c9f812b733b6c3a7eab1e9316d`.
 3. Optionally verify the prototype on a Windows 11 host before Windows-specific APIs are introduced.
-4. Stage 1 should be marked fully closed after commits and final clean Git status.
+4. Private GitHub repository: `https://github.com/berkcoff/zone-mcp`; visibility verified as `PRIVATE`; default branch `main`; local `main` tracks `origin/main`; working tree clean.
 
 ## 7. Gate
 
-The minimal MCP server/client protocol proof is complete. This does **not** authorize implementation or activation of filesystem, command, secret, process, desktop or Git tools. Stage 2 Security Engine remains the prerequisite for those capabilities.
+Validation: `npm run check` passed (typecheck, Vitest 1/1, build, MCP stdio handshake, tool discovery and invocation); `npm audit --omit=dev` reported 0 vulnerabilities. The minimal MCP server/client protocol proof is complete. This does **not** authorize implementation or activation of filesystem, command, secret, process, desktop or Git tools. Stage 2 Security Engine remains the prerequisite for those capabilities.

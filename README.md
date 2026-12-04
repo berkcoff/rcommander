@@ -2,7 +2,7 @@
 
 **Локальный MCP-сервер и Windows-агент для управляемой автоматизации Windows.**
 
-Статус: **Stage 0 complete; Stage 1 MCP bootstrap passed, Git commit pending identity configuration**  
+Статус: **Stage 0 complete; Stage 1 complete; private GitHub repository created and synchronized**
 Рабочий каталог: `C:\Users\evgeny\zone-mcp`  
 Основной клиент: ChatGPT (Secure MCP Tunnel, при наличии доступа к Custom MCP).  
 Целевая ОС: Windows 11 x64. Текущий dev-host: Windows 10 Pro build 19045 x64.  
@@ -47,7 +47,7 @@ Zone MCP не является оболочкой для неограничен�
 
 ## Статус разработки
 
-Stage 0 закрыт: документация проверена и исправлена. Stage 1: минимальный MCP server/client создан и проверен; первый Git commit ожидает настройки предпочитаемой Git identity. Файловые, командные, secret, process и desktop capabilities не регистрируются.
+Stage 0 is complete. Stage 1 is complete: MCP server/client bootstrap passed, two commits were created, and the private GitHub repository is synchronized. Filesystem, command, secret, process and desktop capabilities remain disabled.
 
 ## Проверенная среда
 

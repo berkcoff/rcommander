@@ -1,6 +1,6 @@
 # Zone MCP — Roadmap and Delivery Gates
 
-Status: Stage 0 reviewed and closed. Stage 1 protocol bootstrap passed; Git commits are pending local author identity configuration. No Windows automation, broad filesystem access or arbitrary command execution is enabled.
+Status: Stage 0 reviewed and closed. Stage 1 is complete: protocol bootstrap passed, two commits exist, and private GitHub repository berkcoff/zone-mcp is synchronized. No Windows automation, broad filesystem access or arbitrary command execution is enabled.
 
 ## Stage 0 — Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  
@@ -8,10 +8,10 @@ Deliverables: project folder, architecture, security model, tool catalog, module
 Exit evidence: docs cross-checked; actual host OS discrepancy recorded; SDK v2 package line and version verified; security approval semantics clarified.
 
 ## Stage 1 — Environment and minimal MCP bootstrap
-**Status: PROTOCOL BOOTSTRAP PASS; GIT COMMIT PENDING.**
+**Status: COMPLETE.**
 - Verified OS/build, Node/npm, PowerShell 7, Git and local project state.
-- Initialized separate Git repository on `main`; no remote configured.
-- Git identity is not configured; do not fabricate author identity. First commit is pending owner preference.
+- Initialized separate Git repository on `main`; created private GitHub remote `https://github.com/berkcoff/zone-mcp` and pushed `main`.
+- Local Git identity: `kot-begem0t <berckof@gmail.com>`; configured only in this repository.
 - Pinned official MCP SDK v2 server/client packages and build tooling.
 - Implemented a minimal server with one harmless diagnostic tool only.
 - Implemented a client using the official client SDK and stdio transport.
@@ -19,7 +19,9 @@ Exit evidence: docs cross-checked; actual host OS discrepancy recorded; SDK v2 p
 - Added typecheck/build/test scripts and generated package-lock.
 - No filesystem, command, secret, process, window, mouse or keyboard tools.
 **Completed checks:** typecheck, one Vitest test, build, real SDK client/server stdio smoke test, npm audit (0 vulnerabilities reported).  
-**Remaining exit:** owner Git identity; explicit-path staging/commit; final clean Git status.
+**Exit criteria met:** explicit-path staging; documentation and bootstrap commits created; checks passed; `main` synchronized with `origin/main`; working tree clean.
+
+Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baseline); 791c1b38dfcf49c9f812b733b6c3a7eab1e9316d (MCP SDK v2 bootstrap).
 
 ## Stage 2 — Security foundation
 - Implement config schema, deny-by-default policy engine, capability profiles.
