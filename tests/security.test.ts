@@ -84,6 +84,15 @@ describe('configuration schema', () => {
     expect(result.ok).toBe(true);
   });
 
+  it('accepts the loopback HTTP transport without changing the deny-by-default policy', () => {
+    const config = makeConfig({
+      server: { name: 'zone-mcp', transport: 'http', http: { host: '127.0.0.1', port: 32145 } }
+    });
+    const result = parseZoneConfig(config);
+    expect(result.ok).toBe(true);
+    expect(config.policy.defaultDecision).toBe('deny');
+  });
+
   it('rejects attempts to change defaultDecision to allow', () => {
     const config = makeConfig();
     const result = parseZoneConfig({

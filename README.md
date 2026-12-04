@@ -2,12 +2,12 @@
 
 **Локальный MCP-сервер и Windows-агент для управляемой автоматизации Windows.**
 
-Статус: **Stage 0 и Stage 1 завершены; Stage 2 Security Engine в работе**
+Статус: **Stage 0 и Stage 1 завершены; Stage 2 Security Engine: базовые механизмы реализованы, security gates открыты; T2 loopback HTTP host реализован**
 Рабочий каталог: `C:\Users\evgeny\zone-mcp`  
 Основной клиент: ChatGPT (Secure MCP Tunnel, при наличии доступа к Custom MCP).  
 Целевая ОС: Windows 11 x64. Текущий dev-host: Windows 10 Pro build 19045 x64.  
 Runtime: Node.js v26.13.1, npm 12.2.3, PowerShell 7.6.10, Git 2.56.1.  
-Протокол: MCP; stdio для локальной разработки/проверки, Secure MCP Tunnel для будущего приватного ChatGPT-подключения.
+Протокол: MCP; stdio для локальной разработки и Streamable HTTP на loopback для целевого Host; Secure MCP Tunnel — будущий приватный путь ChatGPT-подключения.
 
 ## Цель
 
@@ -33,6 +33,7 @@ Zone MCP не является оболочкой для неограничен�
 - [Устав проекта](docs/PROJECT_CHARTER.md)
 - [Архитектура системы](docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [Модель безопасности](docs/security/SECURITY_POLICY.md)
+- [OAuth Authorization для ChatGPT MCP](docs/security/OAUTH_AUTHORIZATION.md)
 - [Реализация Stage 2 Security Engine](docs/security/STAGE2_IMPLEMENTATION.md)
 - [Каталог MCP-инструментов](docs/specifications/MCP_TOOL_CATALOG.md)
 - [Спецификация модулей](docs/specifications/MODULE_SPECIFICATIONS.md)
@@ -48,7 +49,7 @@ Zone MCP не является оболочкой для неограничен�
 
 ## Статус разработки
 
-Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented and under verification. The MCP server still exposes only system_info; filesystem, command, secret, process, desktop, window, keyboard, mouse and Git capabilities remain disabled. Trusted owner-approval UX and OS-boundary hardening are still open.
+Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; security integration gates remain open. T2 adds a loopback-only Streamable HTTP entry point while preserving stdio. Both transports expose only system_info. The HTTP endpoint has no OAuth yet and must not be exposed through Secure MCP Tunnel or any non-loopback listener. Filesystem, command, secret, process, desktop, window, keyboard, mouse and Git capabilities remain disabled. Trusted owner-approval UX and OS-boundary hardening are still open.
 
 ## Проверенная среда
 
@@ -63,6 +64,7 @@ Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implem
 | Windows PowerShell | 5.1.19041.6456 |
 | Git | 2.56.1.windows.2 |
 | MCP server/client | 2.4.0 / 2.4.0 |
+| MCP Node adapter | 2.1.2 |
 
 Node.js 26 удовлетворяет опубликованному SDK требованию Node.js 20+. Наличие Windows 10 на dev-host не меняет утверждённую целевую платформу; Windows 11 compatibility остаётся отдельной проверкой.
 
@@ -71,6 +73,10 @@ Node.js 26 удовлетворяет опубликованному SDK тре�
 Официальный MCP TypeScript SDK v2 — основная ветка репозитория. Текущая проверенная npm-версия пакетов server/client — 2.4.0. Зафиксировать точные версии в package.json и package-lock.json. Обновления выполнять только отдельным изменением с тестами и проверкой release notes.
 
 
-### Local activation design
+### Local activation and OAuth boundaries
 
-The owner-approved ZM-012 authorization model and documentation-only PowerShell activation/IPC design are recorded in [Owner Authorization Modes](docs/security/OWNER_AUTHORIZATION_MODES.md) and [Local Activation Handoff and IPC Design](docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md). The design is not implemented; all OS capabilities remain disabled and the default approval channel remains deny-only.
+The owner-approved ZM-012 authorization model and local PowerShell activation/IPC design are recorded in [Owner Authorization Modes](docs/security/OWNER_AUTHORIZATION_MODES.md) and [Local Activation Handoff and IPC Design](docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md). OAuth 2.1 + PKCE is approved as the MCP user-authentication direction; the external Authorization Server / identity provider is not yet selected. Zone MCP acts as a Resource Server and does not issue tokens. The local activation channel is not implemented; all OS capabilities remain disabled and the default approval channel remains deny-only.
+
+### Local HTTP development endpoint
+
+Run `npm run build` and then `npm run start:http` to start the loopback-only endpoint at `http://127.0.0.1:32145/mcp`. Set `ZONE_MCP_HTTP_PORT` to choose another local port. The config schema accepts `stdio` and `http`, but the current startup entry points are selected explicitly and do not yet load the config file to choose a transport. This development endpoint has no OAuth yet, exposes only `system_info`, and must not be connected to Secure MCP Tunnel until the OAuth/resource-server and local endpoint security gates are closed.

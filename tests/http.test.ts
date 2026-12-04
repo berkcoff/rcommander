@@ -1,0 +1,116 @@
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import { once } from 'node:events';
+import { request as httpRequest } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createZoneMcpHttpHost } from '../src/http.js';
+
+describe('loopback Streamable HTTP host', () => {
+  let host: ReturnType<typeof createZoneMcpHttpHost> | undefined;
+
+  afterEach(async () => {
+    if (host) {
+      await host.close();
+      host = undefined;
+    }
+  });
+
+  async function startHost(): Promise<URL> {
+    host = createZoneMcpHttpHost(0);
+    host.server.listen(0, '127.0.0.1');
+    await once(host.server, 'listening');
+
+    const address = host.server.address() as AddressInfo;
+    expect(address.address).toBe('127.0.0.1');
+    return new URL(`http://127.0.0.1:${address.port}/mcp`);
+  }
+
+  function requestWithHostHeader(endpoint: URL, hostHeader: string): Promise<number> {
+    return new Promise((resolve, reject) => {
+      const request = httpRequest({
+        hostname: endpoint.hostname,
+        port: Number(endpoint.port),
+        path: endpoint.pathname,
+        method: 'POST',
+        headers: {
+          host: hostHeader,
+          'content-type': 'application/json'
+        }
+      }, (response) => {
+        response.resume();
+        response.once('end', () => resolve(response.statusCode ?? 0));
+      });
+
+      request.once('error', reject);
+      request.end('{}');
+    });
+  }
+
+  it('serves only system_info over the official Streamable HTTP client', async () => {
+    const endpoint = await startHost();
+    const client = new Client({
+      name: 'zone-mcp-http-test-client',
+      version: '0.1.0'
+    });
+    const transport = new StreamableHTTPClientTransport(endpoint);
+
+    try {
+      await client.connect(transport);
+
+      const listed = await client.listTools();
+      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info']);
+
+      const result = await client.callTool({
+        name: 'system_info',
+        arguments: {}
+      });
+      const textBlock = result.content.find((item) => item.type === 'text');
+      expect(textBlock?.type).toBe('text');
+
+      if (!textBlock || textBlock.type !== 'text') {
+        throw new Error('system_info did not return text content.');
+      }
+
+      const status = JSON.parse(textBlock.text) as {
+        status?: string;
+        service?: string;
+        capabilities?: Record<string, boolean>;
+      };
+
+      expect(status.status).toBe('ok');
+      expect(status.service).toBe('zone-mcp');
+      expect(status.capabilities).toBeDefined();
+      expect(Object.values(status.capabilities ?? {}).every((enabled) => enabled === false)).toBe(true);
+    } finally {
+      await client.close();
+    }
+  });
+
+  it('rejects browser requests with a non-local Origin header', async () => {
+    const endpoint = await startHost();
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        origin: 'https://untrusted.example',
+        'content-type': 'application/json'
+      },
+      body: '{}'
+    });
+
+    expect(response.status).toBe(403);
+  });
+
+  it('rejects an unexpected Host header', async () => {
+    const endpoint = await startHost();
+    const status = await requestWithHostHeader(endpoint, 'evil.example');
+
+    expect(status).toBe(403);
+  });
+
+  it('does not expose routes other than /mcp', async () => {
+    const endpoint = await startHost();
+    const response = await fetch(new URL('/admin', endpoint));
+
+    expect(response.status).toBe(404);
+  });
+});

@@ -1,6 +1,6 @@
 # Zone MCP — Roadmap and Delivery Gates
 
-Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; owner authorization modes are approved (ZM-012), but local activation/approval implementation and OS-boundary integration gates remain open. No operating-system access tools are registered or enabled.
+Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; T2 loopback Streamable HTTP host is implemented while OAuth provider selection, local activation/approval and OS-boundary integration gates remain open. Only system_info is registered; no operating-system access tools are enabled.
 
 ## Stage 0 — Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  
@@ -86,6 +86,27 @@ Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baselin
 
 Stage 2 security foundations block all write, command, desktop and secret capabilities. Stage 3 may be prototyped only after a read-only policy profile exists. Stage 9 can be tested independently with a minimal safe MCP server but does not authorize full capability activation.
 
+## OAuth integration gate — ZM-013
+
+**Status: PROTOCOL APPROVED; PROVIDER NOT SELECTED; IMPLEMENTATION BLOCKED ON PROVIDER.**
+- Use OAuth 2.1 Authorization Code + PKCE S256 for the ChatGPT custom MCP user-authentication flow.
+- Zone MCP is a Resource Server; an external Authorization Server / IdP authenticates the user and issues tokens.
+- Publish RFC 9728 Protected Resource Metadata and validate issuer, audience/resource, expiry, signature/introspection and scopes before any protected request.
+- ChatGPT custom MCP OAuth should use refresh tokens/offline access where the provider supports it.
+- Secure MCP Tunnel is transport only and does not provide verified end-user identity.
+- Official Sign in with ChatGPT identity-only integration is currently limited to selected commercial partners; the open-source ChatGPT plan-usage flow is separate and is not a generic identity provider.
+- Provider/eligibility decision: OD-AUTH-01. No OAuth route or token verifier is implemented yet.
+- Full details: `docs/security/OAUTH_AUTHORIZATION.md`.
+
+## OD-AUTH-01 — OAuth provider and ChatGPT identity
+
+**Status: OPEN.**
+- Select the external Authorization Server / identity provider required by ZM-013.
+- If the account displayed in the pairing UI must specifically be the user's ChatGPT account, verify eligibility for the official Sign in with ChatGPT identity integration before selecting it.
+- Do not label an external Microsoft/Google/GitHub identity as a ChatGPT identity.
+- Verify PKCE S256, refresh-token/offline-access support, issuer, resource audience, scopes, token format and browser callback behavior.
+- No OAuth implementation may claim a verified ChatGPT account until the selected provider returns a verifiable identity for that account.
+
 ## Progress reporting
 
 Each stage records: baseline commit, scope, files changed, tests run, evidence, known risks, deviations, owner decisions and next gate. Do not mark a stage complete based only on documentation or code compilation.
@@ -101,11 +122,13 @@ Each stage records: baseline commit, scope, files changed, tests run, evidence, 
 
 
 ## OD-ACT-01 — long-lived Host topology
-**Status: CLOSED AT TARGET-ARCHITECTURE LEVEL; IMPLEMENTATION NOT STARTED.**
+**Status: CLOSED AT TARGET-ARCHITECTURE LEVEL; T1 DOCUMENTATION GATE PASSED; T2 HTTP ENTRY POINT IMPLEMENTED.**
 - Target: one long-lived Zone MCP Host, loopback Streamable HTTP MCP endpoint, separate Secure MCP Tunnel client, and PowerShell Launcher attaching to that exact Host via local Activation Broker.
 - An already ChatGPT-connected Host remains unactivated until the owner runs the local Launcher and selects one of the three ZM-012 modes. Transport connectivity and reconnect never activate authorization.
 - Launcher attaches to the existing authoritative Host; starts the canonical Host only when none exists; ambiguous identity or multiple candidates fail closed. No parallel Host fallback and no consent inheritance across process restart.
 - Current stdio transport remains for local tests; it is not attachable by an independent PowerShell process and is not the target long-lived deployment topology.
 - Architecture record: docs/architecture/LONG_LIVED_HOST_TOPOLOGY.md.
-- First technical gate: verify official Secure MCP Tunnel client support for a local Streamable HTTP endpoint before implementing transport changes. If unsupported, stop and revisit topology.
-- No code, IPC, launcher, supervisor, UI, consent persistence or OS capability was implemented. Only system_info remains registered.
+- T1 documentation feasibility passed: official Secure MCP Tunnel documentation supports a private MCP server reachable over HTTP or stdio. The exact tunnel-client profile and live forwarding remain unverified.
+- T2 implemented: `src/http.ts` adds a Streamable HTTP entry point on `127.0.0.1` with Host/Origin validation and a 64 KiB request-body cap; `src/index.ts` retains stdio. The official SDK v2 handler is stateless per request; the Node Host process remains long-lived. Only `system_info` is exposed.
+- The HTTP endpoint has no OAuth and is a loopback-only development endpoint. Do not configure Secure MCP Tunnel to reach it until OAuth Resource Server verification and local endpoint security are implemented.
+- No supervisor, IPC, launcher, activation UI, consent persistence or OS capability has been implemented. Only system_info remains registered.

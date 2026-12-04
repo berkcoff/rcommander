@@ -74,7 +74,7 @@ export const ZoneConfigSchema = z.object({
   schemaVersion: z.literal(1),
   server: z.object({
     name: z.string().min(1).max(64),
-    transport: z.literal('stdio'),
+    transport: z.enum(['stdio', 'http']),
     http: z.object({
       host: z.literal('127.0.0.1'),
       port: z.number().int().min(0).max(65535)

@@ -144,6 +144,8 @@ Loopback is not a trust boundary by itself. The HTTP endpoint must require local
 
 The Host must additionally validate loopback binding, HTTP Host/Origin expectations as appropriate to the MCP transport, request size/time limits, and reject non-local peers. The exact credential mechanism and local ACL design remain implementation/security review gates.
 
+T2's current development endpoint deliberately has no client authentication because it exposes only the harmless `system_info` tool and binds to loopback. This is not a production or tunnel-ready endpoint; do not configure `tunnel-client` to reach it.
+
 The Activation Broker should use a separate local IPC channel (Named Pipes remain the preferred candidate) rather than reusing the MCP HTTP endpoint. Activation protocol messages must never be exposed to ChatGPT.
 
 ## 6. Startup, activation, and reconnect lifecycle
@@ -152,7 +154,7 @@ The Activation Broker should use a separate local IPC channel (Named Pipes remai
 
 1. Supervisor starts the single Host (or Host is already running).
 2. Host binds its loopback endpoint and publishes protected rendezvous metadata.
-3. Tunnel-client connects to that endpoint; ChatGPT may initialize an MCP session and discover harmless tools.
+3. Tunnel-client connects to that endpoint; ChatGPT may send MCP initialize/discovery requests and discover harmless tools. The current SDK v2.4.0 protocol path is stateless per request; do not assume a persistent MCP session ID.
 4. Host remains `HOST_UNACTIVATED`.
 5. Every protected operation is denied by the Security Engine.
 6. Owner manually runs `Start-ZoneMcp.ps1` in interactive PowerShell.
@@ -160,7 +162,7 @@ The Activation Broker should use a separate local IPC channel (Named Pipes remai
 8. Owner selects persistent full, current-session full, or restricted per-operation mode.
 9. The Host transitions its authorization state; the already-established ChatGPT MCP connection continues to target the same process.
 
-No ChatGPT reconnect is required if the tunnel and MCP transport maintain the same endpoint/session and the supported transport permits the server-side authorization state to change independently. If a particular tunnel implementation requires reconnect, it must reconnect to the same Host endpoint; reconnect does not itself activate or extend consent.
+No ChatGPT reconnect is required merely because the owner activates the Host, provided tunnel requests continue reaching the same Host endpoint. Under the current stateless SDK protocol path, each HTTP request is handled separately while Host-owned authorization state persists in the process. If a tunnel implementation requires reconnect, it must reconnect to the same Host endpoint; reconnect does not itself activate or extend consent.
 
 ### 6.2 No Host running
 
@@ -185,19 +187,21 @@ The Host is not considered activated merely because Launcher started it. Mode se
 
 - Reconnect is transport lifecycle only.
 - It cannot create, upgrade, resume without proof, or extend an authorization session.
-- A reconnect to the same Host may resume an MCP session only under the MCP transport's authenticated session semantics and a separately verified continuity policy.
-- Otherwise, the new MCP session is unactivated and protected operations deny.
+- Under the current stateless SDK protocol path, reconnect establishes transport reachability again; it does not resume a protocol session ID.
+- Any authorization state is checked from Host-owned activation generation and verified OAuth principal on each request. A reconnect cannot create, restore or extend authorization.
 - A tunnel-client must never silently spawn another Host as a fallback.
 
 ## 7. MCP session and authorization-session mapping
 
-The Host is process-singleton, but authorization still needs a precise client/session scope. Initial target policy:
-- One local owner activation applies to the Host's configured ChatGPT tunnel ingress and the MCP client sessions routed through that ingress, not to arbitrary local MCP clients.
+The Host is process-singleton, but authorization still needs a precise principal/session scope. The pinned MCP TypeScript SDK v2.4.0 exposes a stateless per-request handler for the current 2026-07-28 protocol revision; that revision does not use `Mcp-Session-Id`. The Node Host process remains long-lived, but `createMcpHandler` builds a fresh MCP server instance for each HTTP request.
+
+Consequences for Zone MCP:
+- Do not use `Mcp-Session-Id` or a ChatGPT conversation identifier as the authorization-session identity for the current protocol path.
+- Any owner activation and authorization-generation state must live in a Host-owned shared service, not in an individual per-request `McpServer` instance.
+- After OAuth is implemented, each request must carry a verified principal from the Resource Server boundary. Bind authorization state to the verified issuer + subject and the Host activation generation; do not infer identity from tunnel IDs or MCP arguments.
 - Local test clients and any additional tunnel/client ingress remain untrusted/unactivated unless separately enrolled by a future owner decision.
-- The Host derives transport/client identity from trusted server-side connection context, not MCP tool arguments.
-- Each MCP session receives a server-generated session context bound to Host instance ID, authenticated ingress identity and authorization generation.
 - A policy/consent change increments authorization generation. Requests created under an older generation are rechecked and cannot retain stale grants.
-- The exact mechanics for mapping MCP SDK session lifecycle and tunnel-client ingress identity must be verified against the pinned SDK and official tunnel-client capabilities before implementation.
+- The exact mapping between verified OAuth principal, configured tunnel ingress and ZM-012 session/full/restricted mode remains OD-ACT-02 / OD-ACT-07 and must be specified before those modes are implemented.
 
 This is a proposed default scope for architecture, not a new owner decision granting multi-client trust. If the tunnel cannot provide a reliable ingress identity, the Host must not treat all loopback clients as ChatGPT. The implementation must use a dedicated tunnel-facing endpoint/credential or keep additional clients denied.
 
@@ -224,8 +228,8 @@ No fallback may:
 
 ## 9. Target implementation sequence
 
-1. **T1 — Transport feasibility spike (no OS tools):** verify official Secure MCP Tunnel client support for a local Streamable HTTP endpoint and document the exact supported configuration. If unsupported, stop and revise topology rather than silently switching to stdio.
-2. **T2 — Host transport adapter:** add a Streamable HTTP entry point while retaining stdio for local tests. No OS tools; only `system_info`.
+1. **T1 — Transport feasibility spike (documentation gate PASSED):** current official Secure MCP Tunnel documentation supports forwarding to a private MCP server over HTTP or stdio. The exact tunnel-client profile and live forwarding are still unverified; validate them before tunnel setup.
+2. **T2 — Host transport adapter (IMPLEMENTED):** `src/http.ts` adds a Streamable HTTP entry point bound only to `127.0.0.1`; stdio remains for local tests. Host/Origin checks and a 64 KiB request-body cap are enabled. Only `system_info` is exposed. The HTTP endpoint has no OAuth and is not yet eligible for Secure MCP Tunnel.
 3. **T3 — Host supervisor and singleton:** implement single-instance lifecycle, protected rendezvous record, loopback-only binding and health/readiness separation.
 4. **T4 — Local endpoint authentication:** add narrowly scoped tunnel-client-to-Host authentication and negative tests; no activation privileges.
 5. **T5 — Activation Broker IPC:** implement separately after OD-ACT-02 through OD-ACT-08 contracts and security review are resolved.
@@ -253,6 +257,7 @@ Still open and not decided here:
 - OD-ACT-06: DPAPI consent record and revocation implementation details.
 - OD-ACT-07: final multi-client/ingress identity semantics.
 - OD-ACT-08: in-flight operation behavior during revocation/shutdown.
-- T1 transport feasibility: exact official tunnel-client support for the proposed local HTTP topology must be verified before implementation.
+- T1 documentation feasibility passed; exact tunnel-client profile and live forwarding remain unverified.
+- T2 loopback HTTP entry point is implemented, but OAuth and local endpoint authentication are not; do not expose this development endpoint through the tunnel.
 
 This document is an architecture decision record, not implementation authorization. All OS capabilities remain disabled; Stage 2 remains open.
