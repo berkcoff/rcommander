@@ -1,7 +1,7 @@
 # Stage 2 — Security Engine implementation record
 
 Date: 2026-12-04
-Status: **FOUNDATION IMPLEMENTED; TRUSTED APPROVAL UX AND OS-BOUNDARY HARDENING REMAIN OPEN.**
+Status: **FOUNDATION IMPLEMENTED; ZM-012 AUTHORIZATION MODEL APPROVED; LOCAL ACTIVATION/APPROVAL IMPLEMENTATION AND OS-BOUNDARY HARDENING REMAIN OPEN.**
 
 ## 1. Implemented code
 
@@ -40,7 +40,7 @@ The checked-in `config/default.example.json` contains empty profile/path/command
 
 ## 4. Open security gates (must be resolved before Stage 2 can close)
 
-1. Select and implement a genuinely trusted owner-verification channel (for example, a local confirmation UI with authenticated IPC). No production approval-channel implementation exists; the default is deny. The current challenge carries an opaque resource fingerprint and plan hash; the eventual trusted UI must display a human-verifiable target and exact effects from a trusted plan source.
+1. Implement the owner-approved ZM-012 authorization model: verified local interactive PowerShell activation; persistent full, session full, and restricted per-operation modes; local revocation; and the minimal Allow interaction. The model is selected, but no production activation/approval channel exists and the default remains deny. The owner has not approved a mandatory detailed operation-review window. Internal approvals must still be exact-scope and policy-bound.
 2. Establish the authenticated local principal from the host/agent boundary. A future MCP tool must never accept a self-asserted principal from client arguments.
 3. Enforce filesystem TOCTOU protection at actual handle-open time. The current path guard is preflight only; it cannot secure a later open by itself.
 4. Apply and verify restrictive Windows ACLs for config and audit paths. The current Node file mode is not proof of Windows ACL enforcement.
@@ -57,4 +57,8 @@ Stage 2 is not considered complete until the open gates above are closed and the
 
 ## 6. Next safe step
 
-Continue Stage 2 by designing the owner-verifiable local approval channel and authenticated principal boundary. Do not register OS-access tools or add active machine-specific allowlists before these gates pass.
+Translate the approved ZM-012 model into a technical design for the local PowerShell activation handoff, authenticated principal boundary, persistent-consent protection/revocation, session lifecycle, and minimal per-operation Allow channel. Do not register OS-access tools or add active machine-specific allowlists before these gates pass.
+
+## 7. Owner decision ZM-012
+
+The owner approved three independent modes: persistent full authorization until revoked or invalidated by a security-relevant policy change; full authorization for the current authorization session only; and restricted one-time approval for each protected operation. Protected operations remain denied until the owner explicitly launches/activates Zone MCP locally from an interactive PowerShell session. Remote MCP connectivity, tunnel reconnects, and an already-running remotely connected server do not satisfy this gate. Restricted mode uses a minimal local Allow interaction, not a mandatory detailed operation-review window. Full authorization remains limited by allowlists, Security Engine policy, Windows permissions, and all capability release gates. See `OWNER_AUTHORIZATION_MODES.md`.

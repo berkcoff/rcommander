@@ -1,6 +1,6 @@
 # Zone MCP — Roadmap and Delivery Gates
 
-Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; trusted approval UX and OS-boundary integration gates remain open. No operating-system access tools are registered or enabled.
+Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; owner authorization modes are approved (ZM-012), but local activation/approval implementation and OS-boundary integration gates remain open. No operating-system access tools are registered or enabled.
 
 ## Stage 0 — Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  

@@ -13,6 +13,15 @@
 | ZM-009 | System-secret access only after separate user agreement and explicit permission | OWNER APPROVED |
 | ZM-010 | Modular architecture, least privilege, audit, testing gates and separate repository | OWNER APPROVED |
 | ZM-011 | Trusted approval cannot be inferred from tool arguments/model text; separate owner-verifiable channel required | SECURITY REQUIREMENT |
+| ZM-012 | Three owner authorization modes: persistent full, full for current session, and restricted per-operation; protected operations require a verified local interactive PowerShell activation first | OWNER APPROVED |
+
+## ZM-012 — approved authorization model
+
+- The owner approved three independent modes: persistent full authorization (until revoked or invalidated by a security-relevant policy change), full authorization for the current authorization session, and restricted one-time approval per protected operation.
+- The owner requires explicit local interactive PowerShell launch/activation before protected operations are available. Remote MCP connectivity, tunnel reconnects, and an already-running remotely connected server do not satisfy this gate.
+- The restricted mode uses a minimal local Allow interaction rather than a mandatory detailed operation-review window; exact operation scope must still be bound internally and enforced by policy.
+- Full authorization remains limited to configured allowlists and enabled capabilities. It does not authorize secrets or capabilities that have not passed their release gates.
+- See `docs/security/OWNER_AUTHORIZATION_MODES.md`. This decision approves the model and design work, not capability activation or production approval-channel code.
 
 ## Verified environment facts
 
@@ -28,7 +37,7 @@
 - Whether Windows 11 becomes available as a separate test host before desktop automation release.
 - Exact allowlisted roots and operation rights for each root.
 - Whether the server and Windows Agent begin in one process or separate local process.
-- Owner-verifiable approval UX for secret and destructive operations.
+- Implementation details for the local activation handoff and minimal Allow interaction; dedicated secret/high-risk consent remains separately gated.
 - Secret provider(s) to support first (Credential Manager, DPAPI, environment injection, other).
 - Exact command profiles; no arbitrary shell until a separate reviewed decision.
 - Desktop automation library/API and packaging model.

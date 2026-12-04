@@ -39,7 +39,7 @@ A request must identify the exact provider/item/action, explain why the value is
 - Never write secret values to logs, telemetry, crash dumps, task output, screenshots, shell history, command-line arguments, config files or Git.
 - Use Windows Credential Manager / DPAPI or a supported secure provider where appropriate.
 - Redact secrets from stdout/stderr and error messages.
-- Do not persist approvals across sessions or reuse them for another secret/action.
+- Do not persist per-operation approval grants across sessions or reuse them for another secret/action. The separate persistent authorization-mode consent defined by ZM-012 is not a reusable per-operation approval and never covers system-secret access.
 - A user's prior general consent does not replace per-request approval for a new secret access.
 
 ## 4. Command execution
@@ -102,4 +102,8 @@ No write/delete/command/desktop/secret tools are enabled until the corresponding
 
 ## 11. Stage 2 implementation constraints
 
-The current Security Engine is a preflight authorization library, not an OS executor. Its path guard does not by itself close TOCTOU races; future filesystem operations must validate the opened handle/final object identity. The command guard only validates a named command profile and returns an argument vector; it never spawns a process. The default approval channel always denies, and no caller-provided boolean or plain object can substitute for a broker-issued single-use proof. Audit append failure denies authorization. The current hash chain is tamper-evident but not keyed/signed and Windows ACL enforcement remains unverified. No capability may be enabled until the Stage 2 implementation record's open gates are closed.
+The current Security Engine is a preflight authorization library, not an OS executor. Its path guard does not by itself close TOCTOU races; future filesystem operations must validate the opened handle/final object identity. The command guard only validates a named command profile and returns an argument vector; it never spawns a process. The default approval channel always denies, and no caller-provided boolean or plain object can substitute for a broker-issued single-use proof. Audit append failure denies authorization. The current hash chain is tamper-evident but not keyed/signed and Windows ACL enforcement remains unverified. ZM-012 defines the owner-approved authorization modes, but none is implemented yet; the local activation gate and approval channel remain fail-closed. No capability may be enabled until the Stage 2 implementation record's open gates are closed.
+
+## 12. Owner authorization modes (ZM-012)
+
+The owner approved three independent modes: persistent full authorization until revoked or invalidated by a security-relevant policy change; full authorization for the current authorization session only; and restricted one-time approval for each protected operation. Protected operations remain denied until the owner explicitly launches/activates Zone MCP locally from an interactive PowerShell session. Remote MCP connectivity, tunnel reconnects, and an already-running remotely connected server do not satisfy this gate. Restricted mode uses a minimal local Allow interaction rather than a mandatory detailed operation-review window. All modes remain limited by allowlists, Security Engine policy, Windows permissions, and capability release gates. Per-operation grants remain exact-scope, one-time, and non-reusable. Persistent authorization-mode consent never covers system-secret access. See `OWNER_AUTHORIZATION_MODES.md`.
