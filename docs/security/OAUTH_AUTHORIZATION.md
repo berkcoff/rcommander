@@ -65,7 +65,7 @@ Important separation:
 - Bind the account by validated issuer + subject (`iss` + `sub`) and retain the issued client ID/host association; email is display data, not the primary key.
 - A validated Sign in with ChatGPT identity token is for pairing identity. It is not automatically an access token for the Zone MCP resource in ZM-013.
 
-OpenAI publishes an open-source/local-app registration flow with a `127.0.0.1` callback and no client secret or partner API key. However, the same OpenAI documentation distinguishes identity-only integration (limited to selected commercial partners) from the open-source ChatGPT plan-usage route. Zone MCP's eligibility for identity-only use, especially while its repository is private, remains unverified. Do not request plan-usage scopes merely to work around this limitation; return to the owner if identity-only is unavailable.
+OpenAI publishes an open-source/local-app registration flow with a `127.0.0.1` callback and no client secret or partner API key. Its scope table separates identity scopes (`openid profile email`) from optional ChatGPT plan-usage scopes, and its recovery guidance allows retaining a valid ID token when plan usage was not granted. This makes identity-only local pairing a documented candidate; do not conflate it with the separate partner-limited commercial identity integration. Zone MCP's eligibility for this route, given the private repository and local personal deployment, still requires a controlled registration test. Do not request plan-usage scopes merely to obtain identity.
 
 ## 5. Separation from local owner authorization
 

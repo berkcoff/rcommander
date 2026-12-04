@@ -33,7 +33,7 @@
 - Secure MCP Tunnel remains transport only and does not establish a verified end-user identity.
 - The local PowerShell Launcher and ZM-012 owner authorization remain separate mandatory gates. OAuth login never activates Windows access.
 - The separate local pairing identity requirement is ZM-014. OpenAI now documents a Sign in with ChatGPT dynamic-client flow for open-source/local apps using a loopback callback on `127.0.0.1`; no public IP, public callback, partner API key or client secret is documented for that flow.
-- OpenAI also distinguishes identity-only availability (selected commercial partners) from its open-source ChatGPT plan-usage integration. Zone MCP's eligibility while the GitHub repository is private, and identity-only scope availability without plan-usage permissions, remain unverified.
+- OpenAI distinguishes the separate commercial identity integration (selected partners) from its open-source/local-app Sign in with ChatGPT route. The latter explicitly separates identity scopes (`openid profile email`) from optional plan-usage scopes and documents retaining a valid ID token when plan usage is not granted. This suggests an identity-only local pairing path without plan usage; actual eligibility for this private repository/local personal deployment still requires a controlled registration test.
 - Keep the Sign in with ChatGPT identity token separate from any bearer token used for the Zone MCP MCP resource. The two flows have different client roles, audiences and purposes.
 - Decision records: `docs/security/OAUTH_AUTHORIZATION.md` and `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
 - No OAuth provider, callback, authorization/token endpoint, browser page or token verifier is implemented yet.
@@ -111,7 +111,7 @@ Owner-approved decisions may be changed only by explicit owner instruction. Prop
 
 - **Status: OPEN.** ZM-013 MCP Resource Server token issuer/provider selection and ZM-014 Sign in with ChatGPT eligibility remain separate questions.
 - For ZM-014, OpenAI documents an open-source/local Sign in with ChatGPT flow using dynamic client registration and a loopback callback. See `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
-- Confirm whether the private `berkcoff/zone-mcp` repository/project qualifies for the open-source/local route and whether identity-only scopes (`openid profile email`) are available without ChatGPT plan-usage scopes.
-- Do not request plan-usage scopes solely to obtain identity. If identity-only is unavailable, return to the owner; do not substitute another IdP.
+- Run a controlled registration test for the local personal app using only identity scopes (`openid profile email`); verify that the private repository/project context is accepted and an ID token is returned without ChatGPT plan-usage scopes.
+- Do not request plan-usage scopes solely to obtain identity. If the registration flow rejects the project or requires plan-usage scopes, return to the owner; do not substitute another IdP.
 - Keep the local Sign in with ChatGPT identity token separate from ZM-013 MCP Resource Server access tokens.
 - No OAuth implementation may claim a verified ChatGPT account until an OpenAI-issued ID token has been validated against issuer, signature/JWKS, audience, expiry and nonce.

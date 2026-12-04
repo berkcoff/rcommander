@@ -1,6 +1,6 @@
 # ChatGPT Identity Pairing and Network Requirements
 
-Status: **Owner-approved requirement to verify the actual ChatGPT account; official local Sign in with ChatGPT flow documented; project eligibility and identity-only scope availability remain OPEN. Documentation/research only.**
+Status: **Owner-approved requirement to verify the actual ChatGPT account; official local Sign in with ChatGPT flow documented. OpenAI documents identity scopes separately from optional ChatGPT plan-usage scopes, including retaining identity when plan usage is not granted. Zone MCP's eligibility for the local/open-source route remains to be verified. Documentation/research only.**
 
 Research date: 2026-12-04.
 
@@ -77,19 +77,19 @@ The documented open-source flow specifies:
 
 The open-source guide also documents ChatGPT plan-usage scopes (`offline_access resource.invoke chatgpt.tokens.use.direct`). These are separate from identity scopes. Zone MCP's pairing requirement is identity only; it must not request ChatGPT plan-usage permissions unless the owner separately approves a distinct feature that needs them.
 
-## 5. Eligibility and identity-only caveat
+## 5. Eligibility and identity-only distinction
 
-OpenAI documentation describes two related but distinct availability statements:
+OpenAI documentation describes two related but distinct integration routes; do not collapse them into one availability statement:
 
-- The open-source/local-app integration documents a direct dynamic-client registration flow that returns a verifiable ChatGPT ID token and account identity. It is presented for open-source clients and personal projects running locally; it does not require a partner API key or client secret.
-- The OpenAI cookbook separately states that **identity-only** integration is currently offered to selected commercial partners, while the open-source integration supports ChatGPT plan usage and can return identity information as part of that flow.
+- The separate Sign in with ChatGPT identity integration for websites/commercial applications is described as limited to selected commercial partners.
+- The open-source/local-app Sign in with ChatGPT route documents identity scopes (`openid profile email`) separately from optional ChatGPT plan-usage scopes (`offline_access resource.invoke chatgpt.tokens.use.direct`). The registration guide's scope table explicitly separates these groups. The errors/recovery guide says that after a successful OAuth exchange, a valid ID token may be retained even when ChatGPT plan usage was not granted; plan usage remains disabled. This is strong documentary evidence that the local/open-source route can establish identity without enabling plan usage.
 
-Therefore, the published protocol and loopback callback are confirmed, but the following are **not yet proven for Zone MCP**:
-- whether a private GitHub repository/project qualifies for the open-source/local-app route;
-- whether OpenAI will allow Zone MCP to request only `openid profile email` without enabling ChatGPT plan usage;
-- whether the account/plan and workspace selected by the user meet current rollout/eligibility restrictions.
+This means the earlier assumption that all identity-only sign-in is necessarily partner-restricted was too broad. However, the following remain **not yet proven for Zone MCP**:
+- whether this project's private GitHub repository and personal/local deployment qualify for the open-source/local-app route;
+- whether the current OpenAI registration service accepts this app's dynamic client registration with identity scopes only;
+- whether account/workspace selection and applicable terms permit this particular local MCP use case.
 
-Do not claim unconditional approval or production eligibility. Before implementation, perform a controlled registration/eligibility check through the official OpenAI flow or obtain written confirmation from OpenAI. If identity-only is unavailable and plan-usage scopes would be required, stop and return to the owner; do not request extra scopes or silently substitute another identity provider.
+Do not claim unconditional approval or production eligibility until the actual registration path is tested or OpenAI confirms it. The eligibility test must request only `openid profile email`; do not request plan-usage scopes. If OpenAI rejects registration or requires additional scopes, stop and return to the owner; do not silently substitute another identity provider.
 
 ## 6. Host identity and account binding
 
@@ -113,8 +113,8 @@ The tunnel does not automatically tunnel the Authorization Server. The Sign in w
 
 Before coding the identity flow:
 
-1. Confirm project eligibility for the documented open-source/local-app route, taking the repository's current private visibility into account.
-2. Confirm identity-only scope availability without ChatGPT plan-usage scopes. If not available, return to the owner.
+1. Perform a controlled first-registration eligibility test for this local personal app, requesting only `openid profile email`; do not request ChatGPT plan-usage scopes.
+2. Confirm that OpenAI accepts the private-repository/local-use project context and that the browser flow returns a verifiable ID token without requiring plan-use permission. If not, return to the owner.
 3. Review the current OpenAI UI/branding and account/workspace consent requirements.
 4. Threat-model loopback callback binding, port selection, browser-launch behavior, state/nonce/PKCE lifecycle, callback race/replay, process ownership, token storage, refresh/revocation and account switching.
 5. Define protected storage for the issued client ID, host ID, validated identity and any retained tokens. Do not store credentials in the repository or ordinary JSON config.
@@ -125,6 +125,8 @@ This document records research and architecture constraints only. It does not au
 ## 9. Official references
 
 - OpenAI, Sign in with ChatGPT — Registration and sign-in (open-source client): https://developers.openai.com/siwc/token-sharing-open-source/sign-in
+- OpenAI, Sign in with ChatGPT Quickstart (identity-only scopes): https://developers.openai.com/siwc/quickstart
+- OpenAI, Sign in with ChatGPT errors and recovery (identity retained when plan use is not granted): https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery
 - OpenAI, Integrating Sign in with ChatGPT in your open-source app (2026-09-28): https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt
 - OpenAI, Secure MCP Tunnel: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
 - OpenAI, Authentication for ChatGPT MCP plugins: https://developers.openai.com/plugins/build/auth
