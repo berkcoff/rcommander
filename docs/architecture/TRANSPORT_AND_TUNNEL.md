@@ -42,6 +42,14 @@ Zone MCP server
 
 Secure MCP Tunnel has service-side limits and account/workspace permission requirements. It does not remove all external quotas. Current official documentation lists request-rate, serialized payload, queue and deadline limits; those are service protections, not guarantees. Verify current values before deployment.
 
+## Local Sign in with ChatGPT callback (ZM-014 research)
+
+OpenAI's documented open-source/local Sign in with ChatGPT flow uses a temporary HTTP loopback callback on `127.0.0.1` (fixed path, per-attempt port allowed after registration). It does not require a static public IP, public DNS, external HTTPS callback, inbound router port or a public listener on Home-PC. The local app must start the callback listener before launching the system browser and use the exact callback URI for that authorization attempt. This callback is separate from the MCP HTTP endpoint and must never be exposed through Secure MCP Tunnel.
+
+The local app still requires outbound HTTPS to OpenAI authorization/token/JWKS services. Separately, tunnel-client requires outbound HTTPS to `api.openai.com:443` (or `mtls.api.openai.com:443` with control-plane mTLS) and local reachability to the private MCP endpoint. See `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
+
+Project eligibility and identity-only scope availability remain open; the documented protocol is not proof that this private repository has been approved for the integration. No callback or identity code is implemented.
+
 ## ChatGPT access caveat
 
 Custom MCP availability and write-capability depend on the ChatGPT plan/workspace and current product support. The local Zone MCP server remains useful with other MCP clients even if ChatGPT Free cannot attach full write-capable custom servers. Do not make ChatGPT integration a blocker for core server development.

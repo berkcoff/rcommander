@@ -34,6 +34,7 @@ Zone MCP не является оболочкой для неограничен�
 - [Архитектура системы](docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [Модель безопасности](docs/security/SECURITY_POLICY.md)
 - [OAuth Authorization для ChatGPT MCP](docs/security/OAUTH_AUTHORIZATION.md)
+- [Идентификация ChatGPT и сетевые требования](docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md)
 - [Реализация Stage 2 Security Engine](docs/security/STAGE2_IMPLEMENTATION.md)
 - [Каталог MCP-инструментов](docs/specifications/MCP_TOOL_CATALOG.md)
 - [Спецификация модулей](docs/specifications/MODULE_SPECIFICATIONS.md)
@@ -75,7 +76,7 @@ Node.js 26 удовлетворяет опубликованному SDK тре�
 
 ### Local activation and OAuth boundaries
 
-The owner-approved ZM-012 authorization model and local PowerShell activation/IPC design are recorded in [Owner Authorization Modes](docs/security/OWNER_AUTHORIZATION_MODES.md) and [Local Activation Handoff and IPC Design](docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md). OAuth 2.1 + PKCE is approved as the MCP user-authentication direction; the external Authorization Server / identity provider is not yet selected. Zone MCP acts as a Resource Server and does not issue tokens. The local activation channel is not implemented; all OS capabilities remain disabled and the default approval channel remains deny-only.
+The owner-approved ZM-012 authorization model and local PowerShell activation/IPC design are recorded in [Owner Authorization Modes](docs/security/OWNER_AUTHORIZATION_MODES.md) and [Local Activation Handoff and IPC Design](docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md). ZM-013 covers OAuth 2.1 + PKCE for ChatGPT-to-MCP request authentication; ZM-014 requires the actual ChatGPT account to be verified for local pairing through an official OpenAI mechanism. OpenAI's documented local Sign in with ChatGPT flow uses a loopback callback; eligibility and identity-only scope availability remain open. The two token purposes must remain separate. Zone MCP acts as a Resource Server for MCP requests and does not issue those tokens. The local activation channel is not implemented; all OS capabilities remain disabled and the default approval channel remains deny-only.
 
 ### Local HTTP development endpoint
 

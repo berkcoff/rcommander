@@ -94,18 +94,21 @@ Stage 2 security foundations block all write, command, desktop and secret capabi
 - Publish RFC 9728 Protected Resource Metadata and validate issuer, audience/resource, expiry, signature/introspection and scopes before any protected request.
 - ChatGPT custom MCP OAuth should use refresh tokens/offline access where the provider supports it.
 - Secure MCP Tunnel is transport only and does not provide verified end-user identity.
-- Official Sign in with ChatGPT identity-only integration is currently limited to selected commercial partners; the open-source ChatGPT plan-usage flow is separate and is not a generic identity provider.
-- Provider/eligibility decision: OD-AUTH-01. No OAuth route or token verifier is implemented yet.
-- Full details: `docs/security/OAUTH_AUTHORIZATION.md`.
+- For local pairing identity (ZM-014), OpenAI documents an open-source/local Sign in with ChatGPT flow using dynamic client registration and an HTTP loopback callback on `127.0.0.1`; static public IP, public callback, public HTTPS endpoint, inbound port forwarding, partner API key and client secret are not required by that documented flow.
+- OpenAI separately states identity-only availability is limited to selected commercial partners, while the open-source route also documents ChatGPT plan-usage scopes. Zone MCP's eligibility as a currently private repository/project and identity-only scope availability without plan-usage permissions remain OPEN.
+- Keep the Sign in with ChatGPT pairing ID token separate from ZM-013 MCP Resource Server access tokens. Do not request plan-usage scopes just to obtain identity.
+- Provider/eligibility gate: OD-AUTH-01. No OAuth route, local callback, browser UI or token verifier is implemented.
+- Details: `docs/security/OAUTH_AUTHORIZATION.md` and `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
 
 ## OD-AUTH-01 — OAuth provider and ChatGPT identity
 
-**Status: OPEN.**
-- Select the external Authorization Server / identity provider required by ZM-013.
-- If the account displayed in the pairing UI must specifically be the user's ChatGPT account, verify eligibility for the official Sign in with ChatGPT identity integration before selecting it.
-- Do not label an external Microsoft/Google/GitHub identity as a ChatGPT identity.
-- Verify PKCE S256, refresh-token/offline-access support, issuer, resource audience, scopes, token format and browser callback behavior.
-- No OAuth implementation may claim a verified ChatGPT account until the selected provider returns a verifiable identity for that account.
+**Status: OPEN — protocol research updated; eligibility and identity-only scope unresolved.**
+- ZM-013 covers ChatGPT-to-MCP Resource Server access-token validation; ZM-014 covers local Sign in with ChatGPT account pairing. These are separate OAuth/OIDC flows with distinct audiences and purposes.
+- OpenAI's documented open-source/local Sign in with ChatGPT flow uses dynamic client registration, PKCE S256, state/nonce, a stable host ID, and an HTTP loopback callback bound to `127.0.0.1`.
+- No static public IP, public DNS, public HTTPS callback, router port forwarding or inbound Home-PC port is required by that documented local callback flow. The app needs outbound HTTPS to OpenAI endpoints. Secure MCP Tunnel separately needs outbound HTTPS to `api.openai.com:443` and local reachability to the MCP endpoint.
+- The current GitHub repository is private. Confirm project eligibility and whether identity-only scopes (`openid profile email`) are available without ChatGPT plan-usage scopes. If not, return to the owner; do not request additional plan permissions as a workaround.
+- Do not label an external Microsoft/Google/GitHub identity as a ChatGPT identity. Validate the OpenAI ID token signature/JWKS, issuer, audience, expiry and nonce; bind by issuer + subject + issued client ID.
+- Research record: `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`. No OAuth route, callback listener, browser UI, credential storage or token verifier is implemented.
 
 ## Progress reporting
 

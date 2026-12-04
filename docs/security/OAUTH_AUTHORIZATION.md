@@ -1,6 +1,6 @@
 # OAuth Authorization for ChatGPT MCP
 
-Status: **OAuth 2.1 + Authorization Code with PKCE (S256) approved as the protocol direction; Authorization Server / Identity Provider selection remains OPEN. No OAuth routes or token verification are implemented.**
+Status: **ZM-013 MCP Resource Server OAuth direction approved; ZM-014 requires verified ChatGPT-account identity for local pairing. OpenAI's open-source/local Sign in with ChatGPT flow and loopback callback are documented; Zone MCP eligibility and identity-only scope availability remain OPEN. No OAuth routes or token verification are implemented.**
 
 ## 1. Owner-approved direction
 
@@ -56,14 +56,16 @@ Opaque tokens require a provider-supported introspection endpoint; JWT tokens re
 
 ## 4. Account identity and the ChatGPT session
 
-OAuth authentication identifies the account authenticated by the selected Authorization Server. It does **not** automatically identify the user's ChatGPT account.
+The owner requires the pairing UI to identify the actual ChatGPT account, not an arbitrary third-party IdP account. The selected research direction is the official Sign in with ChatGPT flow documented for open-source/local applications. See `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md` for current callback, networking, validation and eligibility findings.
 
-- A browser already signed in to ChatGPT normally reuses that ChatGPT session when opening ChatGPT itself.
-- A generic OAuth flow redirects to the configured Authorization Server. Its existing browser session is reused only if that provider has a valid session in that browser profile.
-- Zone MCP must display only identity claims that have been cryptographically verified and actually supplied by the selected provider. Email alone is not a stable account identifier; bind identities by issuer plus subject (`iss` + `sub`).
-- If the UI must prove that the account is specifically a ChatGPT account, that requires the official Sign in with ChatGPT identity integration. It is not implied by generic OAuth or by Secure MCP Tunnel.
+Important separation:
+- The local app opens the OpenAI authorization page in the system browser. An existing ChatGPT browser session can be reused, but the user may be asked to choose an account/workspace or sign in.
+- The local app receives the authorization result through a loopback callback and validates the OpenAI ID token. Only then may it display the verified account.
+- A generic OAuth flow to another provider does not identify a ChatGPT account.
+- Bind the account by validated issuer + subject (`iss` + `sub`) and retain the issued client ID/host association; email is display data, not the primary key.
+- A validated Sign in with ChatGPT identity token is for pairing identity. It is not automatically an access token for the Zone MCP resource in ZM-013.
 
-**Availability constraint:** current OpenAI developer documentation describes identity-only Sign in with ChatGPT as limited to selected commercial partners. The open-source integration path for ChatGPT plan usage is a separate capability and must not be treated as a general identity provider or proof of ChatGPT account identity. Zone MCP must not assume it can register for identity-only Sign in with ChatGPT until eligibility and client registration are confirmed.
+OpenAI publishes an open-source/local-app registration flow with a `127.0.0.1` callback and no client secret or partner API key. However, the same OpenAI documentation distinguishes identity-only integration (limited to selected commercial partners) from the open-source ChatGPT plan-usage route. Zone MCP's eligibility for identity-only use, especially while its repository is private, remains unverified. Do not request plan-usage scopes merely to work around this limitation; return to the owner if identity-only is unavailable.
 
 ## 5. Separation from local owner authorization
 
@@ -80,19 +82,17 @@ Protected operations remain denied until all applicable gates pass:
 
 Tunnel connection, OAuth login, browser account session, MCP initialize, tool discovery and reconnect are not local owner consent.
 
-## 6. Provider decision remains open
+## 6. Provider and eligibility gates remain open
 
-Before implementing OAuth, the owner must select an Authorization Server / identity source and verify:
+For MCP request authentication under ZM-013, provider/token verification requirements remain as described in Section 3.
 
-- availability and eligibility for this project;
-- authorization and token endpoints / discovery metadata;
-- support for Authorization Code + PKCE S256;
-- refresh-token behavior and offline access;
-- token format (JWT or opaque), issuer, audience/resource claims and scope semantics;
-- callback and browser behavior through Secure MCP Tunnel;
-- ability to display the verified account identity needed by the local pairing UI.
+For local ChatGPT account pairing under ZM-014, the preferred documented route is official Sign in with ChatGPT for open-source/local apps. Before implementation, verify:
+- whether Zone MCP is eligible while the GitHub repository is private;
+- whether identity-only scopes (`openid profile email`) can be used without ChatGPT plan-usage scopes;
+- current OpenAI registration/consent and workspace restrictions;
+- exact callback and token-validation requirements in `CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
 
-If the owner requires the actual ChatGPT account identity, verify official Sign in with ChatGPT identity eligibility first. If unavailable, do not silently substitute a Microsoft, Google, GitHub or other account while labeling it a ChatGPT account.
+If identity-only use is unavailable, do not silently request additional ChatGPT plan permissions or substitute a Microsoft, Google, GitHub or other account while labeling it a ChatGPT account. Return to the owner for a decision.
 
 ## 7. Current implementation boundary
 
@@ -107,5 +107,6 @@ No OAuth provider is configured. No authorization/token endpoint, OAuth callback
 - MCP TypeScript SDK v2 — Sessions, state and scaling: https://ts.sdk.modelcontextprotocol.io/v2/serving/sessions-state-scaling
 - OpenAI — Connecting custom MCP servers in ChatGPT: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
 - OpenAI — Secure MCP Tunnel: https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
-- OpenAI — Sign in with ChatGPT quickstart and eligibility: https://developers.openai.com/siwc/quickstart
-- OpenAI — Sign in with ChatGPT inside a ChatGPT plugin: https://developers.openai.com/siwc/chatgpt-plugin
+- OpenAI — Sign in with ChatGPT open-source/local registration and sign-in: https://developers.openai.com/siwc/token-sharing-open-source/sign-in
+- OpenAI — Integrating Sign in with ChatGPT in your open-source app: https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt
+- Zone MCP network and identity findings: `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`
