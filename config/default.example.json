@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "server": {
+    "name": "zone-mcp",
+    "transport": "stdio",
+    "http": {
+      "host": "127.0.0.1",
+      "port": 0
+    }
+  },
+  "policy": {
+    "defaultDecision": "deny",
+    "profiles": [],
+    "pathRules": [],
+    "commandProfiles": [],
+    "secretAccess": {
+      "enabled": false,
+      "approvalTtlSeconds": 60
+    }
+  },
+  "limits": {
+    "maxConcurrentTasks": 3,
+    "maxSearchResults": 500,
+    "maxReadBytes": 1048576,
+    "maxTaskOutputBytes": 262144
+  },
+  "audit": {
+    "enabled": true,
+    "directory": "./logs",
+    "redactSecrets": true
+  }
+}

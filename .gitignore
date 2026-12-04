@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-test/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+config/local.json
+config/secrets.json
+logs/**
+!logs/.gitkeep
+artifacts/**
+!artifacts/.gitkeep
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,60 @@
+# Transport and Secure MCP Tunnel
+
+## Decision
+
+Use **Option A — OpenAI Secure MCP Tunnel** for the private ChatGPT path. The MCP server remains inside the user's trust boundary. Do not expose a public inbound listener or configure router port forwarding as part of the default deployment.
+
+## Topology
+
+```text
+ChatGPT supported custom MCP surface
+          |
+OpenAI-hosted tunnel endpoint
+          ^
+          | outbound HTTPS polling + response
+          |
+tunnel-client on Home-PC
+          |
+local stdio command OR private HTTP MCP endpoint
+          |
+Zone MCP server
+```
+
+## Design constraints
+
+- The tunnel is transport, not authorization. Zone MCP must still authenticate/identify sessions and evaluate every tool call.
+- Tunnel API key and tunnel ID are not stored in repository files or printed to chat/logs.
+- Keep credentials in an OS-protected store or secure environment injection.
+- Run tunnel-client under a standard user account.
+- The MCP server should bind to loopback when HTTP is used locally.
+- Restrict tunnel-client to the local MCP process/endpoint and documented outbound HTTPS destinations.
+- Health and readiness checks must distinguish tunnel connected, MCP reachable and application policy ready.
+- On tunnel loss, remote operations stop; local server state remains safe.
+- Do not run multiple tunnel clients to attempt to multiply service quotas.
+
+## Development and deployment modes
+
+1. **Local test:** MCP Inspector / test client over stdio; no tunnel required.
+2. **Private ChatGPT test:** tunnel configured from Platform with correct organization/workspace association and permissions.
+3. **Operational mode:** supervised MCP server + tunnel-client; restart policy, health checks and safe shutdown.
+
+## External constraints
+
+Secure MCP Tunnel has service-side limits and account/workspace permission requirements. It does not remove all external quotas. Current official documentation lists request-rate, serialized payload, queue and deadline limits; those are service protections, not guarantees. Verify current values before deployment.
+
+## ChatGPT access caveat
+
+Custom MCP availability and write-capability depend on the ChatGPT plan/workspace and current product support. The local Zone MCP server remains useful with other MCP clients even if ChatGPT Free cannot attach full write-capable custom servers. Do not make ChatGPT integration a blocker for core server development.
+
+## Setup runbook outline
+
+1. Verify account/workspace and Platform organization permissions.
+2. Create or select a tunnel endpoint.
+3. Install supported tunnel-client release from official source.
+4. Configure profile locally without exposing secrets.
+5. Run tunnel-client doctor/readiness checks.
+6. Start local MCP server and tunnel-client.
+7. Register private custom MCP endpoint in supported ChatGPT workspace.
+8. Test harmless read-only tool first.
+9. Test approval-required action in a controlled fixture.
+10. Verify revocation, tunnel disconnect and audit behavior.

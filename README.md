@@ -1,0 +1,70 @@
+# Zone MCP
+
+**Локальный MCP-сервер и Windows-агент для управляемой автоматизации Windows.**
+
+Статус: **Stage 0 complete; Stage 1 MCP bootstrap passed, Git commit pending identity configuration**  
+Рабочий каталог: `C:\Users\evgeny\zone-mcp`  
+Основной клиент: ChatGPT (Secure MCP Tunnel, при наличии доступа к Custom MCP).  
+Целевая ОС: Windows 11 x64. Текущий dev-host: Windows 10 Pro build 19045 x64.  
+Runtime: Node.js v26.13.1, npm 12.2.3, PowerShell 7.6.10, Git 2.56.1.  
+Протокол: MCP; stdio для локальной разработки/проверки, Secure MCP Tunnel для будущего приватного ChatGPT-подключения.
+
+## Цель
+
+Создать самостоятельный, модульный MCP-сервис, который позволяет модели выполнять разрешённые файловые, командные, процессные, оконные, desktop- и Git-операции на компьютере пользователя. Каждая операция проходит централизованную авторизацию, проверку области действия, аудит и контроль результата.
+
+Zone MCP не является оболочкой для неограниченного PowerShell. Модель не получает прямую оболочку Windows и не обходит защиту через Desktop Automation.
+
+## Основные правила
+
+1. **Deny by default:** неизвестные операции, пути, программы и области доступа запрещены.
+2. **Allowlist:** разрешения выдаются по конкретным путям, операциям, исполняемым файлам и ресурсам.
+3. **Секреты:** доступ возможен только по отдельному запросу с объяснением цели, точного объекта, действия и последствий; требуется явное подтверждение пользователя через доверенный канал. Общий текст модели или параметр MCP-вызова не является подтверждением. Разрешение одноразовое и scope-bound.
+4. **Least privilege:** обычная учётная запись Windows; повышение привилегий — отдельный согласуемый сценарий.
+5. **No silent destructive actions:** удаление, перезапись, завершение процессов и другие разрушительные действия требуют плана и подтверждения.
+6. **No arbitrary shell:** команды выполняются через каталог типизированных действий/разрешённых команд. Произвольный текст PowerShell не является штатным интерфейсом.
+7. **Audit:** фиксируются субъект, операция, scope, решение политики, время и результат; секретные значения исключаются.
+8. **Tunnel:** Secure MCP Tunnel; не открывать входящие порты роутера.
+9. **Изоляция модулей:** MCP transport, policy engine, Windows agent и бизнес-операции разделены.
+10. **Безопасные Git-практики:** никакого слепого `git add .`, `git add -A`, force push, reset/rebase или перезаписи чужой работы.
+
+## Документы
+
+- [Устав проекта](docs/PROJECT_CHARTER.md)
+- [Архитектура системы](docs/architecture/SYSTEM_ARCHITECTURE.md)
+- [Модель безопасности](docs/security/SECURITY_POLICY.md)
+- [Каталог MCP-инструментов](docs/specifications/MCP_TOOL_CATALOG.md)
+- [Спецификация модулей](docs/specifications/MODULE_SPECIFICATIONS.md)
+- [Secure MCP Tunnel](docs/architecture/TRANSPORT_AND_TUNNEL.md)
+- [Конфигурация, данные и аудит](docs/architecture/DATA_CONFIG_AUDIT.md)
+- [Стратегия тестирования](docs/TEST_STRATEGY.md)
+- [Этапы и ROADMAP](docs/ROADMAP.md)
+- [Журнал решений](docs/DECISION_LOG.md)
+- [Проверка Stage 0](docs/STAGE0_REVIEW.md)
+- [Проверка Stage 1](docs/STAGE1_BOOTSTRAP.md)
+- [Базовая линия SDK](docs/SDK_BASELINE.md)
+- [Эксплуатация](docs/operations/OPERATIONS_RUNBOOK.md)
+
+## Статус разработки
+
+Stage 0 закрыт: документация проверена и исправлена. Stage 1: минимальный MCP server/client создан и проверен; первый Git commit ожидает настройки предпочитаемой Git identity. Файловые, командные, secret, process и desktop capabilities не регистрируются.
+
+## Проверенная среда
+
+| Компонент | Фактическое значение |
+|---|---|
+| Устройство | Home-PC |
+| ОС | Windows 10 Pro, 10.0.19045, x64 |
+| Целевая ОС проекта | Windows 11 x64 |
+| Node.js | v26.13.1 |
+| npm | 12.2.3 |
+| PowerShell 7 | 7.6.10 |
+| Windows PowerShell | 5.1.19041.6456 |
+| Git | 2.56.1.windows.2 |
+| MCP server/client | 2.4.0 / 2.4.0 |
+
+Node.js 26 удовлетворяет опубликованному SDK требованию Node.js 20+. Наличие Windows 10 на dev-host не меняет утверждённую целевую платформу; Windows 11 compatibility остаётся отдельной проверкой.
+
+## SDK versioning
+
+Официальный MCP TypeScript SDK v2 — основная ветка репозитория. Текущая проверенная npm-версия пакетов server/client — 2.4.0. Зафиксировать точные версии в package.json и package-lock.json. Обновления выполнять только отдельным изменением с тестами и проверкой release notes.
