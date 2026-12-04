@@ -65,3 +65,14 @@ Owner-approved decisions may be changed only by explicit owner instruction. Prop
 - Windows Named Pipes are documented as a candidate, not a final technology decision. DACL, OS-observed peer identity, challenge-response, launcher authenticity, owner-presence assurance, and same-user threat assumptions remain review gates.
 - The current stdio Stage 1 host is not automatically attachable by a separate PowerShell launcher. Supported long-running host/transport topology and session identity remain open design decisions.
 - This follow-up authorizes documentation/design only. It does not authorize implementation of launcher, IPC, UI, DPAPI storage, activation state machine, or any OS capability.
+
+
+## OD-ACT-01 — target long-lived Host topology
+
+- **Status: CLOSED AT TARGET-ARCHITECTURE LEVEL.** The owner approved designing a long-lived single Zone MCP Host with a loopback Streamable HTTP MCP endpoint, a separate Secure MCP Tunnel client, and a local PowerShell Launcher that attaches to the exact Host instance through a local Activation Broker.
+- The Host may already be running and connected to ChatGPT while remaining unactivated. Only the owner's interactive local PowerShell handoff and explicit mode selection can activate it.
+- The Launcher must attach to the existing authoritative Host; it must not start a duplicate if one is healthy. If identity/attachment is ambiguous, it fails closed. If no Host exists, it may start the canonical Host, which remains unactivated until the owner completes the handoff.
+- Current stdio remains the local test transport. It is not the target deployment topology because a separate PowerShell process cannot safely attach to a client's stdio streams.
+- Architecture record: docs/architecture/LONG_LIVED_HOST_TOPOLOGY.md.
+- **Not implementation authorization:** HTTP transport, supervisor, IPC, launcher, activation state machine, persistent consent, and all OS capabilities remain unimplemented/disabled. First implementation gate is verifying official Secure MCP Tunnel client support for the proposed local Streamable HTTP endpoint.
+- OD-ACT-02 through OD-ACT-08 remain open.

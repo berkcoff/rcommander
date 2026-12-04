@@ -108,3 +108,8 @@ Writes append-only structured events with redaction, bounded retention and tampe
 - UI Automation / supported Windows APIs for desktop operations.
 - Vitest; lockfile-based npm installs.
 - JSON config with schema version; JSONL audit log.
+
+
+## 8. Long-lived Host and local activation topology (OD-ACT-01)
+
+Target deployment uses one long-lived Zone MCP Host with a loopback-only Streamable HTTP MCP endpoint. Secure MCP Tunnel client runs separately and forwards to that endpoint. The interactive PowerShell Launcher attaches to the exact running Host through a local Activation Broker; it starts the canonical Host only if none exists. The Host remains unactivated until the owner completes the local handoff and selects a ZM-012 authorization mode. ChatGPT connectivity, tunnel reconnect and MCP discovery do not activate it. Current stdio remains a local-test transport and is not independently attachable. Full topology and fail-closed rules: LONG_LIVED_HOST_TOPOLOGY.md. Official tunnel-client HTTP endpoint support must be verified before implementation.

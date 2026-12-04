@@ -58,3 +58,12 @@ Custom MCP availability and write-capability depend on the ChatGPT plan/workspac
 8. Test harmless read-only tool first.
 9. Test approval-required action in a controlled fixture.
 10. Verify revocation, tunnel disconnect and audit behavior.
+
+
+## Target long-lived Host topology (OD-ACT-01)
+
+The target deployment topology is one supervised long-lived Zone MCP Host exposing a loopback-only Streamable HTTP MCP endpoint, with Secure MCP Tunnel client running as a separate outbound transport process. The local PowerShell Launcher attaches to the exact Host through its local Activation Broker. The Host may already be reachable by ChatGPT while still in HOST_UNACTIVATED; only a verified local interactive PowerShell handoff plus explicit owner mode selection activates authorization.
+
+The current stdio entry point remains appropriate for local tests, but a separate PowerShell process cannot safely attach to an MCP server's stdio streams. It is therefore not the target deployment topology. The tunnel-client must not silently spawn duplicate Hosts or treat reconnect as activation. See docs/architecture/LONG_LIVED_HOST_TOPOLOGY.md for singleton, endpoint authentication, rendezvous, lifecycle, failure invariants and implementation gates.
+
+**Feasibility gate:** before implementing the HTTP host, verify the official Secure MCP Tunnel client supports forwarding to the proposed local Streamable HTTP endpoint and record its exact supported configuration. This topology decision does not authorize implementation or enable OS capabilities.

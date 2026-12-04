@@ -227,7 +227,7 @@ Redact challenge proofs, nonces where they could aid replay, DPAPI payloads, tok
 
 ## 13. Open decisions before implementation
 
-- **OD-ACT-01**: Supported host topology and how a PowerShell launcher attaches to the already ChatGPT-connected host. Current stdio Stage 1 does not by itself provide attachability.
+- **OD-ACT-01**: CLOSED AT TARGET-ARCHITECTURE LEVEL. See docs/architecture/LONG_LIVED_HOST_TOPOLOGY.md. Implementation still requires official tunnel-client HTTP endpoint feasibility verification.
 - **OD-ACT-02**: Exact authorization-session boundary for MCP clients and transport/tunnel reconnects.
 - **OD-ACT-03**: Launcher authenticity and human-presence assurance, including whether same-user malware is in scope.
 - **OD-ACT-04**: Exact Named Pipe security APIs, DACL, peer-token verification, challenge proof/key lifecycle, and protocol framing.

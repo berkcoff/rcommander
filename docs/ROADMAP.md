@@ -98,3 +98,14 @@ Each stage records: baseline commit, scope, files changed, tests run, evidence, 
 - The current stdio server does not provide automatic attachability. A supervised long-running host topology and MCP/tunnel session mapping must be resolved before promising seamless activation.
 - Named Pipes and DPAPI CurrentUser remain candidates subject to implementation/security review, not final technology selections.
 - No launcher, IPC, approval UI, persistent consent storage, activation code, or OS capability was implemented. Only system_info remains registered; all OS capabilities remain disabled.
+
+
+## OD-ACT-01 — long-lived Host topology
+**Status: CLOSED AT TARGET-ARCHITECTURE LEVEL; IMPLEMENTATION NOT STARTED.**
+- Target: one long-lived Zone MCP Host, loopback Streamable HTTP MCP endpoint, separate Secure MCP Tunnel client, and PowerShell Launcher attaching to that exact Host via local Activation Broker.
+- An already ChatGPT-connected Host remains unactivated until the owner runs the local Launcher and selects one of the three ZM-012 modes. Transport connectivity and reconnect never activate authorization.
+- Launcher attaches to the existing authoritative Host; starts the canonical Host only when none exists; ambiguous identity or multiple candidates fail closed. No parallel Host fallback and no consent inheritance across process restart.
+- Current stdio transport remains for local tests; it is not attachable by an independent PowerShell process and is not the target long-lived deployment topology.
+- Architecture record: docs/architecture/LONG_LIVED_HOST_TOPOLOGY.md.
+- First technical gate: verify official Secure MCP Tunnel client support for a local Streamable HTTP endpoint before implementing transport changes. If unsupported, stop and revisit topology.
+- No code, IPC, launcher, supervisor, UI, consent persistence or OS capability was implemented. Only system_info remains registered.
