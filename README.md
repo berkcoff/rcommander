@@ -2,7 +2,7 @@
 
 **Локальный MCP-сервер и Windows-агент для управляемой автоматизации Windows.**
 
-Статус: **Stage 0 complete; Stage 1 complete; private GitHub repository created and synchronized**
+Статус: **Stage 0 и Stage 1 завершены; Stage 2 Security Engine в работе**
 Рабочий каталог: `C:\Users\evgeny\zone-mcp`  
 Основной клиент: ChatGPT (Secure MCP Tunnel, при наличии доступа к Custom MCP).  
 Целевая ОС: Windows 11 x64. Текущий dev-host: Windows 10 Pro build 19045 x64.  
@@ -33,6 +33,7 @@ Zone MCP не является оболочкой для неограничен�
 - [Устав проекта](docs/PROJECT_CHARTER.md)
 - [Архитектура системы](docs/architecture/SYSTEM_ARCHITECTURE.md)
 - [Модель безопасности](docs/security/SECURITY_POLICY.md)
+- [Реализация Stage 2 Security Engine](docs/security/STAGE2_IMPLEMENTATION.md)
 - [Каталог MCP-инструментов](docs/specifications/MCP_TOOL_CATALOG.md)
 - [Спецификация модулей](docs/specifications/MODULE_SPECIFICATIONS.md)
 - [Secure MCP Tunnel](docs/architecture/TRANSPORT_AND_TUNNEL.md)
@@ -47,7 +48,7 @@ Zone MCP не является оболочкой для неограничен�
 
 ## Статус разработки
 
-Stage 0 is complete. Stage 1 is complete: MCP server/client bootstrap passed, two commits were created, and the private GitHub repository is synchronized. Filesystem, command, secret, process and desktop capabilities remain disabled.
+Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented and under verification. The MCP server still exposes only system_info; filesystem, command, secret, process, desktop, window, keyboard, mouse and Git capabilities remain disabled. Trusted owner-approval UX and OS-boundary hardening are still open.
 
 ## Проверенная среда
 

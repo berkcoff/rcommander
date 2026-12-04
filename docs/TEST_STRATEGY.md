@@ -46,3 +46,10 @@
 - Lockfile clean and reproducible install.
 - Tunnel and MCP health checks pass.
 - Manual review of tool descriptions and exposed data.
+
+## Current Stage 2 coverage (2026-12-04)
+
+- 30 Vitest tests currently cover strict config loading, deny-by-default policy, malformed request rejection, Windows path preflight boundaries, symlink/junction escape, command-profile validation, approval expiry/scope/replay, redaction, audit tamper detection/fail-closed behavior, and in-memory rate/concurrency limiters.
+- Filesystem and command tests use temporary fixtures only. No real file-operation or process-execution adapter exists yet.
+- The path tests verify preflight containment only; they do not prove handle-level TOCTOU resistance or Windows ACL enforcement.
+- Trusted approval UI, authenticated principal integration, tunnel, desktop automation and Windows 11 behavior remain outside current test coverage and are release gates.

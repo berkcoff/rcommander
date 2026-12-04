@@ -69,3 +69,7 @@ Do not log raw file contents, secret values, auth headers, tokens, full environm
 ## 6. Concurrency and idempotency
 
 Mutating operations require idempotency keys and operation state. A retry must return the original result or a conflict, not duplicate a side effect. For multi-file operations, use a manifest, preflight validation and per-item outcome reporting. Where atomicity is impossible, document partial completion and recovery behavior.
+
+## 7. Stage 2 implementation status
+
+The current implementation provides a strict schema loader, an in-memory immutable policy snapshot, a preflight path guard, command-profile validation (without execution), a deny-only default approval channel, a redacting JSONL audit writer with a SHA-256 hash chain, and standalone in-memory concurrency/rate limiters. It does not yet enforce Windows ACLs, handle-based TOCTOU protection, cross-process audit locking, retention/rotation or signed audit integrity. These are release gates, not assumed properties.

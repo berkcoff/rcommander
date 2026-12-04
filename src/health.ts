@@ -28,6 +28,6 @@ export function getBootstrapStatus(): BootstrapStatus {
       desktop: false,
       git: false
     },
-    note: 'Stage 1 protocol smoke test only; operating-system access is disabled.'
+    note: 'Stage 2 security foundations are implemented; only the diagnostic MCP tool is registered and all operating-system capabilities remain disabled.'
   };
 }

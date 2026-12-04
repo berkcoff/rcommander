@@ -39,3 +39,11 @@
 ## Change control
 
 Owner-approved decisions may be changed only by explicit owner instruction. Proposed implementation details remain PROPOSED until reviewed. A technical limitation must be documented, not silently used to weaken security.
+
+## Stage 2 implementation record (technical status, not capability approval)
+
+- Security primitives are implemented under `src/security/`; see `docs/security/STAGE2_IMPLEMENTATION.md` for exact scope and test evidence.
+- `config/default.example.json` remains empty-allowlist and grants no machine access.
+- The Security Engine is not connected to MCP OS tools or an OS executor. The MCP server still registers only `system_info`.
+- The approval channel remains a deny-only default adapter. The owner-verifiable approval UX has not been selected or implemented.
+- Local principal authentication, handle-level TOCTOU enforcement, Windows ACL verification, audit retention/cross-process locking, Windows 11 validation and final security review remain open gates.

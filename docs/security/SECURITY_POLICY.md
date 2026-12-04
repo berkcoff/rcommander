@@ -99,3 +99,7 @@ Never record: passwords, API keys, access tokens, private keys, raw credential c
 ## 10. Security release gates
 
 No write/delete/command/desktop/secret tools are enabled until the corresponding negative tests pass and the owner approves the capability profile.
+
+## 11. Stage 2 implementation constraints
+
+The current Security Engine is a preflight authorization library, not an OS executor. Its path guard does not by itself close TOCTOU races; future filesystem operations must validate the opened handle/final object identity. The command guard only validates a named command profile and returns an argument vector; it never spawns a process. The default approval channel always denies, and no caller-provided boolean or plain object can substitute for a broker-issued single-use proof. Audit append failure denies authorization. The current hash chain is tamper-evident but not keyed/signed and Windows ACL enforcement remains unverified. No capability may be enabled until the Stage 2 implementation record's open gates are closed.

@@ -1,6 +1,6 @@
 # Zone MCP — Roadmap and Delivery Gates
 
-Status: Stage 0 reviewed and closed. Stage 1 is complete: protocol bootstrap passed, two commits exist, and private GitHub repository berkcoff/zone-mcp is synchronized. No Windows automation, broad filesystem access or arbitrary command execution is enabled.
+Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; trusted approval UX and OS-boundary integration gates remain open. No operating-system access tools are registered or enabled.
 
 ## Stage 0 — Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  
@@ -24,12 +24,16 @@ Exit evidence: docs cross-checked; actual host OS discrepancy recorded; SDK v2 p
 Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baseline); 791c1b38dfcf49c9f812b733b6c3a7eab1e9316d (MCP SDK v2 bootstrap).
 
 ## Stage 2 — Security foundation
-- Implement config schema, deny-by-default policy engine, capability profiles.
-- Implement path canonicalization and filesystem boundary checks.
-- Implement command profile validation, approvals, redaction and audit.
-- Define a trusted out-of-band approval channel for sensitive/secret/destructive operations.
-- Security test harness and synthetic attack cases.
-**Exit:** negative tests prove that missing config, unknown path, unapproved command and invalid/replayed approval all deny.
+**Status: FOUNDATION IMPLEMENTED; SECURITY INTEGRATION GATES OPEN.**
+- Implemented strict Zod config schema, deny-by-default policy engine and capability profiles.
+- Implemented Windows path preflight guard with canonical/real-path containment and symlink escape checks.
+- Implemented fixed command-profile validation; no shell or process execution.
+- Implemented scope-bound one-time approval broker with deny-only default channel and single-use broker proof.
+- Implemented redaction, JSONL audit hash chain, fail-closed audit handling, concurrency and rate-limiter primitives.
+- Added central SecurityEngine orchestration and negative tests.
+- No OS-access tools are registered; only system_info remains exposed.
+- Implementation record: `docs/security/STAGE2_IMPLEMENTATION.md`.
+**Open exit gates:** trusted local approval UX that displays the exact target/effects from a trusted plan; authenticated principal boundary; handle-level TOCTOU protection; verified Windows ACLs; audit retention/locking/durability; limiter integration; Windows 11 validation; security review.
 
 ## Stage 3 — Filesystem read operations
 - system info, list, search, metadata, bounded read, compare/hash.
