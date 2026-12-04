@@ -56,3 +56,12 @@ Owner-approved decisions may be changed only by explicit owner instruction. Prop
 - The Security Engine is not connected to MCP OS tools or an OS executor. The MCP server still registers only `system_info`.
 - The approval channel remains a deny-only default adapter. The owner-verifiable approval UX has not been selected or implemented.
 - Local principal authentication, handle-level TOCTOU enforcement, Windows ACL verification, audit retention/cross-process locking, Windows 11 validation and final security review remain open gates.
+
+## ZM-012 design follow-up — local activation handoff
+
+- The owner authorized detailed design of the local interactive PowerShell activation handoff and IPC, without implementing the channel or enabling OS capabilities.
+- Design baseline: docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md.
+- The design preserves the mandatory local activation gate even when ChatGPT is already connected to an unactivated MCP host. Activation must bind to that exact host instance; an ambiguous or different process must never be activated as a fallback.
+- Windows Named Pipes are documented as a candidate, not a final technology decision. DACL, OS-observed peer identity, challenge-response, launcher authenticity, owner-presence assurance, and same-user threat assumptions remain review gates.
+- The current stdio Stage 1 host is not automatically attachable by a separate PowerShell launcher. Supported long-running host/transport topology and session identity remain open design decisions.
+- This follow-up authorizes documentation/design only. It does not authorize implementation of launcher, IPC, UI, DPAPI storage, activation state machine, or any OS capability.

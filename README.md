@@ -69,3 +69,8 @@ Node.js 26 удовлетворяет опубликованному SDK тре�
 ## SDK versioning
 
 Официальный MCP TypeScript SDK v2 — основная ветка репозитория. Текущая проверенная npm-версия пакетов server/client — 2.4.0. Зафиксировать точные версии в package.json и package-lock.json. Обновления выполнять только отдельным изменением с тестами и проверкой release notes.
+
+
+### Local activation design
+
+The owner-approved ZM-012 authorization model and documentation-only PowerShell activation/IPC design are recorded in [Owner Authorization Modes](docs/security/OWNER_AUTHORIZATION_MODES.md) and [Local Activation Handoff and IPC Design](docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md). The design is not implemented; all OS capabilities remain disabled and the default approval channel remains deny-only.

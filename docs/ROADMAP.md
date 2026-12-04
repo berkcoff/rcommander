@@ -89,3 +89,12 @@ Stage 2 security foundations block all write, command, desktop and secret capabi
 ## Progress reporting
 
 Each stage records: baseline commit, scope, files changed, tests run, evidence, known risks, deviations, owner decisions and next gate. Do not mark a stage complete based only on documentation or code compilation.
+
+
+## Stage 2 design follow-up — local activation handoff
+**Status: DESIGN DOCUMENTED; IMPLEMENTATION NOT STARTED OR AUTHORIZED BY THIS DESIGN.**
+- Added docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md covering PowerShell handoff, host-instance binding, candidate Named Pipe IPC, challenge-response, the three ZM-012 modes, revocation, session lifecycle, audit, failure handling and threat tests.
+- The already-connected-but-unactivated ChatGPT host is an explicit target: local activation must reach that exact host or fail safely. It must not activate a different process.
+- The current stdio server does not provide automatic attachability. A supervised long-running host topology and MCP/tunnel session mapping must be resolved before promising seamless activation.
+- Named Pipes and DPAPI CurrentUser remain candidates subject to implementation/security review, not final technology selections.
+- No launcher, IPC, approval UI, persistent consent storage, activation code, or OS capability was implemented. Only system_info remains registered; all OS capabilities remain disabled.

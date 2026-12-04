@@ -62,3 +62,10 @@ Translate the approved ZM-012 model into a technical design for the local PowerS
 ## 7. Owner decision ZM-012
 
 The owner approved three independent modes: persistent full authorization until revoked or invalidated by a security-relevant policy change; full authorization for the current authorization session only; and restricted one-time approval for each protected operation. Protected operations remain denied until the owner explicitly launches/activates Zone MCP locally from an interactive PowerShell session. Remote MCP connectivity, tunnel reconnects, and an already-running remotely connected server do not satisfy this gate. Restricted mode uses a minimal local Allow interaction, not a mandatory detailed operation-review window. Full authorization remains limited by allowlists, Security Engine policy, Windows permissions, and all capability release gates. See `OWNER_AUTHORIZATION_MODES.md`.
+
+
+## 8. Local activation handoff design follow-up
+
+The owner authorized detailed documentation design of the PowerShell activation handoff and IPC, without authorizing implementation. See docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md. The design specifies explicit host-unactivated state, exact host-instance binding for an already ChatGPT-connected process, three ZM-012 modes, candidate local Named Pipe handshake, persistent-consent protection/revocation, session lifecycle, and fail-closed behavior.
+
+Important integration constraint: the current Stage 1 server uses stdio and is not automatically attachable by a separate launcher. The supported long-running host and Secure MCP Tunnel topology must be settled before implementing attach-to-existing behavior. Named Pipes and DPAPI CurrentUser are candidates, not final selections. No launcher, IPC endpoint, approval UI, activation state machine, persistent consent store, or OS capability was implemented in this follow-up. Stage 2 remains open.
