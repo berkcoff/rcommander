@@ -529,3 +529,11 @@ The runtime key is no longer entered on each restart. No secret value was read i
 Binding numeric limits: security audit retention **30 days**; maximum **5 segments x 10 MiB** each; operation deadline **30 seconds default / 90 seconds absolute maximum**; Host shutdown grace **10 seconds maximum**. Raw MCP arguments/results and task checkpoints are not persisted; audit is minimized/redacted; no automatic backups, replay or asynchronous task queue in v1. Hash-chain continuity and fail-closed handling are required. Uninstall/reset must be explicit and must not silently delete unrelated credentials or user data.
 
 **Scope remains restricted:** the current diagnostic `system_info` tool is the only connected MCP tool. No Windows-resource access, OS capability, new tool, background task, production code, runtime configuration or deployment is authorized. The next work, if separately authorized, is implementation planning and validation against this binding contract; D5/D6 are not implementation-complete.
+
+## D5/D6 implementation plan - 2026-12-05
+
+**Status: PROPOSED PLAN COMPLETE; DOCUMENTATION ONLY. No implementation authorized.** The detailed phased work packages, dependencies, tests, acceptance criteria, release gates and stop conditions are in `docs/architecture/D5_D6_IMPLEMENTATION_PLAN.md`.
+
+Recommended sequence: D5-A strict audit schema/data-flow inventory; D5-B cross-process locking, protected ACLs and crash-safe append; D5-C 30-day retention and 5 × 10 MiB chain-preserving rotation; D5-D external tunnel-client inventory and explicit cleanup/uninstall design; D6-A synchronous operation context and 30/90-second deadlines; D6-B cooperative cancellation and unknown-outcome/no-replay semantics; D6-C actual stdio Host shutdown within 10 seconds and tunnel lifecycle validation.
+
+Each package remains separately gated by explicit owner authorization. Current `system_info`-only tool surface and all six disabled Windows capability flags remain unchanged. No source, tests, dependencies, runtime configuration, credentials or deployment were changed.
