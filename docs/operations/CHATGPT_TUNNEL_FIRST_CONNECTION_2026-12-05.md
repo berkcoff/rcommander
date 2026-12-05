@@ -111,3 +111,12 @@ This is the end-to-end evidence for the diagnostic stdio path. It does not demon
 ## G6.1 credential correction - 2026-12-05
 
 The owner confirms the successful `system_info` call documented above was performed using the second Runtime API key, whose exact permissions are `Read` + `Use` (correcting the earlier mistaken description `Use` + `Write`). This closes replacement-key validation for the diagnostic path. The original `All`-permission key remains unconfirmed as revoked, so G6.1 is not fully closed until revocation is confirmed. No key values are included in this evidence record.
+
+
+## G6.1/G6.2 completion evidence - 2026-12-05
+
+**G6.1:** the owner reports that the original Runtime API key with `All` permissions has been revoked. The replacement key with exact permissions `Read` + `Use` had already been proven by the successful diagnostic `system_info` invocation. Revocation is owner-confirmed, not independently checked in Platform.
+
+**G6.2:** the owner created Windows Credential Manager Generic Credential target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`. A local Win32 `CredReadW` check confirmed `CRED_TYPE_GENERIC` and a non-empty credential blob without displaying or exporting the secret. The local launcher `%USERPROFILE%\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1` retrieves the key at runtime and supplies it to the child process via `CONTROL_PLANE_API_KEY`. Its `doctor` mode passed against an isolated temporary profile using port 18081. The owner stopped old tunnel-client PID 14820; launcher start produced PID 7888. The normal profile then returned `/healthz` HTTP 200 and `/readyz` HTTP 200. A fresh ChatGPT `system_info` call returned `status=ok`, service `zone-mcp`, version `0.1.0`, and all six OS capability flags `false`.
+
+This confirms one planned stop/start/recovery cycle for the diagnostic stdio path and removes the need to re-enter the runtime key on each manual restart. The credential and launcher are local and outside the repository. No secret value is documented. No Windows service, scheduled task, automatic startup, PATH modification, extra MCP tool, or OS capability was added. D5 and D6 remain OPEN; production authentication and human identity propagation remain unverified.

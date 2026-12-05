@@ -568,3 +568,12 @@ This closes the replacement-and-validation portion of G6.1 based on owner confir
 The current source-level D5/D6 inventory is recorded in `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. Verified facts: protected per-user `%LOCALAPPDATA%\\ZoneMCP` setup storage and bounded strict journal exist; the audit writer is redacted/hash-chained but lacks cross-process locking, ACL/rotation/retention/deletion controls; current `system_info` persists no request/result/task payload; no backup/uninstall flow exists; the connected Host is a single synchronous stdio tool with no MCP Tasks, durable task registry, explicit cancellation/deadline or automatic replay. The development HTTP adapter's request timeout does not establish stdio behavior.
 
 D5 numeric retention/deletion choices and D6 future operation semantics remain OPEN. The document records conservative D6 defaults as proposals, not owner-approved decisions. No production implementation or capability activation was performed.
+
+
+## ZM-015 G6.1/G6.2 - credential revocation and repeatable local restart - 2026-12-05
+
+**G6.1 owner confirmation:** the owner reports revoking the original Runtime API key with `All` permissions. The replacement key's `Read` + `Use` permissions and successful use for `system_info` were already confirmed. The revocation is owner-confirmed, not independently verified against Platform.
+
+**G6.2 verified result:** a Windows Credential Manager Generic Credential `ZoneMCP-OpenAI-Tunnel-RuntimeKey` was verified through `CredReadW` as generic type, without revealing its secret. The local launcher `%USERPROFILE%\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1` was created. Its `doctor` mode passed with a temporary profile and separate loopback health port. The owner stopped the prior tunnel-client PID 14820; the launcher started PID 7888. The active profile's `/healthz` and `/readyz` returned HTTP 200, and a fresh ChatGPT `system_info` call returned `status=ok`, all six capability flags false.
+
+The launcher retrieves the credential from Windows Credential Manager at runtime and supplies `CONTROL_PLANE_API_KEY` to tunnel-client; the key is not stored in the launcher/profile/repository or printed. No Windows service, scheduled task, automatic startup, PATH modification, additional MCP tool, or OS capability was introduced. This is a verified diagnostic stdio restart/recovery path, not proof of human identity propagation or production authentication. D5 and D6 remain OPEN.

@@ -510,3 +510,14 @@ A source-level review was added to `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHIT
 - Safe D6 defaults are recorded as proposals only. No retention period or task behavior was silently owner-approved.
 
 D5/D6 remain OPEN pending owner review. No production code, tests, dependencies, OS capability or runtime configuration changed.
+
+
+# CURRENT VERIFIED EXECUTION ADDENDUM - 2026-12-05 (ZM-015 G6.1/G6.2)
+
+**G6.1: OWNER-CONFIRMED CLOSED.** The owner reports that the original Runtime API key with `All` permissions has been revoked. The replacement key with exact UI permissions `Read` + `Use` had already been validated by the successful G5 `system_info` call. Revocation is recorded as owner-confirmed; it was not independently inspected in Platform.
+
+**G6.2: PASS.** The owner created a Windows Credential Manager Generic Credential named `ZoneMCP-OpenAI-Tunnel-RuntimeKey`. The local `CredReadW` check successfully read it as `CRED_TYPE_GENERIC` without displaying the secret. A user-local PowerShell launcher was created at `%USERPROFILE%\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1`; it retrieves the credential at runtime and supplies it to `tunnel-client` through the child process environment as `CONTROL_PLANE_API_KEY`. The launcher `doctor` check passed using a temporary profile on port 18081. The old client PID 14820 was stopped by the owner; the launcher started the replacement client PID 7888. The active profile health endpoints `/healthz` and `/readyz` both returned HTTP 200, and a fresh ChatGPT `system_info` call returned `status=ok` with all six OS capability flags false.
+
+The runtime key is no longer entered on each restart. No secret value was read into chat, printed, or committed. The launcher and credential remain local/outside the repository. No service, scheduled task, auto-start, PATH change, new MCP tool, or OS capability was added. This closes the controlled single-client stop/start/recovery test for the diagnostic stdio path only; it does not close production authentication/identity, D5 or D6. Existing untracked experiment/reference artifacts remain untouched.
+
+---

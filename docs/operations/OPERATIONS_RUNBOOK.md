@@ -66,3 +66,20 @@ A diagnostic-only OpenAI Secure MCP Tunnel connection is established and verifie
 ### G6.1 credential status correction (2026-12-05)
 
 The owner confirms the active replacement Runtime API key has the Platform UI permissions `Read` + `Use` (not `Use` + `Write`) and that this exact key was used for the successful `system_info` call above. The successful call therefore validates the replacement key for the diagnostic path. Do not repeat this check merely to reconfirm key selection. The original `All` key is not yet confirmed revoked; G6.1 remains open only for confirmation of that revocation. No key material is recorded.
+
+
+## Local tunnel-client restart using Windows Credential Manager (verified 2026-12-05)
+
+The runtime key is stored as a Windows Credential Manager **Generic Credential** with target `ZoneMCP-OpenAI-Tunnel-RuntimeKey` and username `tunnel-client`. Do not put its value in this runbook, a profile, script, command line, repository, or log.
+
+Launcher: `%USERPROFILE%\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1` (local user file; not part of the repository).
+
+Start the diagnostic tunnel from PowerShell:
+
+```powershell
+& "$env:USERPROFILE\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1" -Mode run
+```
+
+Run the configuration/credential preflight without starting a second client only when the health listener is free. If the normal listener on `127.0.0.1:8080` is already occupied by the active client, `doctor` reports the expected bind conflict; the verified isolated preflight used a temporary profile with `127.0.0.1:18081` instead.
+
+After starting, verify `http://127.0.0.1:8080/healthz` and `/readyz` return HTTP 200, then verify the ChatGPT diagnostic `system_info` call. Keep exactly one tunnel-client process active for this tunnel ID. To restart, stop the existing client gracefully first; do not overlap clients. This setup is manual-start only: no Windows service, scheduled task, PATH registration, or automatic startup was installed.
