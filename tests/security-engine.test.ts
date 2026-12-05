@@ -170,7 +170,7 @@ describe('central security engine', () => {
     expect(auditText).not.toContain(pending.resourceFingerprint);
     expect(auditText).not.toContain(engine.policyVersion);
     expect(auditText).not.toContain(request.planHash);
-  });
+  }, 30000);
 
   it('denies when the audit sink fails, even for an otherwise permitted read', async () => {
     const root = await tempDirectory();

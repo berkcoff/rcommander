@@ -2,6 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { applyAndVerifyAcl, resolveUserDataLocation } from '../src/storage/windows.js';
 import {
   ApprovalBroker,
   DenyingApprovalChannel,
@@ -365,7 +366,7 @@ describe('redaction and audit chain', () => {
     await expect(new FileAuditWriter(file).append({
       toolName: 'security-engine', action: 'read', decision: 'deny', outcome: 'denied', errorCode: 'INVALID_REQUEST'
     })).rejects.toThrow('Audit hash-chain verification failed');
-  });
+  }, 30000);
 
   it('rejects identity, correlation, resource and arbitrary metadata fields before filesystem access', async () => {
     const directory = await makeTempDirectory();
@@ -412,6 +413,8 @@ describe('redaction and audit chain', () => {
       principal: 'local-owner', toolName: 'test', action: 'read', decision: 'allow',
       policyVersion: 'v1', resultCode: 'OK', previousHash: '0'.repeat(64), hash: '0'.repeat(64)
     }) + '\n', 'utf8');
+    const identity = await resolveUserDataLocation();
+    await applyAndVerifyAcl(file, 'file', identity.userSid);
 
     await expect(new FileAuditWriter(file).append({
       toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success'

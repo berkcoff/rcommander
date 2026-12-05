@@ -1,7 +1,7 @@
 # D5/D6 implementation plan - direct-local Zone MCP
 
 **Status:** PROPOSED IMPLEMENTATION PLAN / DOCUMENTATION ONLY
-**Owner decision basis:** `docs/DECISION_LOG.md` — ZM-015 owner decision, D5 local data lifecycle and D6 direct-call semantics (2026-12-05)
+**Owner decision basis:** `docs/DECISION_LOG.md` РІР‚вЂќ ZM-015 owner decision, D5 local data lifecycle and D6 direct-call semantics (2026-12-05)
 **Scope:** implementation planning, sequencing, test design and acceptance criteria only. No production code, tests, dependencies, runtime configuration, MCP tool registration, Windows capability, tunnel settings or deployment are changed or authorized by this plan.
 
 ## 1. Purpose and non-negotiable boundaries
@@ -37,7 +37,7 @@ The connected product boundary remains unchanged:
 | Unknown outcome | No automatic replay of mutations; reconcile by fresh read before another mutation |
 | Host shutdown | Stop accepting new calls; maximum 10 seconds grace; request supported cancellation; terminate without replay |
 
-These values are policy constants, not yet implemented behavior. A test passing against a mock does not establish that the real ChatGPT → Secure MCP Tunnel → stdio Host path propagates cancellation or disconnect signals.
+These values are policy constants, not yet implemented behavior. A test passing against a mock does not establish that the real ChatGPT РІвЂ вЂ™ Secure MCP Tunnel РІвЂ вЂ™ stdio Host path propagates cancellation or disconnect signals.
 
 ## 3. Current source baseline and planning implications
 
@@ -55,10 +55,10 @@ The plan is grounded in the current repository snapshot, not an assumed future a
 
 ### D5-A execution status - 2026-12-05
 
-**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B/C/D and all D6 packages remain NOT AUTHORIZED by this D5-A approval.
+**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B was subsequently separately owner-authorized and is recorded below. D5-C/D and all D6 packages remain NOT AUTHORIZED.
 ## 4. Work-package sequence
 
-### D5-A — audit event contract and data-flow inventory
+### D5-A РІР‚вЂќ audit event contract and data-flow inventory
 
 **Goal:** make the persisted audit schema provably minimal before changing file lifecycle behavior.
 
@@ -81,7 +81,7 @@ Acceptance:
 - Redaction tests inspect actual serialized bytes, not only helper return values.
 - No raw MCP request/result or secret appears in any tested persistent sink.
 
-### D5-B — single-writer coordination, protected files and crash-safe append
+### D5-B РІР‚вЂќ single-writer coordination, protected files and crash-safe append
 
 **Depends on:** D5-A.
 
@@ -108,11 +108,11 @@ Acceptance:
 - Partial/corrupt/ambiguous files are preserved and security-sensitive actions fail closed.
 - No test touches the real user's `%LOCALAPPDATA%\\ZoneMCP` or actual credential store.
 
-### D5-C — segmented rotation, 30-day retention and bounded storage
+### D5-C РІР‚вЂќ segmented rotation, 30-day retention and bounded storage
 
 **Depends on:** D5-A and D5-B.
 
-**Goal:** implement the approved 5 × 10 MiB / 30-day lifecycle without losing chain verifiability.
+**Goal:** implement the approved 5 Р“вЂ” 10 MiB / 30-day lifecycle without losing chain verifiability.
 
 Planned work:
 1. Specify segment naming, ordering, metadata/header format and the exact cross-segment anchor (previous segment terminal hash plus segment identity/version).
@@ -137,7 +137,7 @@ Acceptance:
 - Cross-segment chain is independently verifiable after process restart.
 - Any ambiguity blocks security-sensitive operations and preserves all relevant evidence; no silent truncation or data loss.
 
-### D5-D — diagnostics, temporary files, uninstall/reset and external-component boundary
+### D5-D РІР‚вЂќ diagnostics, temporary files, uninstall/reset and external-component boundary
 
 **Depends on:** D5-A through D5-C for audit data; may be planned independently but not implemented before the audit storage contract is stable.
 
@@ -166,7 +166,7 @@ Acceptance:
 - Dry-run and explicit confirmation are distinct; partial failures are visible.
 - External tunnel-client data handling is clearly marked as outside Zone MCP control.
 
-### D6-A — synchronous operation context and deadlines
+### D6-A РІР‚вЂќ synchronous operation context and deadlines
 
 **Goal:** create one bounded execution contract for future tools without introducing tasks or expanding the current tool set.
 
@@ -189,7 +189,7 @@ Acceptance:
 - Deadline expiry is observable and propagated; no detached work continues unless explicitly designed and separately approved.
 - Existing `system_info` remains the only registered MCP tool and retains its harmless behavior.
 
-### D6-B — cancellation, disconnect and unknown-outcome contract
+### D6-B РІР‚вЂќ cancellation, disconnect and unknown-outcome contract
 
 **Depends on:** D6-A.
 
@@ -216,14 +216,14 @@ Acceptance:
 - Mutations are never automatically replayed after ambiguous outcomes.
 - Unknown outcome is explicit and requires reconciliation before a new mutation.
 
-### D6-C — Host shutdown and real stdio/tunnel lifecycle validation
+### D6-C РІР‚вЂќ Host shutdown and real stdio/tunnel lifecycle validation
 
 **Depends on:** D6-A and D6-B.
 
 **Goal:** enforce the 10-second shutdown grace on the actual connected stdio Host path, not merely on the development HTTP adapter.
 
 Planned work:
-1. Map actual process ownership and signal delivery: ChatGPT/Tunnel → tunnel-client → stdio child Host. Identify which process receives Ctrl+C/SIGINT/SIGTERM and what the current tunnel-client does when its child exits or is terminated.
+1. Map actual process ownership and signal delivery: ChatGPT/Tunnel РІвЂ вЂ™ tunnel-client РІвЂ вЂ™ stdio child Host. Identify which process receives Ctrl+C/SIGINT/SIGTERM and what the current tunnel-client does when its child exits or is terminated.
 2. Define Host lifecycle states: accepting, draining, cancelling, stopped/forced-stop, and the behavior of repeated/late signals.
 3. On shutdown, stop accepting new requests first, allow no more than 10 seconds for in-flight operations, request cooperative cancellation, then exit. A hard-stop path must not claim rollback or replay.
 4. Ensure signal handlers are installed once and do not swallow default process termination indefinitely. Ensure shutdown is idempotent and bounded even if a handler ignores cancellation.
@@ -275,7 +275,7 @@ Recommended order:
 
 Stop conditions (fail closed):
 - Any unknown/corrupt audit segment, broken hash chain, ambiguous lock owner or ACL/path mismatch.
-- Any attempt to exceed 5 × 10 MiB or delete an unexpired/unverifiable segment.
+- Any attempt to exceed 5 Р“вЂ” 10 MiB or delete an unexpired/unverifiable segment.
 - Any possibility that raw request/result/secret data is persisted through an unreviewed sink.
 - Any operation can continue unbounded after its deadline or shutdown grace.
 - Any timeout/disconnect path can replay a mutation or report a false definitive outcome.
@@ -299,3 +299,13 @@ Any of these requires its own scoped decision and authorization. The current dia
 ## 8. Definition of plan completion
 
 This document is complete when the owner can authorize one work package at a time with a clear dependency chain, test matrix, acceptance criteria and stop conditions. It is not a claim that D5/D6 controls are implemented, tested or release-ready.
+
+## 9. D5-B execution record - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED for D5-B only, under separate owner authorization.** Detailed implementation and evidence: `docs/architecture/D5_B_AUDIT_WRITER_HARDENING.md`.
+
+Implemented the canonical protected Local AppData audit destination, Windows ACL application/read-back for audit and lock files, exclusive cross-process lock with bounded contention, complete chain verification while holding the lock, append/flush before success, and fail-closed preservation of stale locks and partial/corrupt tails. The production SecurityEngine no longer uses the configurable project-relative audit directory for its default writer. The setup journal recognizes the audit file and lock as Zone MCP-owned root entries.
+
+Windows disposable-fixture tests cover independent instances, two child processes, child termination while holding a lock, stale lock preservation, lock reparse-point rejection, ACL read-back, OS append failure and partial-line recovery. No test touches the real LocalAppData ZoneMCP root or credential store. Final `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped**, production build and stdio MCP smoke.
+
+Limitations: stale locks require manual review; no automatic stealing/recovery is attempted. Disk-full is not physically simulated; the OS write-failure case uses a read-only fixture. The partial-tail restart state is tested from a persisted truncated record, not by killing a process inside the kernel write. Rotation/retention, bounded segments and 30-day deletion remain D5-C. D5-D and D6-A/B/C remain unauthorized. No connected Host/tunnel restart or deployment occurred.

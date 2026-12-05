@@ -1,5 +1,4 @@
 import { createHash, createHmac, randomBytes } from 'node:crypto';
-import path from 'node:path';
 import * as z from 'zod/v4';
 import { performance } from 'node:perf_hooks';
 import { ApprovalBroker, type ApprovalScope, type TrustedApprovalChannel } from './approval.js';
@@ -97,8 +96,7 @@ export class SecurityEngine {
       ? createHash('sha256').update(JSON.stringify(this.config)).digest('hex').slice(0, 24)
       : 'invalid-config';
     this.broker = options.approvalBroker ?? new ApprovalBroker(options.approvalChannel);
-    const auditDirectory = this.config?.audit.directory ?? './logs';
-    this.audit = options.auditWriter ?? new FileAuditWriter(path.join(auditDirectory, 'security-audit.jsonl'));
+    this.audit = options.auditWriter ?? new FileAuditWriter();
   }
 
   private fingerprint(value: string): string {
