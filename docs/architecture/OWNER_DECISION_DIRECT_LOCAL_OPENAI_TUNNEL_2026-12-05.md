@@ -296,3 +296,30 @@ The Workspace identifier is recorded exactly as supplied; do not rewrite it into
 **Not independently verified:** tunnel status/health, Platform organization association, and whether the supplied Workspace identifier is currently attached to this tunnel. Confirm these in the tunnel details before relying on ChatGPT discoverability. The user-provided identifier is not itself proof of the association.
 
 **Still NOT DONE:** no Runtime API key was generated; no profile was initialized; `tunnel-client` was not started; no ChatGPT custom MCP connection/plugin was saved; no tool invocation through the tunnel was made. Continue to keep the first test limited to `system_info` with `No authentication`.
+
+## Verification addendum - G5 end-to-end diagnostic connection (2026-12-05)
+
+**G5: PASS, diagnostic-only scope.** The owner created the Platform tunnel and configured the local Windows profile. The official `tunnel-client` v0.0.22 process fetched metadata for tunnel `tunnel_6b13f9ae3e6081919836cb8abe06efea` (name `zonemcp`) and started. Local checks returned `/healthz` HTTP 200 `live` and `/readyz` HTTP 200 `ready`. The owner confirmed `mcp_zone` was connected in ChatGPT. A real ChatGPT-side call to `system_info` succeeded and returned:
+
+- `status`: `ok`
+- `service`: `zone-mcp`
+- `version`: `0.1.0`
+- `capabilities`: `filesystem=false`, `commands=false`, `secrets=false`, `processes=false`, `desktop=false`, `git=false`
+
+The tool response states that only the diagnostic MCP tool is registered and no operating-system access is performed. This verifies the actual ChatGPT -> OpenAI Secure MCP Tunnel -> local tunnel-client -> local stdio MCP child -> `system_info` path. It does not verify end-user identity propagation, production authentication, restart/disconnect recovery, HTTP transport, or any OS capability. ChatGPT `No authentication` was selected solely for this first diagnostic test.
+
+The owner reports that the Runtime API key was created with `All` permissions because narrower options were unavailable in the UI. This is a known least-privilege deviation; it is not the recommended steady-state permission. Before continued/expanded use, replace it with a restricted Runtime API key granting only `Tunnels Read + Use`, verify the replacement, and revoke the broad key. The key value is intentionally not recorded. The local profile references `env:CONTROL_PLANE_API_KEY` and lives outside the repository at `%USERPROFILE%\.config\tunnel-client\zone-mcp-local.yaml`.
+
+Tunnel ID: `tunnel_6b13f9ae3e6081919836cb8abe06efea`. Workspace identifier as displayed by the owner: `0c335af7-89a9-4154-bb9a-402fdfb83772`; the exact organization/workspace association was not independently audited in this pass.
+
+No production code, package metadata, lockfile, tests, OS capabilities, Windows service, PATH, or repository-local credential/profile was changed. No extra MCP tool was registered. The four pre-existing untracked artifact groups remain untouched and unstaged.
+
+### G6 - next controlled verification stage (planned; not started)
+
+1. Establish least-privilege runtime credentials: create a restricted Runtime API key with only `Tunnels Read + Use`; enter it locally, run `doctor`, verify `/healthz` and `/readyz`, and call only `system_info`. Revoke the prior `All`-permission key only after the replacement is proven. Never transmit either key through chat or repository files.
+2. Test controlled tunnel-client stop/start and ChatGPT reconnection. Ensure there is never more than one active stdio tunnel-client instance for this tunnel ID. Record observed startup/readiness/recovery behavior and any in-flight call failure; do not claim exactly-once semantics.
+3. Close the direct-local authentication and identity boundary. The runtime key authenticates tunnel-client to OpenAI Control Plane; this test does not establish the identity of the human ChatGPT user. `No authentication` remains test-only. Do not expose additional tools until the required auth/trust model is documented and approved.
+4. Complete D5 local data inventory/retention/deletion and D6 timeout/cancellation/shutdown/crash/unknown-outcome semantics.
+5. Reassess the local Host lifecycle and tunnel-client supervision model for normal startup, crash and upgrade. No Windows service or automatic startup is authorized by this plan.
+
+**G6 exit evidence:** least-privilege key verified and broad key revoked; repeatable single-instance start/readiness/tool-call/recovery record; documented auth/trust boundary; D5/D6 owner-reviewed decisions. This stage is validation/documentation only. It does not authorize implementation or activation of filesystem, command, process, desktop, git or secret capabilities.

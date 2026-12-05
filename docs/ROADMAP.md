@@ -1,12 +1,25 @@
+# CURRENT VERIFIED EXECUTION ADDENDUM - 2026-12-05 (ZM-015 G5)
+
+**G5: PASS for the diagnostic-only end-to-end connection.** The owner created and selected the OpenAI Secure MCP Tunnel, started the official Windows `tunnel-client` v0.0.22 against the existing local stdio Host, observed local `/healthz` = HTTP 200 `live` and `/readyz` = HTTP 200 `ready`, and connected `mcp_zone` in ChatGPT. The assistant then successfully invoked `system_info` through that connection. Returned service/version: `zone-mcp` / `0.1.0`. The returned capability flags were all `false`: filesystem, commands, secrets, processes, desktop and git.
+
+This proves only the current stdio diagnostic path. It does **not** prove human ChatGPT identity propagation, production authentication, Host lifecycle/recovery, disconnect/restart behavior, any Windows resource access, or production readiness. ChatGPT authentication was set to `No authentication` for this narrowly scoped first test. The Runtime API key was created with `All` permissions because narrower choices were unavailable in the UI; this is broader than the documented minimum and must be replaced with a least-privilege `Tunnels Read + Use` key before any continued/expanded use. Do not record or expose key material.
+
+The local profile is outside the repository at `%USERPROFILE%\.config\tunnel-client\zone-mcp-local.yaml`; it references `env:CONTROL_PLANE_API_KEY`. The runtime key was entered locally and supplied through the process environment; no key value was added to the repository. The verified tunnel-client binary remains in the user's temporary directory. Tunnel ID: `tunnel_6b13f9ae3e6081919836cb8abe06efea`. Workspace identifier as displayed by the owner: `0c335af7-89a9-4154-bb9a-402fdfb83772` (recorded as supplied; association was not independently audited here).
+
+**Scope boundary:** no production source, package metadata, lockfile, tests, OS capability, service, PATH, or repository-local tunnel profile was changed. No additional MCP tool was enabled. Existing untracked `experiments/**` and `references/**` artifacts remain preserved and unstaged.
+
+**Next stage (planned, not yet executed):** (1) replace the broad Runtime API key with a restricted `Tunnels Read + Use` key, verify the replacement, then revoke the broad key; (2) perform a controlled disconnect/restart/readiness/system_info recovery test without overlapping clients for the same tunnel ID; (3) close the direct-local transport/authentication and local Host lifecycle design questions; (4) complete D5 local data-retention/deletion and D6 timeout/cancellation/crash semantics. No OS capabilities or production implementation are authorized by this validation record.
+
+---
 # CURRENT OWNER-APPROVED BASELINE — 2026-12-05 (ZM-015)
 
 **OWNER_APPROVED:** ChatGPT Custom MCP Server / Plugin → OpenAI Secure MCP Tunnel (OpenAI-operated) → local Windows tunnel-client → local Zone MCP Host → local Security Engine and Windows resources. Zone MCP itself operates no cloud infrastructure. Local execution remains on the user's Windows computer.
 
 The official tunnel-client supports Windows release bundles and local MCP over stdio or Streamable HTTP. The repository already has a stdio entry point and only exposes the harmless `system_info` tool. First compatibility test: stdio + `system_info`; no additional Windows capability.
 
-**OPEN BLOCKER:** current OpenAI Help Center documentation lists full custom MCP for Business and Enterprise/Edu and read/fetch-only custom MCP for Pro; Free is not listed. Project context currently indicates Free. Verify actual ChatGPT account/workspace UI eligibility before an end-to-end integration attempt. Do not change plan, workspace or billing.
+**G4/G5 UPDATE:** the owner confirmed the actual ChatGPT UI exposes custom MCP setup, selected the Tunnel connection, and completed a successful `system_info` invocation. Generic plan availability documentation is not used to override this observed account/workspace capability.
 
-**VERIFIED:** Windows amd64 tunnel-client v0.0.22 archive SHA-256, CLI help and official stdio sample; local Zone MCP stdio smoke. **NOT YET VERIFIED:** tunnel-client-supervised child forwarding, Platform tunnel provisioning, ChatGPT custom-server creation and end-to-end `system_info` invocation. No tunnel ID or runtime key has been created. No production code, OS capability or npm publication is authorized by ZM-015.
+**VERIFIED:** Windows amd64 tunnel-client v0.0.22 archive SHA-256, CLI help and official stdio sample; local Zone MCP stdio smoke; owner-created Platform tunnel; local tunnel-client startup/readiness; ChatGPT custom MCP connection; end-to-end `system_info` invocation. **NOT YET VERIFIED:** least-privilege runtime key, disconnect/restart recovery, production authentication/identity, D5/D6 closure. No production code, OS capability or npm publication is authorized by ZM-015.
 
 Binding record: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
 
@@ -17,18 +30,17 @@ Binding record: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_202
 
 Zone MCP is a **direct local Windows MCP/plugin integration**. ChatGPT connects to the local Zone MCP Host through OpenAI Secure MCP Tunnel; the local tunnel-client makes the outbound connection. Zone MCP does not operate a cloud Relay, hosted backend, account service, Remote Device registry, cloud queue/database, cloud backups or cloud telemetry service. The OpenAI tunnel is an external transport, not a Zone MCP cloud product.
 
-## Current execution snapshot — 2026-12-05 (corrected owner direction)
+## Current execution snapshot - 2026-12-05 (G5 diagnostic tunnel proof)
 
 - **Product boundary:** local Windows execution under the launching user's account, protected by ordinary application safeguards. No Zone MCP cloud service or Relay.
-- **Direct transport:** OpenAI Secure MCP Tunnel is the direct ChatGPT transport direction. HTTP versus stdio binding, transport-specific authentication/context propagation, local Host lifecycle and tunnel-client supervision remain OPEN; the existing unauthenticated HTTP endpoint is NOT tunnel-ready.
+- **Direct transport:** OpenAI Secure MCP Tunnel is OWNER_APPROVED and the stdio path is now VERIFIED for the diagnostic `system_info` tool only. Production authentication, identity propagation, Host lifecycle, tunnel-client supervision and disconnect/restart recovery remain OPEN. The unauthenticated development HTTP endpoint remains NOT tunnel-ready and was not used.
 - **Capability settings:** categories are enabled/disabled only in ChatGPT plugin settings. No local category picker or `setup-preferences.json`; D4 remains OWNER_APPROVED.
 - **Local consent:** all three ZM-012 modes and OD-ACT-05 local consent UI are cancelled. No local activation ceremony, persistent-consent storage or per-operation Allow/Deny.
-- **D1-D3 correction:** Zone MCP account linking, managed Identity Provider/OAuth broker and multi-Remote-Device account decisions belonged to the superseded Relay architecture. They are no longer applicable and must not drive implementation. Historical decision entries are retained for audit only.
-- **D5:** local Windows data inventory, storage locations, log/audit rotation, transient request/result retention, secret handling and deletion/uninstall behavior. OPEN; no numeric schedule approved.
+- **D1-D3 correction:** Zone MCP account linking, managed Identity Provider/OAuth broker and multi-Remote-Device account decisions belonged to the superseded Relay architecture. They are no longer applicable and must not drive implementation.
+- **D5:** local Windows data inventory, storage locations, log/audit rotation, transient request/result retention, secret handling and deletion/uninstall behavior. OPEN.
 - **D6:** direct local MCP call lifecycle, synchronous response, long-running operations, timeout, cancellation, shutdown and crash/unknown-outcome semantics. OPEN.
-- **Validation baseline:** Home-PC Windows 10 Pro, typecheck PASS, 67/67 tests PASS, build PASS, MCP stdio smoke handshake PASS; only `system_info` exposed; all OS capabilities disabled. These are prior recorded results, not tests rerun by this documentation correction.
-- **Next stage:** direct-local transport/authentication review and D5/D6 documentation. No production tunnel credentials, live ChatGPT connection, capability activation or npm publication before separate authorization.
-
+- **G5 evidence:** tunnel-client v0.0.22; `/healthz` 200 `live`; `/readyz` 200 `ready`; ChatGPT `mcp_zone` connected; `system_info` returned `status=ok`, `zone-mcp` v0.1.0, all six capability flags false. The first Runtime API key has `All` permissions and must be replaced with `Tunnels Read + Use` before continued/expanded use.
+- **Next stage G6:** least-privilege key replacement/revocation, controlled single-client stop/start/recovery test, authentication/identity boundary, Host lifecycle review, and D5/D6 closure. No production capability activation or npm publication.
 The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Older Relay, account, provider, Remote Device and cloud-retention entries are superseded where they conflict with this corrected direct-local direction; they are not current implementation gates.
 
 ## Stage 0 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Project foundation and contract

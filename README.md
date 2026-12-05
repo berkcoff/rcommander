@@ -1,5 +1,11 @@
 # Zone MCP
 
+## Latest integration validation - 2026-12-05
+
+The first controlled OpenAI Secure MCP Tunnel connection is now verified end to end for the existing stdio `system_info` tool only: local tunnel-client v0.0.22 reports `/healthz` live and `/readyz` ready, ChatGPT shows `mcp_zone` connected, and a real ChatGPT-side `system_info` invocation returned `status: ok`, service `zone-mcp`, version `0.1.0`. All reported Windows capability flags remain disabled (`filesystem`, `commands`, `secrets`, `processes`, `desktop`, `git` = `false`). This is a diagnostic connectivity proof, not production readiness or authorization to expose Windows resources. The test used ChatGPT `No authentication`; human identity propagation and production authentication remain unresolved.
+
+**Credential caution:** the first Runtime API key was created with `All` permissions because narrower choices were unavailable in the UI. This is broader than required. Replace it with a restricted key granting only `Tunnels Read + Use`, validate the replacement, then revoke the broad key before continued use. Never put key material in this repository, chat, screenshots or logs. Detailed evidence and the next validation plan are in `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md`.
+
 Zone MCP is a local Windows MCP server and ChatGPT plugin integration project. The repository and npm package are private, unpublished, and under staged development.
 
 ## Current product direction
@@ -22,7 +28,7 @@ Historical Relay documents are retained with explicit supersession notices and a
 - Node.js/npm manage the local package and runtime.
 - The current MCP server registers only the diagnostic `system_info` tool; all operating-system capabilities remain disabled.
 - The development HTTP endpoint is loopback-only at `http://127.0.0.1:32145/mcp`. It is not authenticated and is **not tunnel-ready**. Do not connect it to a live ChatGPT tunnel until transport-specific authentication and local process trust gates are implemented and verified.
-- HTTP versus stdio production binding, local Host lifecycle and tunnel-client supervision remain OPEN for technical review. The previous stdio evaluation must be reassessed against the direct-local architecture.
+- The stdio path is verified end to end for `system_info` only. Production authentication/identity, Host lifecycle, tunnel-client supervision and recovery remain OPEN. The unauthenticated development HTTP endpoint remains a separate, unapproved candidate and is not tunnel-ready.
 - The CLI provides help/version, read-only diagnostics, protected per-user storage inspection/initialization and a first-run wizard that writes only a deny-by-default HTTP Host bootstrap configuration. That bootstrap configuration is not yet consumed by a production Host.
 
 ## CLI

@@ -544,3 +544,13 @@ Evidence: owner screenshots/confirmation in the project conversation; official h
 - Workspace identifier shown in Platform UI: `0c335af7-89a9-4154-bb9a-402fdfb83772`
 
 Record the Workspace identifier exactly as supplied; do not coerce it to `ws_...`. Tunnel health/status and the actual organization/workspace association have not been independently inspected. Verify the association in tunnel details before assuming the tunnel will be selectable in ChatGPT. No Runtime API key, local profile, running tunnel-client process, ChatGPT plugin/connection, or end-to-end tool call exists yet. First test remains `No authentication` + `system_info` only.
+
+## ZM-015 G5 - first successful ChatGPT-to-local diagnostic call - 2026-12-05
+
+**Status: PASS, diagnostic-only.** Owner-created tunnel `tunnel_6b13f9ae3e6081919836cb8abe06efea` (name `zonemcp`) was run with official Windows `tunnel-client` v0.0.22 and the existing stdio MCP child `node C:/Users/evgeny/zone-mcp/dist/index.js`. The local readiness endpoints returned `/healthz` HTTP 200 `live` and `/readyz` HTTP 200 `ready`. The owner confirmed the ChatGPT `mcp_zone` connection was connected. The assistant successfully called `system_info` through that connection; response: `status=ok`, `service=zone-mcp`, `version=0.1.0`, and all capability flags (`filesystem`, `commands`, `secrets`, `processes`, `desktop`, `git`) were `false`.
+
+This closes the initial diagnostic connectivity gate for the stdio path only. It does not prove human ChatGPT identity propagation, production authentication, HTTP transport, disconnect/restart recovery, or any Windows resource access. The ChatGPT connection used `No authentication` for this narrowly scoped test only.
+
+**Credential risk:** owner reports the Runtime API key was created with `All` permissions because narrower choices were unavailable. This is broader than necessary. Next action is to replace it with a restricted `Tunnels Read + Use` Runtime API key, validate the new key, and then revoke the broad key. Do not record or transmit key material. The profile uses an environment reference and is outside the repository.
+
+Evidence and next-stage gate: `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md`.

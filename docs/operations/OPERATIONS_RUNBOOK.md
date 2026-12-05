@@ -1,7 +1,7 @@
 # Operations Runbook (initial)
 
 ## Current state
-Documentation baseline only. No package install, MCP server process, Windows service, tunnel-client profile, tunnel endpoint, auto-start task or live access policy has been created.
+A diagnostic-only OpenAI Secure MCP Tunnel connection is established and verified for the existing stdio `system_info` tool. The local tunnel-client profile and temporary binary exist outside the repository. No Windows service, auto-start task, additional MCP tool, OS capability or production access policy has been enabled.
 
 ## Development startup (future)
 1. Open PowerShell 7 in project root.
@@ -46,3 +46,19 @@ Documentation baseline only. No package install, MCP server process, Windows ser
 - Run full tests and dependency audit.
 - Keep previous lockfile/build for rollback.
 - Never use `npm audit fix --force` as an automatic repair.
+
+## Verified OpenAI Secure MCP Tunnel diagnostic setup (2026-12-05)
+
+**Observed working configuration (diagnostic-only):**
+
+- Tunnel-client: official Windows x64 v0.0.22 (`0.0.22+a6b1820911559da47f763c0b5e3651eb63702288`), extracted to a user temp directory; not globally installed and not on PATH.
+- Profile: `%USERPROFILE%\.config\tunnel-client\zone-mcp-local.yaml`.
+- Profile binds tunnel `tunnel_6b13f9ae3e6081919836cb8abe06efea` to `node C:/Users/evgeny/zone-mcp/dist/index.js` using stdio.
+- Runtime key reference: `env:CONTROL_PLANE_API_KEY`; key value is not stored in the profile or repository.
+- Local health checks: `http://127.0.0.1:8080/healthz` => HTTP 200 `live`; `/readyz` => HTTP 200 `ready`.
+- ChatGPT custom MCP connection: `mcp_zone`, Connection `Tunnel`, Authentication `No authentication` for the diagnostic-only first proof.
+- Verified call: ChatGPT successfully invoked `system_info`; no OS capabilities were exposed.
+
+**Important credential deviation:** the first Runtime API key was created with `All` permissions because the UI did not offer narrower choices. This is not the least-privilege steady state. Replace it with a restricted key having only `Tunnels Read + Use`, verify the new key locally, then revoke the broad key. Never paste key values into chat or store them in the repository. The runtime key authenticates the tunnel-client to OpenAI Control Plane; it does not prove the identity of the ChatGPT user.
+
+**Operation:** keep exactly one active tunnel-client process for this tunnel ID when using stdio. Do not start a second instance during restart. The current connection is a diagnostic proof only; do not enable additional tools or route the unauthenticated development HTTP endpoint through the tunnel.

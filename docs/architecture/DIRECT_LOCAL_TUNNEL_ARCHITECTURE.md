@@ -151,3 +151,11 @@ This decision supersedes any conflicting status in earlier sections of this docu
 The former OD-ACT-01 mandatory HTTP Host + Launcher + Activation Broker topology and its local owner-activation ceremony are not current requirements. The old stdio OAuth-principal blocker is also not automatically binding: authentication requirements must be reassessed against the actual ChatGPT custom MCP Tunnel flow. Do not infer identity or waive authentication without evidence.
 
 **ChatGPT eligibility blocker:** current OpenAI Help Center documentation lists full custom MCP for Business and Enterprise/Edu, and read/fetch-only custom MCP for Pro; Free is not listed. The current project context indicates Free. Confirm actual account/workspace UI eligibility before treating ChatGPT integration as available.
+
+## 11. Verified diagnostic tunnel path - 2026-12-05
+
+The owner completed a real ChatGPT-side `system_info` invocation through the OpenAI Secure MCP Tunnel and local stdio Host. The local tunnel-client v0.0.22 fetched the expected tunnel metadata and started; local `/healthz` returned HTTP 200 `live`, and `/readyz` returned HTTP 200 `ready`. ChatGPT displayed `mcp_zone` as connected. The returned `system_info` result was `status=ok`, `service=zone-mcp`, `version=0.1.0`; all six capability flags (`filesystem`, `commands`, `secrets`, `processes`, `desktop`, `git`) were `false`.
+
+This is evidence that stdio works for the current diagnostic-only tool through this tunnel. It does not settle production authentication, verified ChatGPT human identity, HTTP transport, local Host lifecycle, crash/restart behavior, or any Windows resource access. The first ChatGPT connection used `No authentication` strictly for this limited test.
+
+The initial Runtime API key has `All` permissions per the owner's report; this is broader than the least-privilege target. Replace it with `Tunnels Read + Use`, verify the replacement, then revoke the broad key before further/expanded use. The key is not recorded here. D5 and D6 remain OPEN. See `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md` for evidence and G6 plan.
