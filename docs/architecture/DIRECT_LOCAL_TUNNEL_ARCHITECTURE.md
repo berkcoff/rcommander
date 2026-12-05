@@ -83,7 +83,7 @@ Required principles:
 - Keep only the minimum state required for recovery and diagnostics. Do not invent retention periods before auditing the actual data inventory and product needs.
 - Any data sent through the OpenAI Secure MCP Tunnel is part of the external transport/ChatGPT service data flow, not a Zone MCP cloud database. Its handling is governed by OpenAI's applicable product terms and controls, not by a Zone MCP-selected cloud provider.
 
-**D5 status: OPEN / INITIAL DOCUMENTATION INVENTORY RECORDED; RUNTIME VERIFICATION AND OWNER REVIEW PENDING.** No numeric retention schedule is approved yet.
+**D5 status: OWNER_APPROVED / ARCHITECTURE DECISION CLOSED.** Binding retention, rotation, deletion and secret-handling rules are recorded in section 12 and the D5/D6 owner decision in DECISION_LOG.md; implementation remains separately gated.
 
 ### 6.1 Current local-data evidence and unresolved retention controls
 
@@ -112,7 +112,7 @@ Proposed direction for review:
 - Do not invent hidden polling, a second remote queue or a Zone MCP-hosted job service.
 - Define local cancellation, timeout, shutdown and crash semantics. Do not promise exactly-once OS side effects; if a process crashes after an external side effect but before recording completion, report an ambiguous/unknown outcome where appropriate.
 
-**D6 status: OPEN / DIRECT-TRANSPORT COMPATIBILITY REQUIRED.**
+**D6 status: OWNER_APPROVED / ARCHITECTURE DECISION CLOSED.** Binding synchronous-call, deadline, cancellation, shutdown and unknown-outcome rules are recorded in section 12 and the D5/D6 owner decision in DECISION_LOG.md; implementation remains separately gated.
 
 ## 8. Current decision status
 
@@ -125,8 +125,8 @@ Proposed direction for review:
 | D2 managed Identity Provider + Zone MCP OAuth broker | SUPERSEDED / NOT APPLICABLE |
 | D3 multiple Remote Devices per account | SUPERSEDED / NOT APPLICABLE |
 | D4 ChatGPT-native capability settings | OWNER_APPROVED / REMAINS VALID |
-| D5 local storage and deletion | OPEN |
-| D6 synchronous/asynchronous local calls | OPEN |
+| D5 local storage and deletion | OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated |
+| D6 synchronous/asynchronous local calls | OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated |
 | HTTP vs stdio production transport | OPEN / TECHNICAL REVIEW REQUIRED |
 | Production connection, OS capabilities and npm publication | NOT AUTHORIZED |
 
@@ -158,7 +158,7 @@ The owner completed a real ChatGPT-side `system_info` invocation through the Ope
 
 This is evidence that stdio works for the current diagnostic-only tool through this tunnel. It does not settle production authentication, verified ChatGPT human identity, HTTP transport, local Host lifecycle, crash/restart behavior, or any Windows resource access. The first ChatGPT connection used `No authentication` strictly for this limited test.
 
-The initial Runtime API key has `All` permissions per the owner's report; this is broader than the least-privilege target. Replace it with `Tunnels Read + Use`, verify the replacement, then revoke the broad key before further/expanded use. The key is not recorded here. D5 and D6 remain OPEN. See `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md` for evidence and G6 plan.
+Historical G5 note: the initial Runtime API key had `All` permissions and was subsequently replaced by a `Read` + `Use` key; the owner later confirmed revocation of the broad key in the G6.1/G6.2 execution record. D5 and D6 were subsequently closed at the architecture-decision level by section 12. See `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md` for the execution evidence.
 
 ## G6.3 D5/D6 source audit - 2026-12-05 (FACTS vs PROPOSALS)
 
@@ -186,7 +186,7 @@ Numeric retention/rotation limits, whether audit records are retained indefinite
 - The separate development HTTP adapter is stateless per request and sets Node HTTP `requestTimeout` to 120 seconds; that setting is not a timeout/cancellation guarantee for the currently connected stdio path.
 - The HTTP entry point handles SIGINT/SIGTERM by closing the HTTP host and MCP handler. This does not establish stdio shutdown behavior or tunnel-client supervision behavior.
 
-### D6 - proposed safe defaults (NOT OWNER-APPROVED)
+### D6 - historical proposals (subsequently OWNER-APPROVED in section 12)
 
 1. Keep short operations synchronous on the originating MCP request. Do not introduce MCP Tasks or a second queue until support is verified for the actual ChatGPT + Secure MCP Tunnel path and a task lifecycle is separately designed.
 2. Add explicit bounded deadlines for future operations; a transport disconnect or caller timeout must not be interpreted as proof that an operation did not execute.
@@ -194,4 +194,10 @@ Numeric retention/rotation limits, whether audit records are retained indefinite
 4. Never automatically replay a mutation after timeout, disconnect, Host restart or crash. If the operation may have taken effect but completion was not durably recorded, return an explicit unknown/ambiguous outcome and require a fresh read/reconciliation before any new mutation.
 5. On Host shutdown, stop accepting new requests, allow a bounded grace period for safe work, request cancellation where supported, and then terminate. Do not persist raw request/result payloads merely to support restart.
 
-**Status:** D5 and D6 remain OPEN. The source audit is complete for the current diagnostic-only code; retention choices, D6 defaults and future task behavior require owner review. No production source, tests, dependencies or runtime configuration were changed by this audit.
+**Historical audit status at time of audit:** D5 and D6 were OPEN. The source audit remains factual; the owner subsequently approved the binding architecture decisions in section 12. No production source, tests, dependencies or runtime configuration were changed by this audit.
+
+## 12. Binding owner decision: D5 and D6 - 2026-12-05
+
+D5 and D6 are OWNER_APPROVED/CLOSED at the architecture-decision level by the append-only binding record in `docs/DECISION_LOG.md`: **ZM-015 owner decision - D5 local data lifecycle and D6 direct-call semantics - 2026-12-05**. The approved numeric limits are audit retention 30 days; up to 5 audit segments of 10 MiB each; 30-second default operation deadline; 90-second absolute operation ceiling; and 10-second maximum Host shutdown grace period. The complete approved data minimization, rotation/integrity, deletion, secret, timeout, cancellation, unknown-outcome and no-replay rules are binding as written in that decision record.
+
+**Implementation status remains NOT IMPLEMENTED / SEPARATELY GATED.** This decision does not authorize additional MCP tools, Windows-resource access, OS capability activation, background tasks or production changes. The current diagnostic-only `system_info` surface remains the only connected tool. The current source audit findings remain factual and are not changed by this owner decision.
