@@ -62,3 +62,7 @@ A diagnostic-only OpenAI Secure MCP Tunnel connection is established and verifie
 **Important credential deviation:** the first Runtime API key was created with `All` permissions because the UI did not offer narrower choices. This is not the least-privilege steady state. Replace it with a restricted key having only `Tunnels Read + Use`, verify the new key locally, then revoke the broad key. Never paste key values into chat or store them in the repository. The runtime key authenticates the tunnel-client to OpenAI Control Plane; it does not prove the identity of the ChatGPT user.
 
 **Operation:** keep exactly one active tunnel-client process for this tunnel ID when using stdio. Do not start a second instance during restart. The current connection is a diagnostic proof only; do not enable additional tools or route the unauthenticated development HTTP endpoint through the tunnel.
+
+### G6.1 credential status correction (2026-12-05)
+
+The owner confirms the active replacement Runtime API key has the Platform UI permissions `Read` + `Use` (not `Use` + `Write`) and that this exact key was used for the successful `system_info` call above. The successful call therefore validates the replacement key for the diagnostic path. Do not repeat this check merely to reconfirm key selection. The original `All` key is not yet confirmed revoked; G6.1 remains open only for confirmation of that revocation. No key material is recorded.

@@ -107,3 +107,7 @@ This is the end-to-end evidence for the diagnostic stdio path. It does not demon
 - D5/D6 have owner-reviewed decisions or explicit unresolved blockers.
 
 **Not in G6 scope:** filesystem, command, process, desktop, Git, secret or any other Windows capability implementation/activation; HTTP tunnel exposure; npm publication; Windows service/automatic startup; cloud/Relay/identity-provider architecture.
+
+## G6.1 credential correction - 2026-12-05
+
+The owner confirms the successful `system_info` call documented above was performed using the second Runtime API key, whose exact permissions are `Read` + `Use` (correcting the earlier mistaken description `Use` + `Write`). This closes replacement-key validation for the diagnostic path. The original `All`-permission key remains unconfirmed as revoked, so G6.1 is not fully closed until revocation is confirmed. No key values are included in this evidence record.

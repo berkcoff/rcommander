@@ -496,3 +496,7 @@ See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`,
 - Preserve the Workspace identifier exactly as supplied; its format is not assumed to be `ws_...`.
 - **OPEN verification:** tunnel health/status and actual Platform organization + ChatGPT workspace associations. Do not assume the Workspace ID supplied is already attached until tunnel details confirm it.
 - No Runtime API key, profile, running tunnel-client, ChatGPT plugin/connection or end-to-end call has been created. First test remains `No authentication` and `system_info` only.
+
+## G6.1 credential status correction - 2026-12-05
+
+**OWNER-VERIFIED:** the active second Runtime API key is `Read` + `Use` (the owner corrected the earlier mistaken description `Use` + `Write`) and this is the key used for the successful G5 `system_info` call. The replacement key is therefore verified for the diagnostic path; do not ask for a duplicate `system_info` confirmation. The original `All` key has not yet been confirmed revoked. G6.1 replacement validation is complete; full G6.1 closure remains pending confirmation that the old key is revoked. Key material is not stored or displayed.

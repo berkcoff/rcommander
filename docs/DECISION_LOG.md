@@ -554,3 +554,11 @@ This closes the initial diagnostic connectivity gate for the stdio path only. It
 **Credential risk:** owner reports the Runtime API key was created with `All` permissions because narrower choices were unavailable. This is broader than necessary. Next action is to replace it with a restricted `Tunnels Read + Use` Runtime API key, validate the new key, and then revoke the broad key. Do not record or transmit key material. The profile uses an environment reference and is outside the repository.
 
 Evidence and next-stage gate: `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md`.
+
+## G6.1 credential verification correction - 2026-12-05
+
+**OWNER-VERIFIED:** the owner corrected the earlier permission description: the second Runtime API key has exactly the Platform UI permissions `Read` and `Use` (not `Use` and `Write`). The owner confirms that this second key was already active for the successful ChatGPT-side `system_info` invocation recorded in G5. Therefore the successful end-to-end call is evidence that the `Read` + `Use` key works for this diagnostic tunnel path; no duplicate test is required solely to reconfirm the key.
+
+The first Runtime API key with `All` permissions remains a separate credential and has **not** been reported revoked. Its revocation is still pending. Do not expose or record either key value. The local profile continues to use only the environment reference `env:CONTROL_PLANE_API_KEY`.
+
+This closes the replacement-and-validation portion of G6.1 based on owner confirmation. The exact permission labels are recorded as displayed by the owner; no inference is made about additional hidden scopes. G6.1 is not fully closed until the obsolete `All` key is revoked and that action is confirmed.

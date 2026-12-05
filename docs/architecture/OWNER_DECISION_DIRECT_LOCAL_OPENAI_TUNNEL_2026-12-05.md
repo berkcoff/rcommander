@@ -323,3 +323,9 @@ No production code, package metadata, lockfile, tests, OS capabilities, Windows 
 5. Reassess the local Host lifecycle and tunnel-client supervision model for normal startup, crash and upgrade. No Windows service or automatic startup is authorized by this plan.
 
 **G6 exit evidence:** least-privilege key verified and broad key revoked; repeatable single-instance start/readiness/tool-call/recovery record; documented auth/trust boundary; D5/D6 owner-reviewed decisions. This stage is validation/documentation only. It does not authorize implementation or activation of filesystem, command, process, desktop, git or secret capabilities.
+
+### 10.8 G6.1 Runtime API key correction - owner verified (2026-12-05)
+
+The owner corrected the earlier description of the replacement Runtime API key: its permissions are **`Read` + `Use`**, not `Use` + `Write`. The owner explicitly confirms that this second key was the one supplied to the running tunnel-client and used for the successful ChatGPT-side `system_info` invocation documented under G5. Accordingly, the successful G5 call also verifies the replacement key for the narrow diagnostic path; no redundant call is required.
+
+The first key with `All` permissions has not yet been confirmed revoked. Its revocation remains a pending G6.1 closure item. The key values are intentionally absent from all project records. No credential was read from process memory or printed during this correction.
