@@ -378,3 +378,64 @@ Home-PC Windows 10 Pro: typecheck PASS; Vitest **61/61** PASS (7 files); build P
 ### CLI-3 category-settings reconciliation result
 
 The current CLI-3 setup code contains no local category picker and no `setup-preferences.json`. It writes only a protected deny-by-default HTTP bootstrap config with empty capability profiles/path rules/command profiles. Stale local ZM-012 consent wording was removed from the wizard and CLI help/output. This bootstrap config is not yet consumed by the production Host; the HTTP endpoint remains unauthenticated and must not be exposed remotely.
+## Remote Device and relay architecture design - owner-authorized next stage - 2026-12-05
+
+**Status: DESIGN IN PROGRESS / PROPOSED BASELINE; IMPLEMENTATION NOT AUTHORIZED.** The owner authorized the Remote Device/relay architecture design and the full audit of remaining uncommitted fixes/artifacts.
+
+Deliverables created:
+
+- `docs/architecture/REMOTE_DEVICE_AND_RELAY_ARCHITECTURE.md` - proposed architecture, two distinct OAuth boundaries, relay responsibilities, outbound Device channel, local stdio executor, tool routing, idempotency/failure model, ChatGPT tool-settings mapping, threat model, staged implementation proposal and open decisions.
+- `docs/security/UNCOMMITTED_WORKING_TREE_AUDIT_2026-12-05.md` - full audit and disposition of remaining untracked files.
+
+Audit outcome:
+
+- `references/desktop-commander/`: local v0.3.1 research snapshot; preserve, do not copy wholesale into Zone MCP or production package.
+- `experiments/t3-host-supervisor-prototype/`: CLI integration test FAIL (`HOST_SUPERVISOR_UNAVAILABLE`; supervisor exits 0 without rendezvous). Historical/superseded; do not repair as a production gate.
+- Two D3 manual scripts: preserved historical artifacts; manual invocation was malformed and the test never completed. D3 is superseded; do not run again.
+- No untracked artifacts modified, deleted, staged or committed. No commit/push during this stage.
+
+Important design findings: OpenAI's current plugin auth guide documents ChatGPT as an OAuth Authorization Code + PKCE client, MCP protected-resource metadata, per-request token validation, CIMD/DCR options and OpenAI-managed mTLS client certificates. The certificate identifies the ChatGPT transport, not the human user's ChatGPT account. ChatGPT app settings currently document individual tool on/off controls; no generic category-group toggle API was established. Map product categories to tool groups and verify the actual UI before claiming a single category switch exists.
+
+Next step: owner review/ratification of the detailed architecture and resolution of open choices (identity/account model, OAuth issuers/grants, device cardinality, category settings UX, relay hosting/data retention, synchronous vs asynchronous tool completion). Only after ratification should a separate implementation scope be authorized.
+## Remote Device architecture contract v1 - documentation execution - 2026-12-05
+
+**Status: DOCUMENTATION DELIVERABLE CREATED / PROPOSED CONTRACT; OWNER RATIFICATION STILL REQUIRED FOR SIX OPEN DECISIONS. IMPLEMENTATION NOT AUTHORIZED.**
+
+Created `docs/architecture/REMOTE_DEVICE_ARCHITECTURE_CONTRACT_V1.md`, refining the earlier proposed architecture into concrete boundaries, logical API inventory, OAuth profiles, device/account binding, job state invariants, proposed retention defaults, security/privacy invariants and a draft R1-R6 plan.
+
+Recommended dispositions are explicitly marked PROPOSED, not OWNER_APPROVED:
+
+1. Zone MCP account namespace; actual ChatGPT identity verification remains BLOCKED until an official cryptographic mechanism is demonstrated or the owner explicitly changes the earlier requirement.
+2. ChatGPT Authorization Code + PKCE S256 with RFC 9728/RFC 8414 metadata and resource/audience validation; Device OAuth Device Authorization Grant (RFC 8628); provider selection remains open pending interoperability tests.
+3. Multi-Device account model with explicit default/selection and per-device revocation.
+4. First release uses individual ChatGPT tool toggles; an in-ChatGPT MCP Apps settings UI is required only if one-switch-per-category is mandatory.
+5. Managed relay + relational durable job state; proposed retention: 15-minute pending payload, 24-hour result payload, 30-day minimal redacted metadata. Hosting provider/region and retention require owner approval and privacy review.
+6. Synchronous-first operations; MCP Tasks only after actual ChatGPT client support is verified (Tasks are experimental in the cited 2025-11-25 spec).
+
+The contract preserves the approved simplified trust model, cancelled ZM-012 modes and exclusion of D3/D4/Activation Broker. It retains stdio child execution as preferred local topology. No production code, OAuth, credentials, relay, ChatGPT connection, Windows capabilities, package publication, commit or push was performed.
+
+Next gate: owner ratification of the explicit blocker list in section 7 of the contract. Only then finalize R1-R6 scope; each capability family and eventual release remain separately authorized.
+## Owner decision D1 - account linking model - 2026-12-05
+
+**Status: OWNER_APPROVED / OPTION A.** The owner approved a Desktop Commander-style Zone MCP account model: Remote Device and ChatGPT Connector authenticate independently and are linked to one Zone MCP account. The Relay authorizes routing based on common account ownership and active Device status. Actual ChatGPT human-account identity is not required and must not be claimed by the UI. This supersedes the previous actual-ChatGPT-identity verification requirement. Separate OAuth credentials/audiences and independent revocation remain required. D1 is closed; D2-D6 and local topology remain open. No implementation authorization.
+## Owner decision D2 - identity and OAuth architecture - 2026-12-05
+
+**Status: OWNER_APPROVED / OPTION A.** Use a managed Identity Provider for Zone MCP account authentication and foundational sessions, with a thin Zone MCP OAuth broker as the policy/protocol boundary. Zone MCP remains responsible for ChatGPT OAuth compatibility, account binding of Connector and Remote Device, distinct audiences/scopes, Relay authorization, Device lifecycle and independent revocation. No vendor selected until interoperability tests pass. No implementation authorization.
+## Owner decision D3 - multi-Device account model - 2026-12-05
+
+**Status: OWNER_APPROVED / OPTION A.** One Zone MCP account may have multiple active enrolled Remote Devices from the first release. Each Device has its own immutable device ID, credential family, lifecycle/status and independent revocation. Revoking one Device must not disconnect other Devices or the ChatGPT Connector. Every operation is routed to exactly one explicitly authorized target Device; Relay must never broadcast to all Devices or select a target randomly, and the model cannot override target authorization by supplying an arbitrary device ID. Multi-Device support does not imply simultaneous execution of one operation on several machines and does not create a device-count or usage quota. D3 is closed. D4-D6 and local process topology remain open; the managed Identity Provider vendor remains open pending interoperability tests. No implementation authorization.
+
+**Current architecture decision state:** D1-D4 OWNER_APPROVED. D4 follows the Desktop Commander-style model: logical MCP tool categories, native ChatGPT app permission controls, no custom category switches and no local category selector. Personal ChatGPT permissions are app-level modes; Enterprise/Edu administrators may configure individual actions where supported. D5 (Relay hosting/retention), D6 (synchronous/asynchronous completion), local process topology and managed Identity Provider vendor selection remain OPEN/PROPOSED. Older roadmap entries describing the former Named Pipe D3/D4 work or ZM-012 consent modes are historical and superseded by the simplified Remote Device/Relay trust model; they are not current implementation gates.
+## Owner decision D4 - ChatGPT settings UX and capability categories - 2026-12-05
+
+**Status: OWNER_APPROVED / OPTION A.** Group related MCP tools into stable logical categories and use ChatGPT's native app permission controls, following the Desktop Commander-style model. Do not build custom category-level switches in Zone MCP MCP Apps and do not add a duplicate local category selector. Personal ChatGPT permissions are app-level modes; Enterprise/Edu administrators may configure individual actions where supported. Category grouping is organizational, not a security boundary; Relay policy and the local Security Engine validate every invocation. D4 is closed. D5-D6, provider vendor and local process topology remain open. No implementation authorization.
+
+## D5 research - Relay hosting, data storage and deletion - 2026-12-05
+
+**Status: RESEARCH COMPLETE / OWNER DECISION OPEN / DESIGN ONLY.**
+
+Desktop Commander public documentation describes a managed Remote MCP service, Supabase project endpoints used for backend/session binding, AWS MQTT certificate revocation, and a transient `mcp_remote_calls` queue containing tool arguments/results. Terminal rows are eligible for deletion after one minute, with a one-hour creation-time backstop. Local tool-call history is separate and remains on the user's machine. The repository does not disclose the complete remote backend, physical data region, production deployment manifests, backup expiry or verified deletion-from-backups SLA. Its separate optional Google Analytics telemetry policy states 14-month retention and must not be confused with remote-call queue retention.
+
+Zone MCP recommendation (not approved): managed Relay + managed PostgreSQL as the authoritative durable queue/registry; primary region selected and documented before beta; short-lived payloads; 30-day minimal redacted metadata; encrypted backups with explicit maximum expiry; no raw tool payloads in analytics; optional telemetry separate and disabled by default absent a separate owner decision. Proposed payload defaults are 15 minutes for pending jobs and up to 1 hour after terminal completion for results, with earlier deletion after acknowledged delivery where feasible.
+
+D5 owner decision must settle hosting model/provider and region, result retrieval grace period, metadata retention, backup expiry and telemetry policy. No deployment or implementation authorization is implied.

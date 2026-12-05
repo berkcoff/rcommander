@@ -394,3 +394,58 @@ The former ZM-012 and dependent OD-ACT-05 consent UX, OD-ACT-06 persistent-conse
 8. Test and release gates: Windows 10 local agent, separate device process, relay integration, ChatGPT connection, credential revocation, reconnect/restart, negative auth tests, audit and failure injection.
 
 Deliverables: updated system/transport architecture, sequence diagrams, authentication and credential contracts, threat model, staged roadmap, and explicit list of unresolved owner decisions. The stage must not implement or deploy a relay, create credentials, connect a production ChatGPT plugin, enable OS capabilities or publish npm. Implementation authorization is a separate subsequent owner decision.
+## Owner authorization - Remote Device/relay architecture design and uncommitted-artifact audit - 2026-12-05
+
+**Status: OWNER_AUTHORIZED / DESIGN AND AUDIT ONLY.** The owner authorized execution of the next design stage for Zone MCP Remote Device and relay, and a full audit of remaining uncommitted working-tree artifacts. This authorization does not authorize implementation, deployment, account/credential creation, production OAuth, ChatGPT connection, capability enablement, npm publication, or deletion of untracked files.
+
+The design deliverable is `docs/architecture/REMOTE_DEVICE_AND_RELAY_ARCHITECTURE.md`. It proposes a two-sided authentication model (ChatGPT OAuth client to the relay; separately enrolled Remote Device OAuth to the relay), outbound Device connectivity, relay-mediated call routing, and a local stdio MCP executor running under the launching Windows account. The detailed contract remains PROPOSED pending owner ratification and unresolved decisions listed in that document.
+
+The uncommitted-artifact audit is `docs/security/UNCOMMITTED_WORKING_TREE_AUDIT_2026-12-05.md`. It found four untracked artifact groups: the Desktop Commander v0.3.1 research snapshot, a failing T3 integration experiment, and two historical D3 manual scripts. All were preserved untouched and unstaged. No cleanup or commit/push was authorized/performed by this audit.
+## Owner authorization - Remote Device architecture contract documentation - 2026-12-05
+
+**Status: OWNER_AUTHORIZED / DOCUMENTATION ONLY.** The owner approved execution of the next documentation stage after the initial Remote Device/Relay architecture proposal. This authorizes drafting concrete protocol interfaces, recommended dispositions for the six open topics, and a separate proposed R1-R6 implementation plan. It does not authorize production implementation or imply that the six recommendations are already owner-approved.
+
+Created `docs/architecture/REMOTE_DEVICE_ARCHITECTURE_CONTRACT_V1.md`. It records:
+
+- ChatGPT -> Relay OAuth Authorization Code + PKCE S256, RFC 9728 protected-resource metadata, RFC 8414/OIDC discovery, resource/audience validation and per-request authorization; Device -> Relay RFC 8628 Device Authorization Grant with a separate device audience/scopes.
+- Zone MCP account namespace and multi-Device recommendation; actual ChatGPT-account identity verification remains BLOCKED. The earlier owner-approved requirement to verify/display the actual ChatGPT account is preserved. Neither a Zone MCP account, generic OIDC subject nor OpenAI mTLS transport certificate is accepted as proof of that identity.
+- Individual ChatGPT tool toggles as the proposed first-release settings UX; an MCP Apps settings UI remains the alternative if category-level one-click toggles are mandatory.
+- Managed relay and relational durable job-state recommendation, with proposed (not approved) retention defaults of 15 minutes for pending payloads, 24 hours for result payloads and 30 days for minimal redacted metadata.
+- Synchronous-first calls; MCP Tasks only after compatibility is verified because the cited 2025-11-25 Tasks specification describes the capability as experimental.
+- Logical API inventory, atomic claim/lease invariants, explicit failure/error semantics, security/privacy invariants and draft R1-R6 stages.
+
+The six recommendations and remaining blockers are explicitly labeled PROPOSED / requiring owner ratification. No vendor/provider, cloud region or production service has been selected. No source code, credentials, relay, ChatGPT connection, Windows capability, npm publication, commit or push was changed/performed. ZM-012, D3/D4 and Activation Broker remain excluded.
+## Owner decision D1 - Zone MCP account linking instead of ChatGPT identity proof - 2026-12-05
+
+**Status: OWNER_APPROVED / D1 OPTION A.** The owner chose the Desktop Commander-style model. Zone MCP authenticates its own account; Remote Device enrollment and ChatGPT Connector authorization are separate flows linked to the same Zone MCP account. Relay routes calls only when the authenticated Connector and active target Device resolve to that same account. The UI displays the Zone MCP account and its linked Devices/connectors, and must not claim “ChatGPT account verified”.
+
+This explicitly supersedes the earlier owner requirement that the pairing page verify/display the actual ChatGPT account. It does not remove ChatGPT-to-Relay OAuth authentication, Device OAuth enrollment, distinct token audiences/scopes, independent revocation or local Security Engine checks. D1 is resolved; D2-D6 and local process topology remain open. No implementation is authorized by this decision.
+## Desktop Commander OAuth implementation research - D2 refinement - 2026-12-05
+
+The public repository's `src/remote-device/device-authenticator.ts` confirms a custom Device Authorization client: `POST /device/start`, then browser verification URL + user code, followed by `POST /device/poll`; request includes `client_id=mcp-device`, `scope=mcp:tools`, device metadata and PKCE S256 challenge. Polling handles pending/slow-down and returns access/refresh tokens and device ID. The Remote Device README documents persistent local credentials and endpoint binding to a Supabase project.
+
+The public repository does not include the full Remote MCP backend/authorization server. Therefore the exact provider and server-side OAuth flow used for ChatGPT connector authorization cannot be conclusively verified from public source. Do not infer that Supabase is necessarily the issuer of both ChatGPT and Device tokens. Zone MCP's recommended model remains one account authority with two distinct grants/audiences (ChatGPT Authorization Code + PKCE S256; Device Authorization Grant RFC 8628 or a rigorously specified compatible custom facade). Vendor selection remains OPEN pending a disposable-environment interoperability test.
+## Owner decision D2 - managed Identity Provider plus Zone MCP OAuth broker - 2026-12-05
+
+**Status: OWNER_APPROVED / D2 OPTION A.** The owner approved a managed Identity Provider for account authentication and foundational user sessions, with a thin Zone MCP OAuth broker as the policy/protocol boundary. Zone MCP retains responsibility for ChatGPT OAuth/resource-server compatibility, linking the ChatGPT Connector and Remote Device to one Zone MCP account, distinct token audiences/scopes, routing authorization, Device lifecycle and independent revocation. The broker must not become a duplicate credential/password identity provider.
+
+The provider vendor remains OPEN pending a disposable-environment interoperability test covering ChatGPT OAuth discovery and Authorization Code + PKCE S256, resource/audience validation, Device Authorization (RFC 8628) or compatible enrollment, refresh rotation and revocation. No implementation authorization is implied.
+## Owner decision D3 - multi-Device account model - 2026-12-05
+
+**Status: OWNER_APPROVED / OPTION A.** One Zone MCP account may have multiple active enrolled Remote Devices from the first release. Each Device has its own immutable device ID, credential family, lifecycle/status and independent revocation. Revoking one Device must not disconnect other Devices or the ChatGPT Connector. Every operation is routed to exactly one explicitly authorized target Device; Relay must never broadcast to all Devices or select a target randomly, and the model cannot override target authorization by supplying an arbitrary device ID. Multi-Device support does not imply simultaneous execution of one operation on several machines and does not create a device-count or usage quota. D3 is closed. D4-D6 and local process topology remain open; the managed Identity Provider vendor remains open pending interoperability tests. No implementation authorization.
+
+## Owner decision D4 - ChatGPT settings UX and capability categories - 2026-12-05
+
+**Status: OWNER_APPROVED / OPTION A.** Follow the Desktop Commander-style model: organize related MCP tools into stable logical capability categories, but do not implement independent category-level switches in a custom Zone MCP MCP Apps UI. Do not add a duplicate local category selector to the Windows wizard or local configuration. Use ChatGPT's native app permission controls. Personal ChatGPT permissions are app-level modes; individual action toggles are available to Enterprise/Edu administrators where supported and must not be promised universally. Category grouping is organizational, not an authorization boundary: Relay policy and the local Security Engine independently enforce every invocation. D4 is closed. D5-D6, provider vendor and local process topology remain open. No implementation authorization.
+
+## Desktop Commander Relay hosting and retention research - D5 - 2026-12-05
+
+**Status: RESEARCH COMPLETE / D5 OWNER DECISION OPEN. No hosting provider, region or retention schedule approved.**
+
+The current public Desktop Commander Remote Device README documents `desktopcommander.app` service endpoints, three allowlisted Supabase project endpoints for backend/session binding, and AWS MQTT certificate revocation during device logout. Its public backend implementation and deployment configuration are not available, so exact production hosting, data region, backup policy and full remote-service subprocessor chain cannot be independently established.
+
+The README documents a server-side `mcp_remote_calls` table used as a transient durable queue for tool arguments/results. Terminal rows become eligible for deletion after one minute, with a one-hour creation-time backstop. The README explicitly distinguishes this queue from local tool-call history, which remains on the user's computer. The public sources do not establish backup deletion timing or prove physical erasure from backups.
+
+Root `PRIVACY.md` separately describes optional opt-out telemetry (enabled by default) sent to Google Analytics with a stated 14-month retention. It excludes file contents, full paths and command arguments. This telemetry retention is not the remote-call queue retention and is not adopted as a Zone MCP default.
+
+Zone MCP D5 proposal is a managed Relay + managed PostgreSQL durable job queue, primary region selected before beta (EU/EEA preferred only if validated against product scope and legal/subprocessor requirements), short-lived payload retention, 30-day minimal redacted metadata, explicit encrypted backup expiry, and separate minimized/disabled-by-default telemetry. Proposed initial payload defaults: pending jobs 15 minutes; completed result up to 1 hour after terminal completion, shortened after acknowledged delivery where feasible. These are proposals only. Owner must decide hosting/provider/region, result grace period, metadata retention, backup window and telemetry policy.
