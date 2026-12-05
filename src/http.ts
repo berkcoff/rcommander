@@ -1,4 +1,4 @@
-import { createMcpHandler } from '@modelcontextprotocol/server';
+﻿import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   localhostHostValidation,
   localhostOriginValidation,
@@ -32,7 +32,7 @@ export function createZoneMcpHttpHost(port = DEFAULT_HTTP_PORT): ZoneMcpHttpHost
     throw new RangeError('HTTP port must be an integer between 0 and 65535.');
   }
 
-  const handler = createMcpHandler(createZoneMcpServer);
+  const handler = createMcpHandler(() => createZoneMcpServer());
   const nodeHandler = toNodeHandler(handler, {
     maxRequestBodySize: MAX_HTTP_REQUEST_BYTES
   });

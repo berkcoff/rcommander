@@ -8,9 +8,10 @@ const execFileAsync = promisify(execFile);
 const KNOWN_FOLDER_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
 $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+$profile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-if ([string]::IsNullOrWhiteSpace($local) -or [string]::IsNullOrWhiteSpace($sid)) { throw 'Known folder or user SID unavailable' }
-[pscustomobject]@{ path = $local; sid = $sid } | ConvertTo-Json -Compress
+if ([string]::IsNullOrWhiteSpace($local) -or [string]::IsNullOrWhiteSpace($profile) -or [string]::IsNullOrWhiteSpace($sid)) { throw 'Known folder or user SID unavailable' }
+[pscustomobject]@{ path = $local; profile = $profile; sid = $sid } | ConvertTo-Json -Compress
 `;
 const ACL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -185,10 +186,10 @@ export async function assertNoReparsePoints(targetPath: string): Promise<void> {
 
 export async function resolveUserDataLocation(): Promise<UserDataLocation> {
   const output = await runPowerShell(KNOWN_FOLDER_SCRIPT);
-  let value: { path?: unknown; sid?: unknown };
+  let value: { path?: unknown; profile?: unknown; sid?: unknown };
   try { value = JSON.parse(output) as { path?: unknown; sid?: unknown }; }
   catch { throw new StorageError('STORAGE_KNOWN_FOLDER_INVALID', 'Windows did not return a valid Local AppData location.'); }
-  if (typeof value.path !== 'string' || typeof value.sid !== 'string' || !/^S-1-5-21-(?:\d+-){3}\d+$/.test(value.sid)) {
+  if (typeof value.path !== 'string' || typeof value.profile !== 'string' || typeof value.sid !== 'string' || !/^S-1-5-21-(?:\d+-){3}\d+$/.test(value.sid)) {
     throw new StorageError('STORAGE_KNOWN_FOLDER_INVALID', 'Windows returned invalid user-data location metadata.');
   }
   const localAppData = path.win32.normalize(value.path);
@@ -201,8 +202,17 @@ export async function resolveUserDataLocation(): Promise<UserDataLocation> {
     throw new StorageError('STORAGE_PATH_REDIRECTED', 'Local AppData resolves through a redirected or non-canonical path.');
   }
   await verifyParentAcl(localAppData, value.sid);
+  const userProfile = path.win32.normalize(value.profile);
+  if (!path.win32.isAbsolute(userProfile) || /^\\\\/.test(userProfile) || /^\\\\\?\\/.test(userProfile)) {
+    throw new StorageError('STORAGE_PATH_INVALID', 'The user profile must resolve to a local drive path.');
+  }
+  await assertNoReparsePoints(userProfile);
+  const canonicalProfile = await realpath(userProfile);
+  if (path.win32.normalize(canonicalProfile).toLowerCase() !== userProfile.toLowerCase()) {
+    throw new StorageError('STORAGE_PATH_REDIRECTED', 'The user profile resolves through a redirected or non-canonical path.');
+  }
   const root = path.win32.join(localAppData, 'ZoneMCP');
-  return { root, localAppData, userSid: value.sid };
+  return { root, localAppData, userSid: value.sid, userProfile };
 }
 
 export async function verifyParentAcl(targetPath: string, userSid: string): Promise<void> {

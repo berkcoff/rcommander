@@ -75,7 +75,6 @@ export async function createProtectedJsonAt(
   const lockPath = path.win32.join(location.root, 'security-config.lock');
   const tempPath = path.win32.join(location.root, fileName + '.' + randomUUID() + '.tmp');
   let lockCreated = false;
-  let tempCreated = false;
   try {
     await assertNoReparsePoints(location.root);
     const rootInfo = await lstat(location.root);
@@ -92,13 +91,11 @@ export async function createProtectedJsonAt(
     try { await lstat(targetPath); throw new StorageError('STORAGE_FILE_ALREADY_EXISTS', 'The protected configuration already exists and will not be overwritten.'); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
     const temp = await open(tempPath, 'wx', 0o600);
-    tempCreated = true;
     try { await temp.writeFile(contents, 'utf8'); await temp.sync(); }
     finally { await temp.close(); }
     await applyAndVerifyAcl(tempPath, 'file', location.userSid);
     await assertNoReparsePoints(targetPath);
     await rename(tempPath, targetPath);
-    tempCreated = false;
     await verifyAcl(targetPath, 'file', location.userSid);
     const verified = await readProtectedJsonAt(location, fileName);
     if (verified.state !== 'VALID_JSON' || JSON.stringify(verified.value) !== JSON.stringify(value)) {
@@ -108,7 +105,6 @@ export async function createProtectedJsonAt(
     if (error instanceof StorageError) throw error;
     throw new StorageError('STORAGE_CONFIG_WRITE_FAILED', 'The protected configuration could not be created atomically; existing data was not intentionally replaced.');
   } finally {
-    if (tempCreated) await rm(tempPath, { force: true }).catch(() => undefined);
     if (lockCreated) await rm(lockPath, { force: true }).catch(() => undefined);
   }
 }

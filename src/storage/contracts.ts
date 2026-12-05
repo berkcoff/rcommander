@@ -49,6 +49,7 @@ export interface UserDataLocation {
   root: string;
   localAppData: string;
   userSid: string;
+  userProfile?: string;
 }
 
 export type StorageStatus =

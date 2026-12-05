@@ -1,7 +1,15 @@
 ﻿import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/storage/windows.js', () => ({
+  assertNoReparsePoints: vi.fn(async () => undefined),
+  applyAndVerifyAcl: vi.fn(async () => undefined),
+  verifyAcl: vi.fn(async () => undefined),
+  verifyAcls: vi.fn(async () => undefined),
+  resolveUserDataLocation: vi.fn(async () => ({ root: 'C:\\temp\\ZoneMCP', localAppData: 'C:\\temp', userSid: 'S-1-5-21-1-2-3-1001' }))
+}));
 import {
   AUDIT_MAX_SEGMENTS, AUDIT_RETENTION_DAYS, AUDIT_SEGMENT_MAX_BYTES,
   FileAuditWriter, auditSegmentFits

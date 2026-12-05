@@ -40,7 +40,7 @@ Zone MCP is a **direct local Windows MCP/plugin integration**. ChatGPT connects 
 - **D5:** local Windows data lifecycle and deletion policy. OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated.
 - **D6:** direct local MCP call lifecycle, deadlines, cancellation, shutdown and unknown-outcome semantics. OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated.
 - **G5 evidence:** tunnel-client v0.0.22; `/healthz` 200 `live`; `/readyz` 200 `ready`; ChatGPT `mcp_zone` connected; `system_info` returned `status=ok`, `zone-mcp` v0.1.0, all six capability flags false. The initial `All` key was revoked by owner confirmation; the replacement `Read` + `Use` key was validated on the diagnostic path.
-- **G6 status:** key replacement/revocation and controlled diagnostic restart/recovery are recorded as complete by owner confirmation and local verification. Production authentication/identity remains open. D5/D6 architecture decisions are now OWNER_APPROVED; their implementation remains separately gated. No production capability activation or npm publication.
+- **G6 status:** key replacement/revocation and controlled diagnostic restart/recovery are recorded as complete by owner confirmation and local verification. Production authentication/identity remains open. D5/D6 architecture decisions are OWNER_APPROVED; D5-D and D6-A/B/C were subsequently separately authorized and implemented as recorded below. Other implementation gates remain separate. No production capability activation or npm publication.
 The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Older Relay, account, provider, Remote Device and cloud-retention entries are superseded where they conflict with this corrected direct-local direction; they are not current implementation gates.
 
 ## Stage 0 Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р Р‹Р РЋРІвЂћСћ Project foundation and contract
@@ -524,7 +524,7 @@ The runtime key is no longer entered on each restart. No secret value was read i
 
 ## ZM-015 D5/D6 architecture decisions approved - 2026-12-05
 
-**OWNER_APPROVED / ARCHITECTURE GATES CLOSED; IMPLEMENTATION NOT AUTHORIZED BY THIS DECISION.** The owner approved the complete D5/D6 package recorded in `docs/DECISION_LOG.md` under **ZM-015 owner decision - D5 local data lifecycle and D6 direct-call semantics - 2026-12-05**.
+**OWNER_APPROVED / ARCHITECTURE GATES CLOSED; IMPLEMENTATION NOT AUTHORIZED BY THIS DECISION.** The owner approved the complete D5/D6 package recorded in `docs/DECISION_LOG.md` under **ZM-015 owner decision - D5 local data lifecycle and D6 direct-call semantics - 2026-12-05**. A later separate owner authorization approved D5-D and D6-A/B/C implementation; see the subsequent ZM-015 authorization entry and implementation records below.
 
 Binding numeric limits: security audit retention **30 days**; maximum **5 segments x 10 MiB** each; operation deadline **30 seconds default / 90 seconds absolute maximum**; Host shutdown grace **10 seconds maximum**. Raw MCP arguments/results and task checkpoints are not persisted; audit is minimized/redacted; no automatic backups, replay or asynchronous task queue in v1. Hash-chain continuity and fail-closed handling are required. Uninstall/reset must be explicit and must not silently delete unrelated credentials or user data.
 
@@ -532,7 +532,7 @@ Binding numeric limits: security audit retention **30 days**; maximum **5 segmen
 
 ## D5/D6 implementation plan - 2026-12-05
 
-**Status: PROPOSED PLAN COMPLETE; DOCUMENTATION ONLY. No implementation authorized.** The detailed phased work packages, dependencies, tests, acceptance criteria, release gates and stop conditions are in `docs/architecture/D5_D6_IMPLEMENTATION_PLAN.md`.
+**Status: PLAN DOCUMENT COMPLETE.** At plan creation the deliverable was documentation-only; D5-D and D6-A/B/C were later separately owner-authorized and executed as recorded below. The detailed phased work packages, dependencies, tests, acceptance criteria, release gates and stop conditions are in `docs/architecture/D5_D6_IMPLEMENTATION_PLAN.md`.
 
 Recommended sequence: D5-A strict audit schema/data-flow inventory; D5-B cross-process locking, protected ACLs and crash-safe append; D5-C 30-day retention and 5 Р вЂњРІР‚вЂќ 10 MiB chain-preserving rotation; D5-D external tunnel-client inventory and explicit cleanup/uninstall design; D6-A synchronous operation context and 30/90-second deadlines; D6-B cooperative cancellation and unknown-outcome/no-replay semantics; D6-C actual stdio Host shutdown within 10 seconds and tunnel lifecycle validation.
 
@@ -561,7 +561,7 @@ Schema v1 records are not migrated or rewritten; they fail closed under the v2 r
 
 **Verification:** Windows `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped** across 9 passing test files, production build and stdio MCP smoke (`system_info` OK; all OS capabilities disabled).
 
-**Known limits:** Retention is segment-granular, not per-record compaction: an expired event can remain in a segment that also contains a newer event until the whole segment becomes eligible. This is conservative (it never deletes a newer or unverifiable event) but is not a hard per-event 30-day deletion deadline. Exact per-record expiry would require a separately designed, crash-safe segment compaction/re-anchoring protocol.  stale lock files require manual review; disk-full is not physically simulated (the OS write-failure fixture is read-only); the partial-tail recovery state is simulated from persisted truncated bytes rather than a forced kill during a kernel write. D5-C rotation/retention was subsequently implemented under separate authorization. D5-D cleanup/uninstall and all D6 packages remain separately gated and unauthorized.
+**Known limits:** Retention is segment-granular, not per-record compaction: an expired event can remain in a segment that also contains a newer event until the whole segment becomes eligible. This is conservative (it never deletes a newer or unverifiable event) but is not a hard per-event 30-day deletion deadline. Exact per-record expiry would require a separately designed, crash-safe segment compaction/re-anchoring protocol.  stale lock files require manual review; disk-full is not physically simulated (the OS write-failure fixture is read-only); the partial-tail recovery state is simulated from persisted truncated bytes rather than a forced kill during a kernel write. D5-C rotation/retention was subsequently implemented under separate authorization. D5-D cleanup/uninstall and D6-A/B/C were subsequently separately authorized and are recorded below.
 
 ## D5-C implementation - 2026-12-05
 
@@ -575,10 +575,32 @@ Schema v1 records are not migrated or rewritten; they fail closed under the v2 r
 - `src/storage/journal.ts` recognizes the fixed segment slots and manifest as ZoneMCP-owned files.
 - Tests cover exact byte-boundary arithmetic, rotation/restart, chain continuity, 30-day boundary, expired-prefix pruning, future timestamps, five-segment cap, missing/orphaned/corrupt data, manifest corruption and an orphaned manifest temporary file with a missing manifest.
 
-**Known limits:** Retention is segment-granular, not per-record compaction: an expired event can remain in a segment that also contains a newer event until the whole segment becomes eligible. This is conservative (it never deletes a newer or unverifiable event) but is not a hard per-event 30-day deletion deadline. Exact per-record expiry would require a separately designed, crash-safe segment compaction/re-anchoring protocol. Retention is checked on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved and fail closed for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C remain separately gated and unauthorized.
+**Known limits:** Retention is segment-granular, not per-record compaction: an expired event can remain in a segment that also contains a newer event until the whole segment becomes eligible. This is conservative (it never deletes a newer or unverifiable event) but is not a hard per-event 30-day deletion deadline. Exact per-record expiry would require a separately designed, crash-safe segment compaction/re-anchoring protocol. Retention is checked on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved and fail closed for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C were subsequently separately authorized and are recorded below.
 
 ## Future Node.js module and Visual Studio Code target - 2026-12-05
 
 **Status: OWNER-REQUESTED FUTURE DIRECTION / DOCUMENTATION ONLY.** The owner requested that ZoneMCP be planned as a reusable Node.js module whose package structure and architecture follow Node.js module conventions, with a future option to integrate it into Visual Studio Code. Requirements are documented in `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`.
 
 The target separates the reusable core from Windows platform adapters, MCP Host/transport, CLI and a future separate VS Code extension adapter. ESM package exports, declaration files, explicit lifecycle, public API boundaries and dependency direction are required. VS Code integration modes remain open for a later design decision. No package metadata, source layout, dependencies, workspaces, public API, npm publication or VS Code extension were changed or authorized by this documentation entry.
+
+## D5-D implementation - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED on Windows.** Full aggregate check: typecheck PASS; 115 tests passed / 2 skipped across 16 passing files (18 test files total); build PASS; MCP stdio smoke PASS. After the final uninstall revalidation change, typecheck, 39 focused tests, build and smoke passed again. Detailed ownership, external boundary, retention/deletion rules and limitations: `docs/architecture/D5_D_DATA_OWNERSHIP_AND_UNINSTALL.md`.
+
+- Added dry-run-first `zone-mcp uninstall` and `zone-mcp reset`; destructive product-data deletion requires `--confirm`. Credential deletion is separate and requires `--delete-runtime-credential` plus `--confirm`.
+- Deletion is restricted to exact product-owned LocalAppData paths with reparse/ACL/file-type revalidation. Unknown files, locks and orphaned temp artifacts block automated deletion; partial failures are reported. No recursive deletion.
+- Windows Credential Manager adapter queries/deletes only the exact generic target `ZoneMCP-OpenAI-Tunnel-RuntimeKey` using CredReadW/CredDeleteW. It does not enumerate unrelated entries or read the secret blob.
+- Failed/ambiguous atomic-write temp files are preserved. Diagnostics remain non-persistent. No external tunnel-client or real credential was changed.
+- Inspection found no LocalAppData ZoneMCP root. The exact runtime credential target was present. An external tunnel-client v0.0.22 artifact was observed in a temporary extraction directory; its command line/profile/log contents were not inspected.
+
+## D6-A implementation - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED.** Added in-memory operation context with 30-second default, 90-second hard maximum, monotonic deadline, request/Host cancellation propagation, side-effect state and active-operation tracking. The existing `system_info` remains the only tool.
+
+## D6-B implementation - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED.** Added cooperative cancellation categories, `OUTCOME_UNKNOWN` for ambiguous side-effect outcomes and an in-memory one-time fresh-read reconciliation gate. No automatic replay or durable payload/operation ledger. No new mutation tools.
+
+## D6-C implementation - 2026-12-05
+
+**Status: LOCAL STDIO IMPLEMENTATION VERIFIED; external tunnel E2E NOT VERIFIED.** The stdio Host now rejects new calls during drain, aborts active contexts, waits/forces close within 10 seconds, handles SIGINT/SIGTERM/stdin EOF idempotently and keeps stdout protocol-clean. A disposable child-process SIGTERM check is included in smoke. The live external tunnel-client was not restarted; its child-exit/reconnect behavior remains unverified.

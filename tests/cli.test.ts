@@ -30,6 +30,14 @@ describe('CLI argument contract', () => {
     expect(parseCliArguments(['host', 'status'])).toEqual({ command: 'host-status', json: false });
     expect(parseCliArguments(['host', 'stop'])).toEqual({ command: 'host-stop', json: false });
   });
+  it('supports guarded uninstall/reset dry-run and explicit destructive options', () => {
+    expect(parseCliArguments(['uninstall'])).toEqual({ command: 'uninstall', json: false, confirm: false, deleteRuntimeCredential: false });
+    expect(parseCliArguments(['reset'])).toEqual({ command: 'reset', json: false, confirm: false, deleteRuntimeCredential: false });
+    expect(parseCliArguments(['uninstall', '--confirm'])).toEqual({ command: 'uninstall', json: false, confirm: true, deleteRuntimeCredential: false });
+    expect(parseCliArguments(['reset', '--confirm', '--delete-runtime-credential'])).toEqual({ command: 'reset', json: false, confirm: true, deleteRuntimeCredential: true });
+    expect(() => parseCliArguments(['uninstall', '--delete-runtime-credential'])).toThrow(CliError);
+    expect(() => parseCliArguments(['doctor', '--confirm'])).toThrow(CliError);
+  });
   it('rejects unknown commands, unknown options, duplicate flags and extra positionals', () => {
     for (const args of [
       ['not-a-command'], ['doctor', '--unknown'], ['doctor', '--json', '--json'],

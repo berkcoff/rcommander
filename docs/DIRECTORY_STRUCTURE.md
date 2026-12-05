@@ -54,7 +54,7 @@ zone-mcp/
 └── artifacts/                   # Generated reports; ignored by Git
 ```
 
-Directories for future source code are placeholders only. No implementation files or active permissions are present yet.
+The tree above is the initial target sketch, not a literal inventory of the current repository. Current implementation modules and tests are listed below. D5-D/D6 do not enable any Windows capability or add any MCP tool.
 
 ## Current architecture pointer
 
@@ -65,3 +65,15 @@ Directories for future source code are placeholders only. No implementation file
 ## Future Node.js module / VS Code target (not current structure)
 
 The future target is a reusable Node.js module with a stable public API and separate platform, MCP, CLI and optional VS Code adapters. A possible package/workspace layout is documented in `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`. Existing source folders remain unchanged until a separate restructuring authorization.
+
+## Current implemented additions (2026-12-05)
+
+- `src/operations/context.ts` - in-memory request deadline, cancellation, side-effect state, active operation tracking and reconciliation gate.
+- `src/operations/host-lifecycle.ts` - bounded stdio Host drain/close lifecycle (10-second maximum).
+- `src/storage/uninstall.ts` - dry-run inventory and explicit uninstall/reset path allowlists, exact Credential Manager target handling, and launcher/profile cleanup gates.
+- `src/security/audit.ts` - D5-A/B/C minimized audit schema, cross-process append lock, segmented rotation, manifest and retention.
+- `src/index.ts` / `src/mcp-server.ts` - production stdio Host entrypoint and existing diagnostic-only `system_info` tool.
+- `tests/operation-context.test.ts`, `tests/host-lifecycle.test.ts`, `tests/uninstall.test.ts`, `tests/uninstall-windows.test.ts`, `tests/storage-temp-preservation.test.ts`, `tests/audit-rotation.test.ts`, `tests/audit-rotation-windows.test.ts` - D5-D/D6 and D5-C verification.
+- `docs/architecture/D5_D_DATA_OWNERSHIP_AND_UNINSTALL.md` and `docs/architecture/D6_OPERATION_AND_STDIO_LIFECYCLE.md` - package contracts, implementation status and external tunnel-client boundary.
+
+The future Node.js module / VS Code target remains a documented architecture direction. The current package remains private and no VS Code extension or npm publication is implemented.

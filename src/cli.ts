@@ -6,7 +6,7 @@ import { CLI_EXIT_CODES, CliError, type CliExitCode } from './cli-contracts.js';
 import { parseCliArguments } from './cli-parser.js';
 import { collectDiagnostics } from './diagnostics.js';
 import { CLI_HELP, renderDiagnostics } from './cli-render.js';
-import { initializeUserStorage, inspectUserStorage, StorageError, resolveUserDataLocation } from './storage/index.js';
+import { initializeUserStorage, inspectUserStorage, StorageError, resolveUserDataLocation, inspectUninstall, uninstallProductData, RUNTIME_CREDENTIAL_TARGET } from './storage/index.js';
 import { SetupError, runSetupWizardAt, type SetupPromptPort } from './setup/index.js';
 import { createTerminalSetupPrompts } from './setup/terminal.js';
 import type { UserDataLocation } from './storage/contracts.js';
@@ -153,6 +153,31 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
         io.stdout('Diagnostic Host: ' + result.state + '.');
         if (result.detail !== undefined) io.stdout(result.detail);
         return result.state === 'STOPPING' ? CLI_EXIT_CODES.diagnosticsIncomplete : CLI_EXIT_CODES.success;
+      }
+      case 'uninstall':
+      case 'reset': {
+        const inventory = await inspectUninstall({ checkCredential: true });
+        io.stdout('ZoneMCP ' + invocation.command + ' dry-run inventory:');
+        io.stdout('Product root: ' + inventory.root + (inventory.rootExists ? '' : ' (already absent)'));
+        for (const item of inventory.items) io.stdout(item.state + ' ' + item.kind + ': ' + item.path + (item.requiresAclProtection ? ' (ACL will be restricted before confirmed deletion)' : ''));
+        io.stdout('External tunnel-client.exe: ' + inventory.tunnelClientRunning + '.');
+        io.stdout('Credential Manager target ' + RUNTIME_CREDENTIAL_TARGET + ': ' + inventory.credentialPresent + ' (credential value was not read).');
+        for (const blocker of inventory.blockers) io.stderr('BLOCKED: ' + blocker);
+        if (!invocation.confirm) {
+          io.stdout('Dry run only. No product files or credentials were changed.');
+          io.stdout('To delete verified product data, run "zone-mcp ' + invocation.command + ' --confirm".');
+          io.stdout('Credential deletion is separate: add "--delete-runtime-credential" only if you explicitly want that exact target removed.');
+          return inventory.blockers.length > 0 ? CLI_EXIT_CODES.blocked : CLI_EXIT_CODES.success;
+        }
+        if (!inventory.canDeleteProductData || inventory.blockers.length > 0) {
+          io.stderr('UNINSTALL_BLOCKED: no deletion was performed because inventory verification found blockers.');
+          return CLI_EXIT_CODES.blocked;
+        }
+        const result = await uninstallProductData({ confirmed: true, deleteRuntimeCredential: invocation.deleteRuntimeCredential === true });
+        io.stdout('Deleted product entries: ' + result.deleted.length + '.');
+        io.stdout('Runtime credential deleted: ' + (result.credentialDeleted ? 'yes' : 'no') + '.');
+        for (const remaining of result.remaining) io.stderr('REMAINING: ' + remaining);
+        return result.remaining.length === 0 ? CLI_EXIT_CODES.success : CLI_EXIT_CODES.blocked;
       }
       case 'doctor':
       case 'status': {

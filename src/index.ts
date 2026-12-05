@@ -1,4 +1,32 @@
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createZoneMcpServer } from './mcp-server.js';
+import { HostLifecycle } from './operations/host-lifecycle.js';
 
-await serveStdio(createZoneMcpServer);
+const lifecycle = new HostLifecycle();
+const handle = serveStdio(() => createZoneMcpServer(lifecycle), {
+  onerror(error) {
+    // Never write diagnostics to stdout: it is reserved for MCP framing.
+    process.stderr.write('Zone MCP stdio transport error: ' + error.name + '\n');
+  }
+});
+let shutdownPromise: Promise<void> | undefined;
+
+function shutdown(): Promise<void> {
+  if (shutdownPromise) return shutdownPromise;
+  shutdownPromise = lifecycle.shutdown(() => handle.close()).then(({ forced }) => {
+    process.stdin.pause();
+    process.stdin.destroy();
+    if (forced) {
+      process.stderr.write('Zone MCP Host exceeded its 10-second shutdown grace; terminating without replay.\n');
+      process.exit(1);
+    }
+  }).catch(() => {
+    process.stderr.write('Zone MCP Host shutdown failed; terminating without replay.\n');
+    process.exit(1);
+  });
+  return shutdownPromise;
+}
+
+process.once('SIGINT', () => { void shutdown(); });
+process.once('SIGTERM', () => { void shutdown(); });
+process.stdin.once('end', () => { void shutdown(); });

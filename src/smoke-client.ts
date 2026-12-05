@@ -1,6 +1,7 @@
 import { Client } from '@modelcontextprotocol/client';
+import { spawn } from 'node:child_process';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -56,4 +57,40 @@ try {
   console.log('All OS capabilities remain disabled.');
 } finally {
   await client.close();
+}
+
+const shutdownStarted = Date.now();
+const shutdownScript = 'await import(' + JSON.stringify(pathToFileURL(serverPath).href) + '); process.emit("SIGTERM");';
+const shutdownChild = spawn(process.execPath, ['--input-type=module', '-e', shutdownScript], {
+  stdio: ['pipe', 'pipe', 'pipe'],
+  windowsHide: true
+});
+let shutdownStdout = '';
+let shutdownStderr = '';
+shutdownChild.stdout.setEncoding('utf8').on('data', (chunk: string) => { shutdownStdout += chunk; });
+shutdownChild.stderr.setEncoding('utf8').on('data', (chunk: string) => { shutdownStderr += chunk; });
+const shutdownExit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
+  shutdownChild.once('error', reject);
+  shutdownChild.once('exit', (code, signal) => resolve({ code, signal }));
+});
+let shutdownTimer: NodeJS.Timeout | undefined;
+try {
+  const result = await Promise.race([
+    shutdownExit,
+    new Promise<never>((_, reject) => {
+      shutdownTimer = setTimeout(() => reject(new Error('SIGTERM stdio Host did not exit within the smoke bound.')), 2_000);
+    })
+  ]);
+  if (result.code !== 0 || shutdownStdout.length !== 0) {
+    throw new Error('SIGTERM stdio Host did not shut down cleanly or wrote protocol noise to stdout.');
+  }
+  console.log('SIGTERM stdio shutdown: OK (' + (Date.now() - shutdownStarted) + ' ms); stdout remained clean.');
+} catch (error) {
+  shutdownChild.kill();
+  throw error;
+} finally {
+  if (shutdownTimer) clearTimeout(shutdownTimer);
+}
+if (shutdownStderr.length > 0) {
+  throw new Error('SIGTERM stdio shutdown emitted unexpected stderr diagnostics.');
 }

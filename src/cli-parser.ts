@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { CliError, type CliInvocation } from './cli-contracts.js';
 
-const COMMANDS = new Set(['help', 'version', 'doctor', 'status', 'setup']);
+const COMMANDS = new Set(['help', 'version', 'doctor', 'status', 'setup', 'uninstall', 'reset']);
 const STORAGE_COMMANDS = new Set(['init', 'status']);
 const HOST_COMMANDS = new Set(['start', 'status', 'stop']);
 
@@ -13,7 +13,9 @@ export function parseCliArguments(argv: string[]): CliInvocation {
         options: {
           help: { type: 'boolean', short: 'h' },
           version: { type: 'boolean' },
-          json: { type: 'boolean' }
+          json: { type: 'boolean' },
+          confirm: { type: 'boolean' },
+          'delete-runtime-credential': { type: 'boolean' }
         },
         allowPositionals: true,
         strict: true,
@@ -57,9 +59,15 @@ export function parseCliArguments(argv: string[]): CliInvocation {
   if (help && versionFlag) throw new CliError('CLI_INVALID_ARGUMENTS', 'Use either "--help" or "--version", not both.');
   if (versionFlag && command !== undefined) throw new CliError('CLI_INVALID_ARGUMENTS', '"--version" cannot be combined with a command.');
   if (json && command !== 'doctor' && command !== 'status') throw new CliError('CLI_INVALID_ARGUMENTS', '"--json" is supported only by "doctor" and "status".');
+  const confirm = parsed.values.confirm === true;
+  const deleteRuntimeCredential = parsed.values['delete-runtime-credential'] === true;
+  if ((confirm || deleteRuntimeCredential) && command !== 'uninstall' && command !== 'reset') throw new CliError('CLI_INVALID_ARGUMENTS', 'Confirmation options are supported only by zone-mcp uninstall/reset.');
+  if (deleteRuntimeCredential && !confirm) throw new CliError('CLI_INVALID_ARGUMENTS', '"--delete-runtime-credential" requires the separate explicit "--confirm" action.');
   if ((help || versionFlag) && json) throw new CliError('CLI_INVALID_ARGUMENTS', '"--json" cannot be combined with help or version output.');
   if (help) return { command: 'help', json: false };
   if (versionFlag) return { command: 'version', json: false };
   if (command === undefined) return { command: 'help', json: false };
-  return { command, json };
+  return command === 'uninstall' || command === 'reset'
+    ? { command, json, confirm, deleteRuntimeCredential }
+    : { command, json };
 }

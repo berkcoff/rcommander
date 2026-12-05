@@ -121,7 +121,6 @@ async function writeAtomic(location: UserDataLocation, journal: SetupJournal): P
   const lockPath = path.win32.join(location.root, LOCK_NAME);
   const tempPath = path.win32.join(location.root, TEMP_PREFIX + randomUUID() + '.tmp');
   let lockCreated = false;
-  let tempCreated = false;
   try {
     let lockHandle: FileHandle;
     try {
@@ -138,7 +137,6 @@ async function writeAtomic(location: UserDataLocation, journal: SetupJournal): P
     await applyAndVerifyAcl(lockPath, 'file', location.userSid);
 
     const tempHandle = await open(tempPath, 'wx', 0o600);
-    tempCreated = true;
     try {
       await tempHandle.writeFile(JSON.stringify(journal, null, 2) + '\n', 'utf8');
       await tempHandle.sync();
@@ -147,13 +145,11 @@ async function writeAtomic(location: UserDataLocation, journal: SetupJournal): P
 
     await assertNoReparsePoints(journalPath);
     await rename(tempPath, journalPath);
-    tempCreated = false;
     await verifyAcl(journalPath, 'file', location.userSid);
   } catch (error) {
     if (error instanceof StorageError) throw error;
     throw new StorageError('STORAGE_ATOMIC_WRITE_FAILED', 'The setup journal could not be replaced atomically. The previous journal, if present, was not intentionally removed.');
   } finally {
-    if (tempCreated) await rm(tempPath, { force: true }).catch(() => undefined);
     if (lockCreated) await rm(lockPath, { force: true }).catch(() => undefined);
   }
 }

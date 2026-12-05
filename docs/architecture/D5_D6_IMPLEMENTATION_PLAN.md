@@ -1,6 +1,6 @@
 # D5/D6 implementation plan - direct-local Zone MCP
 
-**Status:** PROPOSED IMPLEMENTATION PLAN / DOCUMENTATION ONLY
+**Status:** IMPLEMENTATION PLAN WITH EXECUTION RECORDS; the original planning authorization was documentation-only, and later D5-D/D6-A/B/C implementation authorizations are recorded below.
 **Owner decision basis:** `docs/DECISION_LOG.md` РІР‚вЂќ ZM-015 owner decision, D5 local data lifecycle and D6 direct-call semantics (2026-12-05)
 **Scope:** implementation planning, sequencing, test design and acceptance criteria only. No production code, tests, dependencies, runtime configuration, MCP tool registration, Windows capability, tunnel settings or deployment are changed or authorized by this plan.
 
@@ -55,7 +55,7 @@ The plan is grounded in the current repository snapshot, not an assumed future a
 
 ### D5-A execution status - 2026-12-05
 
-**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B and D5-C were subsequently separately owner-authorized and are recorded below. D5-D and all D6 packages remain NOT AUTHORIZED.
+**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B, D5-C, D5-D and D6-A/B/C were subsequently separately owner-authorized and are recorded below.
 ## 4. Work-package sequence
 
 ### D5-A РІР‚вЂќ audit event contract and data-flow inventory
@@ -294,7 +294,7 @@ This plan does not decide or authorize:
 - backup, diagnostic export, data migration or credential rotation beyond the existing owner-confirmed runtime key setup;
 - implementation of any source code or tests.
 
-Any of these requires its own scoped decision and authorization. The current diagnostic-only `system_info` boundary remains in force throughout this plan.
+Those exclusions described the planning-only authorization at document creation. Subsequent separate owner authorization approved D5-D and D6-A/B/C implementation as recorded below; unrelated exclusions remain in force. The current diagnostic-only `system_info` boundary remains in force; no new tools or capabilities were added.
 
 ## 8. Definition of plan completion
 
@@ -308,7 +308,7 @@ Implemented the canonical protected Local AppData audit destination, Windows ACL
 
 Windows disposable-fixture tests cover independent instances, two child processes, child termination while holding a lock, stale lock preservation, lock reparse-point rejection, ACL read-back, OS append failure and partial-line recovery. No test touches the real LocalAppData ZoneMCP root or credential store. Final `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped**, production build and stdio MCP smoke.
 
-Limitations: stale locks require manual review; no automatic stealing/recovery is attempted. Disk-full is not physically simulated; the OS write-failure case uses a read-only fixture. The partial-tail restart state is tested from a persisted truncated record, not by killing a process inside the kernel write. Rotation/retention, bounded segments and 30-day deletion were subsequently implemented in D5-C under separate authorization. D5-D and D6-A/B/C remain unauthorized. No connected Host/tunnel restart or deployment occurred.
+Limitations: stale locks require manual review; no automatic stealing/recovery is attempted. Disk-full is not physically simulated; the OS write-failure case uses a read-only fixture. The partial-tail restart state is tested from a persisted truncated record, not by killing a process inside the kernel write. Rotation/retention, bounded segments and 30-day deletion were subsequently implemented in D5-C under separate authorization. D5-D and D6-A/B/C were subsequently separately authorized and are recorded below. No connected Host/tunnel restart or deployment occurred.
 
 
 ## D5-C implementation record - 2026-12-05
@@ -323,4 +323,29 @@ Limitations: stale locks require manual review; no automatic stealing/recovery i
 - The setup journal recognizes the fixed segment slots and manifest as ZoneMCP-owned files.
 - Tests cover byte-boundary arithmetic, rotation/restart continuity, 30-day boundary, expired-prefix pruning, future timestamps, five-segment cap, missing/orphaned/corrupt data and orphaned manifest temporary files.
 
-Known limits: retention is segment-granular rather than per-record compaction, and is evaluated on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C remain separately gated and unauthorized.
+Known limits: retention is segment-granular rather than per-record compaction, and is evaluated on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C were subsequently separately authorized and are recorded below.
+
+## D5-D implementation record - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED on Windows.** Full aggregate check: typecheck PASS; 115 tests passed / 2 skipped across 16 passing files (18 test files total); build PASS; MCP stdio smoke PASS. After the final uninstall revalidation change, typecheck, 39 focused tests, build and smoke passed again. Exact-target Credential Manager dry-run returned PRESENT without reading the secret value; product data root was absent. See `docs/architecture/D5_D_DATA_OWNERSHIP_AND_UNINSTALL.md`.
+
+- Added exact ownership inventory and external tunnel-client boundary record. Inspection found no `%LOCALAPPDATA%\ZoneMCP` product root; exact runtime Credential Manager target presence was verified without reading its value. An external tunnel-client v0.0.22 artifact was observed in a temporary extraction directory; command line, profile and logs were not inspected.
+- Added dry-run-first `zone-mcp uninstall` and `zone-mcp reset`. Destructive product-data deletion requires `--confirm`; exact runtime credential deletion is a separate `--delete-runtime-credential` action and requires `--confirm`.
+- Product deletion is restricted to fixed owned names under the canonical protected ZoneMCP root. Reparse-point, regular-file and protected ACL checks are repeated before deletion. Unknown entries, writer locks, Host lifecycle markers and orphaned temp files block cleanup; no recursive delete is used. The exact ZoneMCP launcher/profile files under the verified user profile are separately allowlisted; cleanup blocks while tunnel-client.exe is running, then applies and verifies protected ACLs and rechecks the process before deleting only those two files. Product-root locks/Host markers/unknown entries are rechecked before each deletion. Partial deletion reports remaining paths.
+- Credential adapter uses Windows CredReadW/CredDeleteW for only the exact generic target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`; no credential enumeration, secret read or unrelated deletion.
+- Journal/config atomic writers preserve temp files on failed/ambiguous writes; successful rename consumes the temp name. Added Windows-only regression tests for failure-path temp preservation.
+- Diagnostics remain non-persistent; no diagnostic export, external tunnel cleanup or cloud/backup deletion was introduced.
+
+## D6-A implementation record - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED.** Full aggregate Windows check passed (typecheck, 115 tests passed / 2 skipped, build and stdio smoke). Added `src/operations/context.ts`: in-memory operation UUID, monotonic deadline, default 30 seconds, hard max 90 seconds, request/shutdown AbortSignal propagation, side-effect state and active-operation tracking. MCP `system_info` is wrapped; no tools/capabilities were added. A non-cooperative timed-out promise remains tracked until it settles.
+
+## D6-B implementation record - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED.** Full aggregate Windows check passed (typecheck, 115 tests passed / 2 skipped, build and stdio smoke). Cooperative cancellation, stable failure categories and `OUTCOME_UNKNOWN` after possible side effects are implemented. Added in-memory `ReconciliationGate` requiring a one-time fresh-read permit before another mutation. No automatic replay, durable operation ledger or raw payload persistence. The current tool surface has no mutations; gate behavior is covered by internal tests.
+
+## D6-C implementation record - 2026-12-05
+
+**Status: LOCAL STDIO IMPLEMENTATION VERIFIED; external tunnel E2E NOT VERIFIED.** Full Windows check includes disposable SIGTERM child-process smoke (281 ms, stdout clean). The stdio entrypoint now uses `serveStdio` with an idempotent Host lifecycle, new-call rejection, cooperative abort, a total 10-second drain/close bound, and hard process exit on timeout. SIGINT/SIGTERM and stdin EOF are handled once. Stdout remains MCP-only; diagnostics use stderr. The smoke client spawns a disposable stdio Host, emits SIGTERM inside it, waits for exit and checks stdout cleanliness.
+
+The external tunnel-client process was not restarted or terminated to avoid disrupting the existing connection. Its child-exit/reconnect behavior and manual end-to-end tunnel test remain NOT VERIFIED and are not represented as ZoneMCP-controlled.

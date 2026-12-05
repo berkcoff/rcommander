@@ -608,3 +608,16 @@ The launcher retrieves the credential from Windows Credential Manager at runtime
 ### Implementation boundary and acceptance
 
 The above decisions close the **architecture decision gates** D5 and D6. They do not mean the controls are implemented or audited in production. The current diagnostic Host still exposes only `system_info`; no new MCP tool, Windows-resource access, OS capability, background task, audit rotation, uninstall routine or runtime behavior is authorized by this decision. Implementation requires a separately scoped and validated stage. Until then, the current restricted diagnostic-only boundary remains unchanged.
+
+## ZM-015 owner authorization - D5-D and D6-A/B/C implementation - 2026-12-05
+
+**STATUS: OWNER_AUTHORIZED for the complete scoped implementation packages D5-D, D6-A, D6-B and D6-C.** This is a separate implementation authorization following the earlier D5/D6 architecture approval.
+
+- D5-D: implement ownership inventory, non-persistent diagnostics, preservation of failed/orphaned temporary files, dry-run-first uninstall/reset, exact product-owned path cleanup, and a separate explicit opt-in for deleting only the exact ZoneMCP runtime Credential Manager target. Include only the exact ZoneMCP launcher `Start-ZoneMcpTunnel.ps1` and profile `zone-mcp-local.yaml`; block while `tunnel-client.exe` is running, apply/verify protected ACLs after explicit confirmation, and preserve every other file in the external tunnel-client directory.
+- D6-A/B/C: implement per-request in-memory deadlines (30-second default / 90-second hard maximum), cooperative cancellation and unknown-outcome/reconciliation behavior, plus stdio Host shutdown with a total 10-second bound.
+- Keep the existing diagnostic-only MCP surface: `system_info` remains the only tool; no Windows capabilities or new tools are authorized.
+- Do not persist raw MCP payloads or create background/durable task processing. Do not automatically replay mutations.
+- Do not modify, stop, restart, upgrade or delete the external tunnel-client, its profile/logs or external backups as part of these packages. Do not restart/deploy the live Host/tunnel as a side effect of implementation. Actual tunnel-client exit/reconnect behavior remains external and requires separate safe end-to-end verification.
+- Real uninstall/reset and Credential Manager deletion were not requested as user operations in this authorization; implement and test the mechanisms on disposable fixtures, retain dry-run default, and leave the real runtime credential untouched.
+
+Execution evidence and package status are recorded in `docs/architecture/D5_D6_IMPLEMENTATION_PLAN.md`, `docs/ROADMAP.md`, `docs/architecture/D5_D_DATA_OWNERSHIP_AND_UNINSTALL.md` and `docs/architecture/D6_OPERATION_AND_STDIO_LIFECYCLE.md`.
