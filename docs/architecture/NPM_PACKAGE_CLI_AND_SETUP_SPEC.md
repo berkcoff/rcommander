@@ -374,3 +374,7 @@ This addendum supersedes conflicting earlier requirements in this specification:
 - The first compatibility proof is Windows tunnel-client + existing stdio MCP Host + `system_info` only. No additional Windows capability, production forwarding, Platform resource creation, key generation or npm publication is authorized by ZM-015.
 - Free is not listed in the current OpenAI Help Center availability for custom MCP. Confirm actual account/workspace eligibility before planning an end-to-end ChatGPT test.
 - Detailed decision and current evidence: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
+
+## Future reusable Node.js module and VS Code integration
+
+The package/setup design must be read together with `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`. ZoneMCP is planned as a reusable Node.js ESM module with a documented public API, explicit exports, TypeScript declarations and adapter boundaries. A future Visual Studio Code extension may consume that core as a separate adapter. These are future requirements only; the current package remains private and no extension or package restructure is authorized here.

@@ -561,4 +561,24 @@ Schema v1 records are not migrated or rewritten; they fail closed under the v2 r
 
 **Verification:** Windows `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped** across 9 passing test files, production build and stdio MCP smoke (`system_info` OK; all OS capabilities disabled).
 
-**Known limits:** stale lock files require manual review; disk-full is not physically simulated (the OS write-failure fixture is read-only); the partial-tail recovery state is simulated from persisted truncated bytes rather than a forced kill during a kernel write. D5-C rotation/retention, D5-D cleanup/uninstall and all D6 packages remain separately gated and unauthorized.
+**Known limits:** Retention is segment-granular, not per-record compaction: an expired event can remain in a segment that also contains a newer event until the whole segment becomes eligible. This is conservative (it never deletes a newer or unverifiable event) but is not a hard per-event 30-day deletion deadline. Exact per-record expiry would require a separately designed, crash-safe segment compaction/re-anchoring protocol.  stale lock files require manual review; disk-full is not physically simulated (the OS write-failure fixture is read-only); the partial-tail recovery state is simulated from persisted truncated bytes rather than a forced kill during a kernel write. D5-C rotation/retention was subsequently implemented under separate authorization. D5-D cleanup/uninstall and all D6 packages remain separately gated and unauthorized.
+
+## D5-C implementation - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED on Windows under separate owner authorization.** Full check passed with 85 tests passed / 2 skipped; after the final orphan-manifest guard, typecheck and the focused 9-test D5-C suite passed, and build/smoke were repeated successfully. Detailed design and evidence: `docs/architecture/D5_C_AUDIT_RETENTION_AND_ROTATION.md`.
+
+- Up to five UTF-8 JSONL segments, each capped at 10 MiB; exact byte-size check before append and no record splitting.
+- Strict integrity manifest with per-segment size/count/hash/timestamp metadata and a SHA-256 digest; cross-segment chain begins at a retained anchor hash and is verified under the D5-B writer lock.
+- Rotation and manifest updates are ordered so that ambiguous crash states leave detectable orphaned files or stale metadata and fail closed. No partial segment or manifest is silently rewritten.
+- Retention prunes only a verified oldest prefix whose newest timestamp is strictly older than 30 days. Future timestamps and clock rollback preserve evidence. Manifest anchor is committed before expired segment deletion.
+- Windows ACL verification is batched across referenced segments; newly created segment and manifest files receive protected ACLs and read-back verification.
+- `src/storage/journal.ts` recognizes the fixed segment slots and manifest as ZoneMCP-owned files.
+- Tests cover exact byte-boundary arithmetic, rotation/restart, chain continuity, 30-day boundary, expired-prefix pruning, future timestamps, five-segment cap, missing/orphaned/corrupt data, manifest corruption and an orphaned manifest temporary file with a missing manifest.
+
+**Known limits:** Retention is segment-granular, not per-record compaction: an expired event can remain in a segment that also contains a newer event until the whole segment becomes eligible. This is conservative (it never deletes a newer or unverifiable event) but is not a hard per-event 30-day deletion deadline. Exact per-record expiry would require a separately designed, crash-safe segment compaction/re-anchoring protocol. Retention is checked on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved and fail closed for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C remain separately gated and unauthorized.
+
+## Future Node.js module and Visual Studio Code target - 2026-12-05
+
+**Status: OWNER-REQUESTED FUTURE DIRECTION / DOCUMENTATION ONLY.** The owner requested that ZoneMCP be planned as a reusable Node.js module whose package structure and architecture follow Node.js module conventions, with a future option to integrate it into Visual Studio Code. Requirements are documented in `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`.
+
+The target separates the reusable core from Windows platform adapters, MCP Host/transport, CLI and a future separate VS Code extension adapter. ESM package exports, declaration files, explicit lifecycle, public API boundaries and dependency direction are required. VS Code integration modes remain open for a later design decision. No package metadata, source layout, dependencies, workspaces, public API, npm publication or VS Code extension were changed or authorized by this documentation entry.

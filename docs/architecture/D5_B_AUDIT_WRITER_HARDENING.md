@@ -68,3 +68,7 @@ Existing D5-A schema, minimization, hash-chain and engine tests remain in place.
 - The active connected MCP server still exposes only `system_info`; the current Host does not instantiate this `SecurityEngine` audit path. No active Host/tunnel restart or deployment was performed.
 
 D5-B does not authorize D5-C, D5-D, D6-A/B/C, capability activation, additional MCP tools or release/deployment work.
+
+## D5-C follow-on
+
+D5-B's single-file JSONL writer was subsequently extended by the separately authorized D5-C package. The production audit store now uses the manifest and up to five fixed segment slots; the D5-B lock, protected LocalAppData root, ACL rules and fail-closed append protocol remain the underlying coordination/security boundary. See docs/architecture/D5_C_AUDIT_RETENTION_AND_ROTATION.md for the segmented lifecycle and its limitations.

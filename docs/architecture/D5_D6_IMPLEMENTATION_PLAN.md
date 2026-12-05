@@ -55,7 +55,7 @@ The plan is grounded in the current repository snapshot, not an assumed future a
 
 ### D5-A execution status - 2026-12-05
 
-**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B was subsequently separately owner-authorized and is recorded below. D5-C/D and all D6 packages remain NOT AUTHORIZED.
+**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B and D5-C were subsequently separately owner-authorized and are recorded below. D5-D and all D6 packages remain NOT AUTHORIZED.
 ## 4. Work-package sequence
 
 ### D5-A РІР‚вЂќ audit event contract and data-flow inventory
@@ -308,4 +308,19 @@ Implemented the canonical protected Local AppData audit destination, Windows ACL
 
 Windows disposable-fixture tests cover independent instances, two child processes, child termination while holding a lock, stale lock preservation, lock reparse-point rejection, ACL read-back, OS append failure and partial-line recovery. No test touches the real LocalAppData ZoneMCP root or credential store. Final `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped**, production build and stdio MCP smoke.
 
-Limitations: stale locks require manual review; no automatic stealing/recovery is attempted. Disk-full is not physically simulated; the OS write-failure case uses a read-only fixture. The partial-tail restart state is tested from a persisted truncated record, not by killing a process inside the kernel write. Rotation/retention, bounded segments and 30-day deletion remain D5-C. D5-D and D6-A/B/C remain unauthorized. No connected Host/tunnel restart or deployment occurred.
+Limitations: stale locks require manual review; no automatic stealing/recovery is attempted. Disk-full is not physically simulated; the OS write-failure case uses a read-only fixture. The partial-tail restart state is tested from a persisted truncated record, not by killing a process inside the kernel write. Rotation/retention, bounded segments and 30-day deletion were subsequently implemented in D5-C under separate authorization. D5-D and D6-A/B/C remain unauthorized. No connected Host/tunnel restart or deployment occurred.
+
+
+## D5-C implementation record - 2026-12-05
+
+**Status: IMPLEMENTED AND VERIFIED on Windows.** Detailed contract and limitations: docs/architecture/D5_C_AUDIT_RETENTION_AND_ROTATION.md.
+
+- Up to five UTF-8 JSONL segments, each capped at 10 MiB; exact byte-size check before append and no record splitting.
+- Strict integrity manifest with per-segment size/count/hash/timestamp metadata and a SHA-256 digest; cross-segment chain begins at a retained anchor hash and is verified under the D5-B writer lock.
+- Rotation and manifest updates leave detectable orphaned files or stale metadata on ambiguous interruption and fail closed.
+- Retention prunes only a verified oldest prefix whose newest timestamp is strictly older than 30 days. Future timestamps and clock rollback preserve evidence. The manifest anchor is committed before expired segment deletion.
+- Windows ACL verification is batched across referenced segments; new segment and manifest files receive protected ACLs and read-back verification.
+- The setup journal recognizes the fixed segment slots and manifest as ZoneMCP-owned files.
+- Tests cover byte-boundary arithmetic, rotation/restart continuity, 30-day boundary, expired-prefix pruning, future timestamps, five-segment cap, missing/orphaned/corrupt data and orphaned manifest temporary files.
+
+Known limits: retention is segment-granular rather than per-record compaction, and is evaluated on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C remain separately gated and unauthorized.

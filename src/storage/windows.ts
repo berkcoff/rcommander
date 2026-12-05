@@ -103,6 +103,40 @@ foreach ($ace in $aces) {
 }
 [pscustomobject]@{ valid = $valid; ownerSid = $ownerSid } | ConvertTo-Json -Compress
 `;
+const BATCH_ACL_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$targets = ConvertFrom-Json $env:ZONE_MCP_ACL_TARGETS
+$userSid = $env:ZONE_MCP_ACL_USER_SID
+$user = [System.Security.Principal.SecurityIdentifier]::new($userSid)
+$system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+$admins = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+$expected = @($user.Value, $system.Value, $admins.Value)
+$full = [int][System.Security.AccessControl.FileSystemRights]::FullControl
+foreach ($item in $targets) {
+  if ($item.kind -eq 'directory') { $acl = [System.IO.Directory]::GetAccessControl($item.path); $expectedInheritance = 3 }
+  elseif ($item.kind -eq 'file') { $acl = [System.IO.File]::GetAccessControl($item.path); $expectedInheritance = 0 }
+  else { throw 'ACL object kind invalid' }
+  $ownerSid = $acl.Owner
+  try { $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
+  $aces = @($acl.Access | ForEach-Object {
+    [pscustomobject]@{
+      sid = $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+      rights = [int]$_.FileSystemRights
+      allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+      inherited = $_.IsInherited
+      inheritance = [int]$_.InheritanceFlags
+      propagation = [int]$_.PropagationFlags
+    }
+  })
+  $valid = $acl.AreAccessRulesProtected -and $ownerSid -eq $userSid -and $aces.Count -eq 3
+  foreach ($ace in $aces) {
+    if (($expected -notcontains $ace.sid) -or $ace.rights -ne $full -or -not $ace.allow -or $ace.inherited -or $ace.inheritance -ne $expectedInheritance -or $ace.propagation -ne 0) { $valid = $false }
+  }
+  if (@($aces | Select-Object -ExpandProperty sid -Unique).Count -ne 3) { $valid = $false }
+  if (-not $valid) { throw 'ACL verification failed' }
+}
+[pscustomobject]@{ valid = $true; count = @($targets).Count } | ConvertTo-Json -Compress
+`;
 function getPowerShellPath(): string {
   if (process.platform !== 'win32') throw new StorageError('STORAGE_UNAVAILABLE', 'Protected user storage is supported only on Windows.');
   const systemRoot = process.env.SystemRoot;
@@ -208,4 +242,21 @@ export async function verifyAcl(targetPath: string, kind: 'directory' | 'file', 
   try { result = JSON.parse(output) as { valid?: unknown }; }
   catch { throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'Windows ACL verification returned an invalid result.'); }
   if (result.valid !== true) throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'The user-data ACL does not match the required restricted access list.');
+}
+export async function verifyAcls(
+  targets: readonly { path: string; kind: 'directory' | 'file' }[],
+  userSid: string
+): Promise<void> {
+  if (targets.length === 0) return;
+  for (const target of targets) await assertNoReparsePoints(target.path);
+  const output = await runPowerShell(BATCH_ACL_SCRIPT, {
+    ZONE_MCP_ACL_TARGETS: JSON.stringify(targets),
+    ZONE_MCP_ACL_USER_SID: userSid
+  });
+  let result: { valid?: unknown; count?: unknown };
+  try { result = JSON.parse(output) as { valid?: unknown; count?: unknown }; }
+  catch { throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'Windows batch ACL verification returned an invalid result.'); }
+  if (result.valid !== true || result.count !== targets.length) {
+    throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'One or more user-data ACLs do not match the required restricted access list.');
+  }
 }

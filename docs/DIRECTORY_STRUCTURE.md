@@ -61,3 +61,7 @@ Directories for future source code are placeholders only. No implementation file
 - `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` — current direct local ChatGPT/OpenAI Secure MCP Tunnel architecture; no Zone MCP cloud Relay; D5 local retention and D6 direct call semantics.
 
 - docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md - binding owner decision ZM-015, retained/superseded architecture, official Windows tunnel-client evidence and current verification gates.
+
+## Future Node.js module / VS Code target (not current structure)
+
+The future target is a reusable Node.js module with a stable public API and separate platform, MCP, CLI and optional VS Code adapters. A possible package/workspace layout is documented in `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`. Existing source folders remain unchanged until a separate restructuring authorization.

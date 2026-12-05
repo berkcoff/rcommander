@@ -15,9 +15,13 @@ import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, veri
 
 const JOURNAL_NAME = 'setup-journal.json';
 const AUDIT_FILE_NAME = 'security-audit.jsonl';
+const AUDIT_OWNED_FILES = new Set([
+  AUDIT_FILE_NAME, 'security-audit.1.jsonl', 'security-audit.2.jsonl',
+  'security-audit.3.jsonl', 'security-audit.4.jsonl', 'security-audit.manifest.json'
+]);
 const LOCK_NAME = 'setup-journal.lock';
 const TEMP_PREFIX = 'setup-journal.';
-const KNOWN_FILES = new Set([JOURNAL_NAME, AUDIT_FILE_NAME, 'security-config.json', 'host-rendezvous.json', 'host-stop.request']);
+const KNOWN_FILES = new Set([JOURNAL_NAME, ...AUDIT_OWNED_FILES, 'security-config.json', 'host-rendezvous.json', 'host-stop.request']);
 const KNOWN_LOCKS = new Set([LOCK_NAME, 'security-config.lock', `${AUDIT_FILE_NAME}.lock`]);
 
 function isMissing(error: unknown): boolean {
@@ -206,7 +210,7 @@ export async function initializeUserStorageAt(location: UserDataLocation): Promi
   if (existing.state === 'INVALID') throw new StorageError('STORAGE_JOURNAL_INVALID', 'The existing setup journal is invalid; it was preserved and will not be overwritten.');
 
   const entries = await readdir(location.root);
-  if (entries.some((entry) => entry !== AUDIT_FILE_NAME)) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The user-data directory contains files but no valid setup journal; no files were changed.');
+  if (entries.some((entry) => !AUDIT_OWNED_FILES.has(entry))) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The user-data directory contains files but no valid setup journal; no files were changed.');
   const journal = createInitialJournal();
   await writeAtomic(location, journal);
   const verified = await loadJournalAt(location);

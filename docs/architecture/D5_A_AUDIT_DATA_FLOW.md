@@ -80,3 +80,7 @@ All tests use disposable temporary directories and synthetic values. No real use
 - **D6-A/B/C:** operation deadlines, cancellation/unknown outcome/no replay and actual stdio Host shutdown lifecycle.
 
 Passing D5-A tests does not establish completion of any deferred package or release readiness.
+
+## D5-C lifecycle addendum - 2026-12-05
+
+The D5-A single-file path description above is a historical snapshot. After D5-B and D5-C, the production audit store is a protected manifest plus up to five fixed-name JSONL segments under %LOCALAPPDATA%\ZoneMCP. D5-C enforces a 10 MiB per-segment limit, a five-segment cap, cross-segment hash continuity and verified 30-day prefix retention. See docs/architecture/D5_C_AUDIT_RETENTION_AND_ROTATION.md. Retention runs when an audit append occurs; there is no background scheduler in this package.

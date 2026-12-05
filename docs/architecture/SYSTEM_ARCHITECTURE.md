@@ -119,3 +119,9 @@ Target deployment uses one long-lived Zone MCP Host with a loopback-only Streama
 ## Current architecture correction — 2026-12-05
 
 The Remote Device/Relay target described in the former supersession notice is itself superseded. The owner has confirmed the direct local product model: ChatGPT connects to the local Windows Zone MCP installation through OpenAI Secure MCP Tunnel. No Zone MCP cloud Relay, hosted identity provider, account service, remote Device registry, cloud queue or cloud database is part of the target. D1-D3 from the Relay contract are no longer applicable; D4 remains valid. See `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+
+## Future Node.js module and Visual Studio Code integration target
+
+ZoneMCP is planned to evolve into a reusable Node.js module. Future architecture and package structure must follow Node.js package/module conventions, expose deliberate public entry points and TypeScript declarations, isolate platform/runtime adapters, and keep imports free of startup side effects. A future Visual Studio Code integration is planned as an optional separate extension adapter consuming the same core/security model. The exact in-process versus connected-Host integration mode remains open.
+
+This is a future target requirement, not current functionality. `package.json` remains private and unchanged; no workspace split, public API, npm publication or VS Code extension is implemented. See `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`.
