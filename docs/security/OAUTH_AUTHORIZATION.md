@@ -10,7 +10,7 @@ The owner approved the following connection architecture:
 - OAuth 2.1 Authorization Code flow with PKCE S256 is the user-authentication protocol for the ChatGPT custom MCP connection.
 - Zone MCP is an OAuth **Resource Server**. It validates access tokens issued by an external Authorization Server; it does not issue authorization codes, access tokens or refresh tokens.
 - Secure MCP Tunnel is the private transport path. Tunnel credentials authenticate the tunnel client to OpenAI's tunnel control plane; they are not user identity and do not authorize Zone MCP operations.
-- The local interactive PowerShell Launcher remains a separate mandatory owner-activation gate.
+- The local installed npm-module/CLI owner-control flow remains separate from OAuth authentication. A verified persistent-consent recovery may follow OD-ACT-02/07; otherwise a fresh local owner-consent handoff is required.
 - ZM-012 still governs local authorization modes after owner activation.
 
 This decision approves the protocol direction only. It does not select an identity provider, create an OAuth client, implement authentication, or enable any operating-system capability.
@@ -75,8 +75,8 @@ Protected operations remain denied until all applicable gates pass:
 
 1. Valid OAuth access token for the Zone MCP resource.
 2. Authenticated principal and required scope.
-3. Explicit local PowerShell activation of the exact Host instance.
-4. Explicit ZM-012 mode selection or the valid previously persisted mode after a fresh local activation.
+3. Verified local owner-control binding to the exact Host instance, or a valid OD-ACT-02/07 persistent-consent recovery after Host restart.
+4. The valid previously persisted mode after successful recovery, or a fresh local ZM-012 owner-consent handoff when recovery is unavailable.
 5. Security Engine policy/allowlist approval and capability release gate.
 6. Trusted local per-operation approval when the selected mode and operation require it.
 

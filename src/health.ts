@@ -1,4 +1,6 @@
-export const ZONE_MCP_VERSION = '0.1.0';
+import { ZONE_MCP_VERSION } from './version.js';
+
+export { ZONE_MCP_VERSION };
 
 export interface BootstrapStatus {
   status: 'ok';

@@ -1,0 +1,4 @@
+export * from './contracts.js';
+export { initializeUserStorage, inspectUserStorage, loadSetupJournal, persistSetupJournal } from './journal.js';
+export { resolveUserDataLocation, verifyAcl, applyAndVerifyAcl, assertNoReparsePoints } from './windows.js';
+export { CONFIG_FILE_NAME, readProtectedJsonAt, createProtectedJsonAt } from './secure-json.js';

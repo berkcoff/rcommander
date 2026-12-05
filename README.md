@@ -1,83 +1,42 @@
 # Zone MCP
 
-**Локальный MCP-сервер и Windows-агент для управляемой автоматизации Windows.**
+Zone MCP is a local Windows MCP agent and ChatGPT plugin integration project. The repository and npm package are private, unpublished, and under staged development.
 
-Статус: **Stage 0 и Stage 1 завершены; Stage 2 Security Engine: базовые механизмы реализованы, security gates открыты; T2 loopback HTTP host реализован**
-Рабочий каталог: `C:\Users\evgeny\zone-mcp`  
-Основной клиент: ChatGPT (Secure MCP Tunnel, при наличии доступа к Custom MCP).  
-Целевая ОС: Windows 11 x64. Текущий dev-host: Windows 10 Pro build 19045 x64.  
-Runtime: Node.js v26.13.1, npm 12.2.3, PowerShell 7.6.10, Git 2.56.1.  
-Протокол: MCP; stdio для локальной разработки и Streamable HTTP на loopback для целевого Host; Secure MCP Tunnel — будущий приватный путь ChatGPT-подключения.
+## Current product direction
 
-## Цель
+- Local MCP process runs with the Windows account privileges of the user who launched it, subject to ordinary application safeguards.
+- Capability categories are enabled or disabled exclusively in the connected Zone MCP plugin settings in ChatGPT. The local setup wizard does not duplicate that selector or persist category preferences.
+- The connected AI client is trusted within the configured application guardrails. Zone MCP does not attempt to prove that each request was personally initiated by the human owner or distinguish normal requests from prompt injection or a compromised client.
+- The intended remote topology is a Zone MCP Remote Device that authenticates outbound to a Zone MCP relay/service using OAuth; the relay forwards requests to the running local process. Device enrollment, relay protocol/service, ChatGPT-to-relay authentication, credential storage and deployment are not implemented.
+- No Zone MCP proprietary cloud usage metering, per-user/device/session quotas or arbitrary operation-count limits. External ChatGPT/platform limits remain outside Zone MCP control. Local size, timeout, concurrency and resource bounds remain security/reliability safeguards, not usage quotas.
 
-Создать самостоятельный, модульный MCP-сервис, который позволяет модели выполнять разрешённые файловые, командные, процессные, оконные, desktop- и Git-операции на компьютере пользователя. Каждая операция проходит централизованную авторизацию, проверку области действия, аудит и контроль результата.
+## Current development baseline
 
-Zone MCP не является оболочкой для неограниченного PowerShell. Модель не получает прямую оболочку Windows и не обходит защиту через Desktop Automation.
+- Windows 10 local PC is the only validated target.
+- Node.js/npm manage the local package and runtime.
+- The current MCP server registers only the diagnostic `system_info` tool; all operating-system capabilities remain disabled. The current CLI Host supervisor path is a diagnostic prototype and is not approved as the final Remote Device lifecycle design.
+- The development HTTP endpoint is loopback-only at `http://127.0.0.1:32145/mcp`. It is not authenticated and must not be exposed through any relay or tunnel. Host start/status/stop commands are diagnostic only; their current supervisor implementation and rendezvous lifecycle must be reviewed/replaced for the simplified Remote Device architecture.
+- The CLI provides help/version, read-only diagnostics, protected per-user storage inspection/initialization and a first-run wizard that writes only a deny-by-default HTTP Host bootstrap configuration. That bootstrap configuration is not yet consumed by a production Host.
 
-## Основные правила
+## CLI
 
-1. **Deny by default:** неизвестные операции, пути, программы и области доступа запрещены.
-2. **Allowlist:** разрешения выдаются по конкретным путям, операциям, исполняемым файлам и ресурсам.
-3. **Секреты:** доступ возможен только по отдельному запросу с объяснением цели, точного объекта, действия и последствий; требуется явное подтверждение пользователя через доверенный канал. Общий текст модели или параметр MCP-вызова не является подтверждением. Разрешение одноразовое и scope-bound.
-4. **Least privilege:** обычная учётная запись Windows; повышение привилегий — отдельный согласуемый сценарий.
-5. **No silent destructive actions:** удаление, перезапись, завершение процессов и другие разрушительные действия требуют плана и подтверждения.
-6. **No arbitrary shell:** команды выполняются через каталог типизированных действий/разрешённых команд. Произвольный текст PowerShell не является штатным интерфейсом.
-7. **Audit:** фиксируются субъект, операция, scope, решение политики, время и результат; секретные значения исключаются.
-8. **Tunnel:** Secure MCP Tunnel; не открывать входящие порты роутера.
-9. **Изоляция модулей:** MCP transport, policy engine, Windows agent и бизнес-операции разделены.
-10. **Безопасные Git-практики:** никакого слепого `git add .`, `git add -A`, force push, reset/rebase или перезаписи чужой работы.
+- `zone-mcp --help`
+- `zone-mcp --version`
+- `zone-mcp doctor`
+- `zone-mcp status`
+- `zone-mcp storage init`
+- `zone-mcp storage status`
+- `zone-mcp setup`
+- `zone-mcp host start` (diagnostic-only; local loopback endpoint)
+- `zone-mcp host status` (diagnostic supervisor status)
+- `zone-mcp host stop` (diagnostic Host shutdown)
 
-## Документы
+Setup creates no capability-category preferences and grants no OS access. ChatGPT plugin settings are the only category selector; local Security Engine safeguards independently validate operations.
 
-- [Устав проекта](docs/PROJECT_CHARTER.md)
-- [Архитектура системы](docs/architecture/SYSTEM_ARCHITECTURE.md)
-- [Модель безопасности](docs/security/SECURITY_POLICY.md)
-- [OAuth Authorization для ChatGPT MCP](docs/security/OAUTH_AUTHORIZATION.md)
-- [Идентификация ChatGPT и сетевые требования](docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md)
-- [Реализация Stage 2 Security Engine](docs/security/STAGE2_IMPLEMENTATION.md)
-- [Каталог MCP-инструментов](docs/specifications/MCP_TOOL_CATALOG.md)
-- [Спецификация модулей](docs/specifications/MODULE_SPECIFICATIONS.md)
-- [Secure MCP Tunnel](docs/architecture/TRANSPORT_AND_TUNNEL.md)
-- [Конфигурация, данные и аудит](docs/architecture/DATA_CONFIG_AUDIT.md)
-- [Стратегия тестирования](docs/TEST_STRATEGY.md)
-- [Этапы и ROADMAP](docs/ROADMAP.md)
-- [Журнал решений](docs/DECISION_LOG.md)
-- [Проверка Stage 0](docs/STAGE0_REVIEW.md)
-- [Проверка Stage 1](docs/STAGE1_BOOTSTRAP.md)
-- [Базовая линия SDK](docs/SDK_BASELINE.md)
-- [Эксплуатация](docs/operations/OPERATIONS_RUNBOOK.md)
+## Security and release boundary
 
-## Статус разработки
+Ordinary safeguards include strict schemas, default-deny policy, application allowlists/guardrails, path and command validation, safe process spawning, bounded I/O/output, timeouts, audit/redaction and fail-closed behavior. These are not a Windows sandbox and do not prove human intent.
 
-Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; security integration gates remain open. T2 adds a loopback-only Streamable HTTP entry point while preserving stdio. Both transports expose only system_info. The HTTP endpoint has no OAuth yet and must not be exposed through Secure MCP Tunnel or any non-loopback listener. Filesystem, command, secret, process, desktop, window, keyboard, mouse and Git capabilities remain disabled. Trusted owner-approval UX and OS-boundary hardening are still open.
+The former three ZM-012 local consent modes and their local selection/approval UI are cancelled. Do not implement persistent/current-session/per-operation consent or the former Named Pipe owner-activation flow. D3 experiments are historical only; D4 must not start for that design. Any future process supervisor must be redesigned for the simplified local-agent/relay topology.
 
-## Проверенная среда
-
-| Компонент | Фактическое значение |
-|---|---|
-| Устройство | Home-PC |
-| ОС | Windows 10 Pro, 10.0.19045, x64 |
-| Целевая ОС проекта | Windows 11 x64 |
-| Node.js | v26.13.1 |
-| npm | 12.2.3 |
-| PowerShell 7 | 7.6.10 |
-| Windows PowerShell | 5.1.19041.6456 |
-| Git | 2.56.1.windows.2 |
-| MCP server/client | 2.4.0 / 2.4.0 |
-| MCP Node adapter | 2.1.2 |
-
-Node.js 26 удовлетворяет опубликованному SDK требованию Node.js 20+. Наличие Windows 10 на dev-host не меняет утверждённую целевую платформу; Windows 11 compatibility остаётся отдельной проверкой.
-
-## SDK versioning
-
-Официальный MCP TypeScript SDK v2 — основная ветка репозитория. Текущая проверенная npm-версия пакетов server/client — 2.4.0. Зафиксировать точные версии в package.json и package-lock.json. Обновления выполнять только отдельным изменением с тестами и проверкой release notes.
-
-
-### Local activation and OAuth boundaries
-
-The owner-approved ZM-012 authorization model and local PowerShell activation/IPC design are recorded in [Owner Authorization Modes](docs/security/OWNER_AUTHORIZATION_MODES.md) and [Local Activation Handoff and IPC Design](docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md). ZM-013 covers OAuth 2.1 + PKCE for ChatGPT-to-MCP request authentication; ZM-014 requires the actual ChatGPT account to be verified for local pairing through an official OpenAI mechanism. OpenAI's documented local Sign in with ChatGPT flow uses a loopback callback; eligibility and identity-only scope availability remain open. The two token purposes must remain separate. Zone MCP acts as a Resource Server for MCP requests and does not issue those tokens. The local activation channel is not implemented; all OS capabilities remain disabled and the default approval channel remains deny-only.
-
-### Local HTTP development endpoint
-
-Run `npm run build` and then `npm run start:http` to start the loopback-only endpoint at `http://127.0.0.1:32145/mcp`. Set `ZONE_MCP_HTTP_PORT` to choose another local port. The config schema accepts `stdio` and `http`, but the current startup entry points are selected explicitly and do not yet load the config file to choose a transport. This development endpoint has no OAuth yet, exposes only `system_info`, and must not be connected to Secure MCP Tunnel until the OAuth/resource-server and local endpoint security gates are closed.
+This repository is not a production-ready public plugin or published npm package. Do not publish it. Remote Device OAuth/enrollment, ChatGPT-to-relay authentication, relay API/service deployment, protected credential storage, local HTTP endpoint authentication, Host lifecycle and protected OS capability execution require separate design and implementation gates.

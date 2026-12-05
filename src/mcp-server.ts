@@ -1,11 +1,11 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { getBootstrapStatus } from './health.js';
+import { getBootstrapStatus, ZONE_MCP_VERSION } from './health.js';
 
 export function createZoneMcpServer(): McpServer {
   const server = new McpServer({
     name: 'zone-mcp',
-    version: '0.1.0'
+    version: ZONE_MCP_VERSION
   });
 
   server.registerTool(

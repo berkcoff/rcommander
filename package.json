@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Local policy-governed Model Context Protocol server for Windows",
+  "files": ["dist/", "scripts/", "README.md"],
   "engines": {
     "node": ">=20"
   },
@@ -13,7 +14,8 @@
     "test": "vitest run tests",
     "smoke": "node dist/smoke-client.js",
     "start:http": "node dist/http.js",
-    "check": "npm run typecheck && npm test && npm run build && npm run smoke"
+    "check": "npm run typecheck && npm test && npm run build && npm run smoke",
+    "cli": "node dist/cli.js"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.4.0",
@@ -25,5 +27,8 @@
     "@types/node": "26.6.11",
     "typescript": "6.0.3",
     "vitest": "5.1.2"
+  },
+  "bin": {
+    "zone-mcp": "./dist/cli.js"
   }
 }

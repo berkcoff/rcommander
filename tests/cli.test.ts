@@ -1,0 +1,161 @@
+import { describe, expect, it, vi } from 'vitest';
+import { parseCliArguments } from '../src/cli-parser.js';
+import { collectDiagnostics } from '../src/diagnostics.js';
+import { CLI_HELP } from '../src/cli-render.js';
+import { runCli } from '../src/cli.js';
+import { CLI_EXIT_CODES, CliError } from '../src/cli-contracts.js';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { initializeUserStorageAt } from '../src/storage/journal.js';
+import { resolveUserDataLocation } from '../src/storage/windows.js';
+import { CONFIG_FILE_NAME, createProtectedJsonAt } from '../src/storage/secure-json.js';
+import { createDefaultZoneConfig } from '../src/setup/defaults.js';
+import type { UserDataLocation } from '../src/storage/contracts.js';
+import type { HostSupervisorPort } from '../src/host/supervisor.js';
+
+describe('CLI argument contract', () => {
+  it('defaults to help without initializing diagnostics', () => {
+    expect(parseCliArguments([])).toEqual({ command: 'help', json: false });
+    expect(parseCliArguments(['--help'])).toEqual({ command: 'help', json: false });
+  });
+  it('accepts version and read-only diagnostic commands', () => {
+    expect(parseCliArguments(['--version'])).toEqual({ command: 'version', json: false });
+    expect(parseCliArguments(['doctor', '--json'])).toEqual({ command: 'doctor', json: true });
+    expect(parseCliArguments(['status'])).toEqual({ command: 'status', json: false });
+    expect(parseCliArguments(['storage', 'init'])).toEqual({ command: 'storage-init', json: false });
+    expect(parseCliArguments(['storage', 'status'])).toEqual({ command: 'storage-status', json: false });
+    expect(parseCliArguments(['setup'])).toEqual({ command: 'setup', json: false });
+    expect(parseCliArguments(['host', 'start'])).toEqual({ command: 'host-start', json: false });
+    expect(parseCliArguments(['host', 'status'])).toEqual({ command: 'host-status', json: false });
+    expect(parseCliArguments(['host', 'stop'])).toEqual({ command: 'host-stop', json: false });
+  });
+  it('rejects unknown commands, unknown options, duplicate flags and extra positionals', () => {
+    for (const args of [
+      ['not-a-command'], ['doctor', '--unknown'], ['doctor', '--json', '--json'],
+      ['doctor', 'status'], ['--version', 'doctor'], ['version', '--json'], ['storage'], ['storage', 'unknown'], ['storage', 'init', 'extra'], ['setup', '--json'], ['host'], ['host', 'restart'], ['host', 'start', 'extra'], ['host', 'status', '--json']
+    ]) expect(() => parseCliArguments(args)).toThrow(CliError);
+  });
+  it('does not accept secret-bearing or arbitrary flags', () => {
+    expect(() => parseCliArguments(['doctor', '--token', 'secret-value'])).toThrow(CliError);
+    expect(() => parseCliArguments(['doctor', '--api-key=secret-value'])).toThrow(CliError);
+    expect(() => parseCliArguments(['storage', 'init', '--json'])).toThrow(CliError);
+  });
+});
+
+describe('read-only diagnostics', () => {
+  it('reports the current package and preserves blocked security gates', async () => {
+    const report = await collectDiagnostics({ npm_config_user_agent: 'npm/12.2.3 node/v26.13.1 win32 x64' });
+    expect(report.schemaVersion).toBe(1);
+    expect(report.service).toBe('zone-mcp');
+    expect(report.summary.overall).toBe('BLOCKED');
+    expect(report.checks.find((item) => item.id === 'package.cli')?.state).toBe('READY');
+    expect(report.checks.find((item) => item.id === 'runtime.npm')?.state).toBe('READY');
+    expect(report.checks.find((item) => item.id === 'host.endpoint')?.state).toBe('BLOCKED');
+    expect(report.checks.find((item) => item.id === 'tunnel.transport')?.state).toBe('BLOCKED');
+    expect(report.checks.find((item) => item.id === 'owner.activation')?.state).toBe('BLOCKED');
+    expect(report.checks.find((item) => item.id === 'security.capabilities')?.state).toBe('READY');
+  });
+  it('does not infer npm readiness when invocation metadata is absent', async () => {
+    const report = await collectDiagnostics({});
+    expect(report.checks.find((item) => item.id === 'runtime.npm')?.state).toBe('NOT_VERIFIED');
+  });
+});
+
+async function withHostStorageFixture(run: (location: UserDataLocation) => Promise<void>): Promise<void> {
+  const base = await mkdtemp(path.join(tmpdir(), 'zone-mcp-cli-host-'));
+  try {
+    const resolved = await resolveUserDataLocation();
+    const location: UserDataLocation = { ...resolved, root: path.win32.join(base, 'ZoneMCP'), localAppData: base };
+    await initializeUserStorageAt(location);
+    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultZoneConfig());
+    await run(location);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+}
+
+describe('CLI execution', () => {
+  it('prints help without invoking diagnostics', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['--help'], { stdout, stderr });
+    expect(result).toBe(CLI_EXIT_CODES.success);
+    expect(stdout).toHaveBeenCalledWith(CLI_HELP);
+    expect(stderr).not.toHaveBeenCalled();
+  });
+  it('returns a non-zero blocked result for incomplete readiness', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['doctor'], { stdout, stderr });
+    expect(result).toBe(CLI_EXIT_CODES.blocked);
+    expect(stdout).toHaveBeenCalledOnce();
+    expect(stderr).not.toHaveBeenCalled();
+  });
+  it('does not echo an unknown positional value that may contain a secret', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['secret-looking-value'], { stdout, stderr });
+    expect(result).toBe(CLI_EXIT_CODES.usageError);
+    expect(stderr.mock.calls[0]?.[0]).not.toContain('secret-looking-value');
+  });
+  it('prints the version without running diagnostics', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['--version'], { stdout, stderr });
+    expect(result).toBe(CLI_EXIT_CODES.success);
+    expect(stdout).toHaveBeenCalledWith('zone-mcp 0.1.0');
+    expect(stderr).not.toHaveBeenCalled();
+  });
+  it('requires an interactive terminal for setup when no prompt adapter is supplied', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['setup'], { stdout, stderr });
+    expect(result).toBe(CLI_EXIT_CODES.usageError);
+    expect(stderr.mock.calls[0]?.[0]).toContain('CLI_INTERACTIVE_REQUIRED');
+  });
+  it('emits versioned JSON diagnostics', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['doctor', '--json'], { stdout, stderr });
+    const report = JSON.parse(stdout.mock.calls[0]?.[0] ?? '{}') as { schemaVersion?: number; checks?: unknown[] };
+    expect(result).toBe(CLI_EXIT_CODES.blocked);
+    expect(report.schemaVersion).toBe(1);
+    expect(Array.isArray(report.checks)).toBe(true);
+    expect(stderr).not.toHaveBeenCalled();
+  });
+  it('controls only the diagnostic Host after protected journal and deny-by-default config verification', async () => {
+    await withHostStorageFixture(async (location) => {
+      const ready = {
+        state: 'READY' as const,
+        installationId: 'a8d7a70c-36bd-4b89-9d31-85d5d3b88a11',
+        supervisorPid: 1001,
+        hostPid: 1002,
+        hostInstanceId: 'c4b26e90f5ef4c71955bbfd2e17a5b88',
+        generation: 'bd1ef4eaf3c247f0a197dff7e9fdb812',
+        endpoint: 'http://127.0.0.1:32145/mcp',
+        port: 32145
+      };
+      const supervisor: HostSupervisorPort = {
+        status: vi.fn(async () => ready),
+        start: vi.fn(async () => ready),
+        stop: vi.fn(async () => ({ state: 'STOPPED' as const }))
+      };
+      const stdout = vi.fn();
+      const stderr = vi.fn();
+      const startResult = await runCli(['host', 'start'], { stdout, stderr }, { hostLocation: location, hostSupervisor: supervisor });
+      expect(startResult).toBe(CLI_EXIT_CODES.success);
+      expect(supervisor.start).toHaveBeenCalledWith(expect.objectContaining({ location, port: 32145 }));
+      expect(stdout).toHaveBeenCalledWith(expect.stringContaining('Only system_info is exposed'));
+      expect(stderr).not.toHaveBeenCalled();
+
+      const statusResult = await runCli(['host', 'status'], { stdout: vi.fn(), stderr }, { hostLocation: location, hostSupervisor: supervisor });
+      expect(statusResult).toBe(CLI_EXIT_CODES.success);
+      expect(supervisor.status).toHaveBeenCalled();
+
+      const stopResult = await runCli(['host', 'stop'], { stdout: vi.fn(), stderr }, { hostLocation: location, hostSupervisor: supervisor });
+      expect(stopResult).toBe(CLI_EXIT_CODES.success);
+      expect(supervisor.stop).toHaveBeenCalled();
+    });
+  }, 20_000);
+});

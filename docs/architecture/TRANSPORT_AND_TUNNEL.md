@@ -15,7 +15,7 @@ OpenAI-hosted tunnel endpoint
           |
 tunnel-client on Home-PC
           |
-local stdio command OR private HTTP MCP endpoint
+private loopback Streamable HTTP MCP endpoint (stdio remains for local development/tests only)
           |
 Zone MCP server
 ```
@@ -70,10 +70,16 @@ Custom MCP availability and write-capability depend on the ChatGPT plan/workspac
 
 ## Target long-lived Host topology (OD-ACT-01)
 
-The target deployment topology is one supervised long-lived Zone MCP Host exposing a loopback-only Streamable HTTP MCP endpoint, with Secure MCP Tunnel client running as a separate outbound transport process. The local PowerShell Launcher attaches to the exact Host through its local Activation Broker. The Host may already be reachable by ChatGPT while still in HOST_UNACTIVATED; only a verified local interactive PowerShell handoff plus explicit owner mode selection activates authorization.
+The owner-approved target deployment topology is one supervised long-lived Zone MCP Host exposing a loopback-only Streamable HTTP MCP endpoint, with Secure MCP Tunnel client running as a separate outbound transport process. The installed npm module/CLI is the local owner-control entry point and attaches to the exact Host through its local Activation Broker; no separate installed Native Launcher or standalone PowerShell application is required. Persistent-consent recovery follows OD-ACT-02/07 and may occur after Host restart only when all protected bindings verify. See `LONG_LIVED_HOST_TOPOLOGY.md` for the full contract.
 
-The current stdio entry point remains appropriate for local tests, but a separate PowerShell process cannot safely attach to an MCP server's stdio streams. It is therefore not the target deployment topology. The tunnel-client must not silently spawn duplicate Hosts or treat reconnect as activation. See docs/architecture/LONG_LIVED_HOST_TOPOLOGY.md for singleton, endpoint authentication, rendezvous, lifecycle, failure invariants and implementation gates.
+Stdio remains supported for local development/tests and standalone local MCP clients. A direct stdio + Secure MCP Tunnel production alternative was evaluated in `STDIO_TUNNEL_ARCHITECTURE_CANDIDATE.md` and was not accepted: current official tunnel-client documentation says connector Authorization has no HTTP-header hop to a stdio child, so the exact OAuth Resource principal required by Zone MCP cannot currently be verified on that path. Do not silently substitute tunnel ID, runtime key, process identity or MCP arguments for the verified principal.
 
-**T1 documentation feasibility: PASSED.** Current official Secure MCP Tunnel documentation explicitly supports a private MCP server reachable over HTTP or stdio and instructs HTTP profiles to use the MCP server URL. The exact tunnel-client profile and live forwarding for Zone MCP have not been configured or verified.
+**T1 documentation feasibility: PASSED WITH TRANSPORT-SPECIFIC AUTH LIMITS.** Official Secure MCP Tunnel supports both HTTP and stdio, but only the HTTP path currently documents forwarding connector Authorization to the MCP server origin. The exact Zone MCP HTTP profile and live forwarding remain unverified.
 
-**T2 transport adapter: IMPLEMENTED.** `src/http.ts` provides a loopback-only Streamable HTTP endpoint at `127.0.0.1:32145/mcp` by default, with Host/Origin validation and bounded request bodies. Stdio remains the local test path. The endpoint exposes only `system_info` and has no OAuth; it must not be connected to Secure MCP Tunnel or exposed through another network listener until OAuth Resource Server verification and local endpoint authentication are implemented. All OS capabilities remain disabled.
+**T2 transport adapter: IMPLEMENTED, NOT TUNNEL-READY.** `src/http.ts` provides a loopback-only Streamable HTTP endpoint at `127.0.0.1:32145/mcp` by default, with Host/Origin validation and bounded request bodies. It exposes only `system_info`; it has no OAuth Resource Server verification or local tunnel-client-to-Host authentication. It must not be connected to Secure MCP Tunnel until those protections and Host trust gates are implemented. All OS capabilities remain disabled.
+
+**External quota boundary:** Zone MCP does not add a proprietary cloud usage-metering or operation-quota service. OpenAI Secure MCP Tunnel retains its own service limits (currently documented request-rate, queue, payload-size and deadline bounds); local safety/resource bounds remain separate from product usage quotas.
+
+## Supersession notice - 2026-12-05
+
+The owner subsequently selected the Desktop Commander-style Remote Device / relay architecture as the Zone MCP remote-transport target. OpenAI Secure MCP Tunnel is no longer the intended product transport (it may remain a development/evaluation option). The detailed Zone MCP device OAuth, relay protocol, ChatGPT-to-relay authentication, lifecycle and deployment design are still required before implementation. See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`.

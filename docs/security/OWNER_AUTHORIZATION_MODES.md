@@ -6,7 +6,7 @@ Date: 2026-12-04
 
 ## 1. Owner-approved model
 
-Zone MCP must offer three distinct authorization modes after an explicit local owner launch:
+Zone MCP must offer three distinct authorization modes through its local owner-control flow. A fresh explicit owner choice is required when no valid persistent-consent recovery applies:
 
 1. **Persistent full authorization** — the owner grants all operations permitted by the active Security Policy and configured allowlists. The consent survives Zone MCP and ChatGPT session restarts until the owner revokes it or a security-relevant policy/configuration change invalidates it.
 2. **Full authorization for this session** — the owner grants all operations permitted by the active Security Policy and configured allowlists for the current Zone MCP authorization session only. A new authorization session requires a new owner choice.
@@ -17,14 +17,14 @@ These modes are independent choices, not a graduated fallback that silently chan
 ## 2. Mandatory local-launch gate
 
 - A remote MCP connection, successful tunnel connection, ChatGPT request, reconnect, or an already-running MCP process is not sufficient to activate owner authorization.
-- The owner must explicitly launch/activate Zone MCP locally from an interactive PowerShell session on the Windows machine.
-- Until that local owner-initiated activation is verified, all protected operations remain denied, even if ChatGPT can already discover or connect to the MCP server.
-- Remote MCP requests must never be able to create, renew, or upgrade this local activation.
-- Background startup, a service, scheduled task, tunnel reconnect, IDE launch, or another remote process must not be treated as the owner's explicit local launch.
+- A fresh owner-consent handoff is initiated by the normal local invocation of the installed Zone MCP npm module/CLI; no separate installed Native Launcher or standalone PowerShell activation application is required.
+- After Host restart, a previously selected persistent mode may be restored without a new interactive handoff only when every protected OD-ACT-02/07 binding verifies. Otherwise protected operations remain denied pending fresh authentication and local owner consent.
+- Remote MCP requests must never create, renew, or upgrade local owner consent. Tunnel connectivity alone is not consent.
+- Background startup, a service, scheduled task, tunnel reconnect, IDE launch, or another remote process cannot manufacture a fresh owner-consent handoff.
 - The activation must be bound to the local Windows user/session and the specific Zone MCP process/session. A caller-supplied flag, MCP argument, environment variable alone, or self-asserted principal is not sufficient proof.
-- Implementation must use a verifiable local launcher-to-host handoff. Parent PID or command-line inspection alone must not be treated as sufficient authentication.
+- A fresh owner-consent handoff must use the verifiable local npm-module/CLI-to-Host channel defined by OD-ACT-04. Parent PID or command-line inspection alone must not be treated as sufficient authentication.
 
-The exact launcher/IPC mechanism remains an implementation design gate. No production mechanism is selected here.
+OD-ACT-03 approves the npm-module/CLI owner-intent boundary; OD-ACT-04 approves the Win32 Named Pipe transport and handshake contract. Production Broker/Host integration and remaining dependent gates are still open.
 
 ## 3. Mode semantics
 
@@ -34,6 +34,7 @@ The exact launcher/IPC mechanism remains an implementation design gate. No produ
 - Restrict stored consent to the owner's Windows SID and the Zone MCP installation identity.
 - Bind consent to a versioned authorization record and the security-relevant policy/configuration fingerprint.
 - Any expansion of capabilities, allowlists, operation rights, or other security-relevant policy invalidates the stored consent and requires a fresh local owner choice.
+- After Host restart, persistent consent may be restored only when the protected record and all OD-ACT-02/07 bindings (installation, Host generation, Windows owner SID, exact verified OAuth Resource principal and policy/config fingerprint) verify. This is restoration of existing consent, not a new or extended grant.
 - Provide an explicit local revocation path. Revocation must prevent new protected operations immediately and invalidate any derived session grants.
 - Corrupt, unreadable, expired, or unverifiable consent means deny.
 
@@ -66,7 +67,7 @@ The exact launcher/IPC mechanism remains an implementation design gate. No produ
 
 For implementation, an authorization session is a server-side security lifecycle, not merely a TCP connection or tunnel transport. It must be associated with an authenticated MCP client principal and the verified local activation.
 
-The exact mapping between MCP protocol session lifecycle, ChatGPT conversation lifecycle, and transport reconnection behavior must be specified and tested before session-scoped full authorization is implemented. Do not assume that a ChatGPT conversation ID is available or trustworthy unless the supported integration explicitly authenticates and supplies it.
+OD-ACT-02/07 now define the approved mapping boundary: one logical ChatGPT connection and one verified Resource principal per Host, with Host-owned authorization generation and recovery rules. The production implementation must still prove the exact authenticated principal and lifecycle bindings; do not assume a ChatGPT conversation ID is available or trustworthy.
 
 ## 6. Security implications and required review
 
@@ -85,13 +86,13 @@ The default approval channel remains deny-only until the local activation and ow
 
 This section is a technical proposal for the next design review, not a claim that the mechanism is implemented or finally selected.
 
-### 8.1 Local PowerShell entry point
+### 8.1 Installed npm-module / local CLI entry point
 
-- Provide one documented local entry point, for example `Start-ZoneMcp.ps1`, invoked explicitly by the owner in an interactive PowerShell window.
-- The entry point must be the only supported way to create a fresh owner activation. Tunnel startup, ChatGPT, MCP tool calls, background services, and reconnect handlers cannot call the activation path.
-- The launcher/host handoff should use an OS-protected local channel and a one-time challenge. Do not treat command-line flags, environment variables, a parent PID, or a named-pipe name by themselves as proof.
+- Provide one documented local entry point: normal invocation of the installed Zone MCP npm module/CLI. No separate installed Native Launcher or standalone PowerShell activation application is required.
+- The entry point is the supported way to create a fresh owner-consent handoff. Tunnel startup, ChatGPT, MCP tool calls, background services, and reconnect handlers cannot call the activation path. Verified persistent-consent recovery after Host restart follows OD-ACT-02/07 and does not require a new interactive handoff.
+- The CLI/Host handoff uses the owner-approved OS-protected local Named Pipe channel and one-time challenge contract. Do not treat command-line flags, environment variables, a parent PID, or a named-pipe name by themselves as proof.
 - The host must verify the connecting local process identity (Windows SID, logon/session identity, process identity and channel possession) before accepting activation.
-- If a remotely connected MCP host is already running without owner activation, the local PowerShell entry point may attach to that host over the protected local channel and explicitly activate it; it must not create a second ambiguous authorization state. Whether attach-to-existing or start-a-new-host is the correct product behavior must be settled before implementation.
+- If a remotely connected MCP Host is already running without valid owner consent, the local npm-module/CLI entry point attaches to that exact Host over the protected local channel; it must not create a second ambiguous authorization state. If no Host exists, the approved lifecycle owner may start the canonical Host.
 
 ### 8.2 Local mode selection and approval
 
@@ -131,6 +132,14 @@ This section is a technical proposal for the next design review, not a claim tha
 
 1. Whether the PowerShell entry point starts the MCP host or attaches to an already-running unactivated host.
 2. Exact definition of an authorization session relative to MCP protocol sessions and ChatGPT client lifecycle.
-3. Concrete local approval surface and IPC implementation, including Windows ACL/peer authentication and owner-presence checks.
+3. Concrete local approval surface and IPC implementation, including Windows ACL/peer authentication and local-context checks; no additional human-presence proof is required under the approved OD-ACT-03 boundary.
 4. Persistent-consent record schema, DPAPI wrapper, ACL setup and recovery behavior.
 5. Whether high-risk destructive actions need additional safeguards beyond the approved minimal Allow interaction; system secrets remain separately gated.
+
+## Status reconciliation notice - 2026-12-05
+
+The owner approved a simplified Desktop Commander-style trust model after this document's original approval. Whether ZM-012's three local consent modes remain in the product is explicitly unresolved; this document is historical pending that clarification. Do not implement the three-mode local consent UI/persistence as an active requirement until the owner resolves it. See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`.
+
+## Supersession notice - 2026-12-05
+
+This document is SUPERSEDED by the owner decision recorded in `docs/DECISION_LOG.md` and `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`. The owner cancelled all three ZM-012 modes in full. Do not implement this document's persistent/current-session/per-operation consent model, local mode-selection UI, or associated activation flow. Capability categories are configured only in ChatGPT plugin settings; local Windows execution uses the launching account privileges and ordinary application safeguards.

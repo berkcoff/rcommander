@@ -1,0 +1,211 @@
+import { execFile } from 'node:child_process';
+import { lstat, realpath } from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+import { StorageError, type UserDataLocation } from './contracts.js';
+
+const execFileAsync = promisify(execFile);
+const KNOWN_FOLDER_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+if ([string]::IsNullOrWhiteSpace($local) -or [string]::IsNullOrWhiteSpace($sid)) { throw 'Known folder or user SID unavailable' }
+[pscustomobject]@{ path = $local; sid = $sid } | ConvertTo-Json -Compress
+`;
+const ACL_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$target = $env:ZONE_MCP_ACL_TARGET
+$userSid = $env:ZONE_MCP_ACL_USER_SID
+$kind = $env:ZONE_MCP_ACL_KIND
+$operation = $env:ZONE_MCP_ACL_OPERATION
+if ([string]::IsNullOrWhiteSpace($target) -or [string]::IsNullOrWhiteSpace($userSid)) { throw 'ACL parameters missing' }
+$user = [System.Security.Principal.SecurityIdentifier]::new($userSid)
+$system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
+$admins = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+$full = [System.Security.AccessControl.FileSystemRights]::FullControl
+$allow = [System.Security.AccessControl.AccessControlType]::Allow
+if ($operation -eq 'set') {
+  if ($kind -eq 'directory') {
+    $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+    $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.SetOwner($user)
+    foreach ($sid in @($user, $system, $admins)) {
+      $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, $full, $inherit, [System.Security.AccessControl.PropagationFlags]::None, $allow)
+      $acl.AddAccessRule($rule)
+    }
+    [System.IO.Directory]::SetAccessControl($target, $acl)
+    $acl = [System.IO.Directory]::GetAccessControl($target)
+  } elseif ($kind -eq 'file') {
+    $acl = [System.Security.AccessControl.FileSecurity]::new()
+    $acl.SetAccessRuleProtection($true, $false)
+    $acl.SetOwner($user)
+    foreach ($sid in @($user, $system, $admins)) {
+      $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, $full, $allow)
+      $acl.AddAccessRule($rule)
+    }
+    [System.IO.File]::SetAccessControl($target, $acl)
+    $acl = [System.IO.File]::GetAccessControl($target)
+  } else { throw 'ACL object kind invalid' }
+} elseif ($kind -eq 'directory') {
+  $acl = [System.IO.Directory]::GetAccessControl($target)
+} elseif ($kind -eq 'file') {
+  $acl = [System.IO.File]::GetAccessControl($target)
+} else { throw 'ACL object kind invalid' }
+$ownerSid = $acl.Owner
+try { $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
+$aces = @($acl.Access | ForEach-Object {
+  $aceSid = $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+  [pscustomobject]@{
+    sid = $aceSid
+    rights = [int]$_.FileSystemRights
+    allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    inherited = $_.IsInherited
+    inheritance = [int]$_.InheritanceFlags
+    propagation = [int]$_.PropagationFlags
+  }
+})
+$expected = @($user.Value, $system.Value, $admins.Value)
+$expectedInheritance = if ($kind -eq 'directory') { [int]([System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit) } else { 0 }
+$fullValue = [int]$full
+$valid = $acl.AreAccessRulesProtected -and $ownerSid -eq $userSid -and $aces.Count -eq 3
+foreach ($ace in $aces) {
+  if (($expected -notcontains $ace.sid) -or $ace.rights -ne $fullValue -or -not $ace.allow -or $ace.inherited -or $ace.inheritance -ne $expectedInheritance -or $ace.propagation -ne 0) { $valid = $false }
+}
+if (@($aces | Select-Object -ExpandProperty sid -Unique).Count -ne 3) { $valid = $false }
+[pscustomobject]@{ valid = $valid; ownerSid = $ownerSid; protected = $acl.AreAccessRulesProtected; aceCount = $aces.Count; aces = $aces } | ConvertTo-Json -Depth 5 -Compress
+`;
+const PARENT_ACL_SCRIPT = String.raw`
+$ErrorActionPreference = 'Stop'
+$target = $env:ZONE_MCP_ACL_TARGET
+$userSid = $env:ZONE_MCP_ACL_USER_SID
+$acl = [System.IO.Directory]::GetAccessControl($target)
+$ownerSid = $acl.Owner
+try { $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
+$expected = @($userSid, 'S-1-5-18', 'S-1-5-32-544')
+$full = [int][System.Security.AccessControl.FileSystemRights]::FullControl
+$writeMask = [int]([System.Security.AccessControl.FileSystemRights]::WriteData -bor [System.Security.AccessControl.FileSystemRights]::AppendData -bor [System.Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor [System.Security.AccessControl.FileSystemRights]::WriteAttributes -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor [System.Security.AccessControl.FileSystemRights]::TakeOwnership)
+$aces = @($acl.Access | ForEach-Object {
+  [pscustomobject]@{
+    sid = $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+    rights = [int]$_.FileSystemRights
+    allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    propagation = [int]$_.PropagationFlags
+  }
+})
+$valid = $ownerSid -eq $userSid
+foreach ($sid in $expected) {
+  if (@($aces | Where-Object { $_.sid -eq $sid -and $_.allow -and $_.rights -eq $full }).Count -lt 1) { $valid = $false }
+}
+foreach ($ace in $aces) {
+  if ($ace.sid -in $expected -and -not $ace.allow -and (($ace.rights -band $writeMask) -ne 0)) { $valid = $false }
+  if ($ace.sid -notin $expected -and $ace.allow -and (($ace.propagation -band 2) -eq 0) -and (($ace.rights -band $writeMask) -ne 0)) { $valid = $false }
+}
+[pscustomobject]@{ valid = $valid; ownerSid = $ownerSid } | ConvertTo-Json -Compress
+`;
+function getPowerShellPath(): string {
+  if (process.platform !== 'win32') throw new StorageError('STORAGE_UNAVAILABLE', 'Protected user storage is supported only on Windows.');
+  const systemRoot = process.env.SystemRoot;
+  if (systemRoot === undefined || !path.win32.isAbsolute(systemRoot) || /^\\\\/.test(systemRoot)) {
+    throw new StorageError('STORAGE_PLATFORM_INVALID', 'Windows system directory could not be verified.');
+  }
+  return path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+}
+
+async function runPowerShell(script: string, extraEnvironment: NodeJS.ProcessEnv = {}): Promise<string> {
+  const executable = getPowerShellPath();
+  try {
+    const binary = await lstat(executable);
+    if (!binary.isFile() || binary.isSymbolicLink()) throw new Error('binary type');
+    const result = await execFileAsync(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
+      windowsHide: true,
+      timeout: 10000,
+      maxBuffer: 16 * 1024,
+      encoding: 'utf8',
+      env: { ...process.env, ...extraEnvironment }
+    });
+    return String(result.stdout).trim();
+  } catch {
+    throw new StorageError('STORAGE_WINDOWS_API_FAILED', 'Windows storage security operation failed; no state was accepted.');
+  }
+}
+
+export async function assertNoReparsePoints(targetPath: string): Promise<void> {
+  const parsed = path.win32.parse(targetPath);
+  if (!parsed.root || !path.win32.isAbsolute(targetPath) || /^\\\\/.test(targetPath) || /^\\\\\?\\/.test(targetPath)) {
+    throw new StorageError('STORAGE_PATH_INVALID', 'The user-data path is not a supported local Windows path.');
+  }
+  const relative = targetPath.slice(parsed.root.length).split(/[\\/]+/).filter(Boolean);
+  let current = parsed.root;
+  for (const segment of relative) {
+    current = path.win32.join(current, segment);
+    let info;
+    try { info = await lstat(current); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      throw new StorageError('STORAGE_PATH_UNSAFE', 'A user-data path component could not be inspected.');
+    }
+    if (info.isSymbolicLink()) throw new StorageError('STORAGE_REPARSE_POINT', 'A reparse point or symbolic link exists in the user-data path.');
+  }
+}
+
+export async function resolveUserDataLocation(): Promise<UserDataLocation> {
+  const output = await runPowerShell(KNOWN_FOLDER_SCRIPT);
+  let value: { path?: unknown; sid?: unknown };
+  try { value = JSON.parse(output) as { path?: unknown; sid?: unknown }; }
+  catch { throw new StorageError('STORAGE_KNOWN_FOLDER_INVALID', 'Windows did not return a valid Local AppData location.'); }
+  if (typeof value.path !== 'string' || typeof value.sid !== 'string' || !/^S-1-5-21-(?:\d+-){3}\d+$/.test(value.sid)) {
+    throw new StorageError('STORAGE_KNOWN_FOLDER_INVALID', 'Windows returned invalid user-data location metadata.');
+  }
+  const localAppData = path.win32.normalize(value.path);
+  if (!path.win32.isAbsolute(localAppData) || /^\\\\/.test(localAppData) || /^\\\\\?\\/.test(localAppData)) {
+    throw new StorageError('STORAGE_PATH_INVALID', 'Local AppData must resolve to a local drive path.');
+  }
+  await assertNoReparsePoints(localAppData);
+  const canonical = await realpath(localAppData);
+  if (path.win32.normalize(canonical).toLowerCase() !== localAppData.toLowerCase()) {
+    throw new StorageError('STORAGE_PATH_REDIRECTED', 'Local AppData resolves through a redirected or non-canonical path.');
+  }
+  await verifyParentAcl(localAppData, value.sid);
+  const root = path.win32.join(localAppData, 'ZoneMCP');
+  return { root, localAppData, userSid: value.sid };
+}
+
+export async function verifyParentAcl(targetPath: string, userSid: string): Promise<void> {
+  await assertNoReparsePoints(targetPath);
+  const output = await runPowerShell(PARENT_ACL_SCRIPT, {
+    ZONE_MCP_ACL_TARGET: targetPath,
+    ZONE_MCP_ACL_USER_SID: userSid
+  });
+  let result: { valid?: unknown };
+  try { result = JSON.parse(output) as { valid?: unknown }; }
+  catch { throw new StorageError('STORAGE_PARENT_ACL_INVALID', 'Windows Local AppData ACL verification returned an invalid result.'); }
+  if (result.valid !== true) throw new StorageError('STORAGE_PARENT_ACL_UNSAFE', 'Windows Local AppData permissions allow an untrusted principal to modify the parent directory.');
+}
+export async function applyAndVerifyAcl(targetPath: string, kind: 'directory' | 'file', userSid: string): Promise<void> {
+  await assertNoReparsePoints(targetPath);
+  const output = await runPowerShell(ACL_SCRIPT, {
+    ZONE_MCP_ACL_TARGET: targetPath,
+    ZONE_MCP_ACL_USER_SID: userSid,
+    ZONE_MCP_ACL_KIND: kind,
+    ZONE_MCP_ACL_OPERATION: 'set'
+  });
+  let result: { valid?: unknown };
+  try { result = JSON.parse(output) as { valid?: unknown }; }
+  catch { throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'Windows ACL verification returned an invalid result.'); }
+  if (result.valid !== true) throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'The user-data ACL does not match the required restricted access list.');
+}
+
+export async function verifyAcl(targetPath: string, kind: 'directory' | 'file', userSid: string): Promise<void> {
+  await assertNoReparsePoints(targetPath);
+  const output = await runPowerShell(ACL_SCRIPT, {
+    ZONE_MCP_ACL_TARGET: targetPath,
+    ZONE_MCP_ACL_USER_SID: userSid,
+    ZONE_MCP_ACL_KIND: kind,
+    ZONE_MCP_ACL_OPERATION: 'verify'
+  });
+  let result: { valid?: unknown };
+  try { result = JSON.parse(output) as { valid?: unknown }; }
+  catch { throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'Windows ACL verification returned an invalid result.'); }
+  if (result.valid !== true) throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'The user-data ACL does not match the required restricted access list.');
+}

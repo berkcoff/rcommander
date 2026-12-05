@@ -1,13 +1,26 @@
-# Zone MCP — Roadmap and Delivery Gates
+# Zone MCP Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Roadmap and Delivery Gates
 
-Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations are implemented; T2 loopback Streamable HTTP host is implemented while OAuth provider selection, local activation/approval and OS-boundary integration gates remain open. Only system_info is registered; no operating-system access tools are enabled.
+Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations and local CLI-0..3 foundations are implemented locally. T2 loopback Streamable HTTP adapter and a diagnostic-only Host supervisor path exist; neither is approved for remote exposure or as the final Remote Device lifecycle. Only `system_info` is registered; all OS capabilities remain disabled.
 
-## Stage 0 — Project foundation and contract
+## Current execution snapshot - 2026-12-05 (latest owner direction)
+
+- **Product trust model:** local MCP process executes under the Windows account of the user who launched it. The connected AI client is trusted within ordinary application guardrails; Zone MCP does not prove human initiation of each request or detect prompt injection/compromised clients.
+- **Capability settings:** categories are enabled/disabled only in ChatGPT plugin settings. CLI-3 has no local category picker or `setup-preferences.json`; the wizard writes only a deny-by-default HTTP bootstrap config.
+- **Local consent:** all three ZM-012 modes and the OD-ACT-05 local consent UI are cancelled. No local activation ceremony, persistent-consent storage or per-operation Allow/Deny is required for ordinary supported operations.
+- **Remote target:** Zone MCP Remote Device authenticates outbound to a Zone MCP relay/service using OAuth; the relay forwards requests to the running local process. Device enrollment, relay protocol/API, ChatGPT-to-relay authentication, credential storage and deployment remain unimplemented.
+- **Superseded work:** D3/D4 and the former Activation Broker/Named Pipe owner-handoff are historical only. The current T3 supervisor/rendezvous implementation is diagnostic/experimental and must be redesigned for the simplified agent/relay lifecycle. The unauthenticated loopback HTTP endpoint must not be exposed remotely.
+- **Usage model:** no Zone MCP proprietary cloud metering or arbitrary operation-count quotas. External platform limits remain external; local resource/time/output bounds remain safeguards.
+- **Validation:** Home-PC Windows 10 Pro, typecheck PASS, 67/67 tests PASS, build PASS, MCP stdio smoke handshake PASS; only `system_info` exposed; all OS capabilities disabled; staged `git diff --check` PASS.
+- **Next stage:** design-only Remote Device and relay architecture contract. No relay, production OAuth, credentials, ChatGPT connection, capability activation or npm publication before a separate implementation authorization.
+
+The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Older decisions and snapshots are superseded where they conflict with this latest owner direction.
+
+## Stage 0 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  
 Deliverables: project folder, architecture, security model, tool catalog, module specs, tunnel plan, data/audit model, test strategy, roadmap, decision log, runbook, Stage 0 review and SDK baseline.  
 Exit evidence: docs cross-checked; actual host OS discrepancy recorded; SDK v2 package line and version verified; security approval semantics clarified.
 
-## Stage 1 — Environment and minimal MCP bootstrap
+## Stage 1 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Environment and minimal MCP bootstrap
 **Status: COMPLETE.**
 - Verified OS/build, Node/npm, PowerShell 7, Git and local project state.
 - Initialized separate Git repository on `main`; created private GitHub remote `https://github.com/berkcoff/zone-mcp` and pushed `main`.
@@ -23,7 +36,7 @@ Exit evidence: docs cross-checked; actual host OS discrepancy recorded; SDK v2 p
 
 Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baseline); 791c1b38dfcf49c9f812b733b6c3a7eab1e9316d (MCP SDK v2 bootstrap).
 
-## Stage 2 — Security foundation
+## Stage 2 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Security foundation
 **Status: FOUNDATION IMPLEMENTED; SECURITY INTEGRATION GATES OPEN.**
 - Implemented strict Zod config schema, deny-by-default policy engine and capability profiles.
 - Implemented Windows path preflight guard with canonical/real-path containment and symlink escape checks.
@@ -35,48 +48,48 @@ Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baselin
 - Implementation record: `docs/security/STAGE2_IMPLEMENTATION.md`.
 **Open exit gates:** trusted local approval UX that displays the exact target/effects from a trusted plan; authenticated principal boundary; handle-level TOCTOU protection; verified Windows ACLs; audit retention/locking/durability; limiter integration; Windows 11 validation; security review.
 
-## Stage 3 — Filesystem read operations
+## Stage 3 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Filesystem read operations
 - system info, list, search, metadata, bounded read, compare/hash.
 - Add pagination, cancellation and resource limits.
 **Exit:** read-only profile works only within explicit approved roots.
 
-## Stage 4 — Filesystem write operations
+## Stage 4 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Filesystem write operations
 - create, write, patch, copy, move and delete.
 - Dry-run plans, exact target manifests, expected hashes and approval.
 - Atomic writes and conflict handling.
 **Exit:** tests prove no out-of-scope writes/deletes and correct approval binding.
 
-## Stage 5 — Command Engine
+## Stage 5 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Command Engine
 - Named command profiles, executable allowlist and fixed argument schemas.
 - Process output capture, timeout, cancellation, redaction and process-tree cleanup.
 **Exit:** no arbitrary script tool; command injection negative tests pass.
 
-## Stage 6 — Process and Task Managers
+## Stage 6 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Process and Task Managers
 - Process discovery and safe process identity.
 - Long-running tasks, task IDs, progress, output, stop and recovery.
 - Idempotency and concurrency controls.
 **Exit:** restart/cancel/retry tests pass; no duplicate side effects.
 
-## Stage 7 — Windows and Desktop Automation
+## Stage 7 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Windows and Desktop Automation
 - Window enumeration/actions, screenshots, UI Automation, mouse and keyboard.
 - Target process/window binding, focus verification, emergency stop.
 - Sensitive UI deny/approval rules.
 - Test Windows 10 dev-host compatibility and Windows 11 target behavior separately.
 **Exit:** fixture desktop tests pass; automation cannot bypass resource policy.
 
-## Stage 8 — Git Manager and project workflows
+## Stage 8 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Git Manager and project workflows
 - Status, diff, log, branches, tests/build profiles.
 - Exact-path staging only and preservation of untracked/user changes.
 **Exit:** disposable repository integration suite passes.
 
-## Stage 9 — Secure MCP Tunnel and ChatGPT integration
+## Stage 9 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Secure MCP Tunnel and ChatGPT integration
 - Verify current product plan/workspace eligibility and Platform permissions.
 - Install official tunnel-client and configure secret-safe profile.
 - Connect through Secure MCP Tunnel; no inbound ports.
 - Read-only discovery first, then approval-required test.
 **Exit:** successful tool invocation from supported client; disconnect/revocation validated.
 
-## Stage 10 — Hardening and operational release
+## Stage 10 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Hardening and operational release
 - Performance, rate/concurrency limits, recovery, backups, logs, updates and rollback.
 - Threat review, dependency audit, reproducible build and documentation.
 - Optional Windows startup integration only after explicit owner approval.
@@ -86,7 +99,7 @@ Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baselin
 
 Stage 2 security foundations block all write, command, desktop and secret capabilities. Stage 3 may be prototyped only after a read-only policy profile exists. Stage 9 can be tested independently with a minimal safe MCP server but does not authorize full capability activation.
 
-## OAuth integration gate — ZM-013
+## OAuth integration gate Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ ZM-013
 
 **Status: PROTOCOL APPROVED; PROVIDER NOT SELECTED; IMPLEMENTATION BLOCKED ON PROVIDER.**
 - Use OAuth 2.1 Authorization Code + PKCE S256 for the ChatGPT custom MCP user-authentication flow.
@@ -100,9 +113,9 @@ Stage 2 security foundations block all write, command, desktop and secret capabi
 - Provider/eligibility gate: OD-AUTH-01. No OAuth route, local callback, browser UI or token verifier is implemented.
 - Details: `docs/security/OAUTH_AUTHORIZATION.md` and `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
 
-## OD-AUTH-01 — OAuth provider and ChatGPT identity
+## OD-AUTH-01 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ OAuth provider and ChatGPT identity
 
-**Status: OPEN — protocol research updated; eligibility and identity-only scope unresolved.**
+**Status: OPEN Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ protocol research updated; eligibility and identity-only scope unresolved.**
 - ZM-013 covers ChatGPT-to-MCP Resource Server access-token validation; ZM-014 covers local Sign in with ChatGPT account pairing. These are separate OAuth/OIDC flows with distinct audiences and purposes.
 - OpenAI's documented open-source/local Sign in with ChatGPT flow uses dynamic client registration, PKCE S256, state/nonce, a stable host ID, and an HTTP loopback callback bound to `127.0.0.1`.
 - No static public IP, public DNS, public HTTPS callback, router port forwarding or inbound Home-PC port is required by that documented local callback flow. The app needs outbound HTTPS to OpenAI endpoints. Secure MCP Tunnel separately needs outbound HTTPS to `api.openai.com:443` and local reachability to the MCP endpoint.
@@ -110,12 +123,16 @@ Stage 2 security foundations block all write, command, desktop and secret capabi
 - Do not label an external Microsoft/Google/GitHub identity as a ChatGPT identity. Validate the OpenAI ID token signature/JWKS, issuer, audience, expiry and nonce; bind by issuer + subject + issued client ID.
 - Research record: `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`. No OAuth route, callback listener, browser UI, credential storage or token verifier is implemented.
 
+## User distribution and guided setup requirements
+
+**Status: OWNER-APPROVED PRODUCT DIRECTION; TECHNICAL FEASIBILITY DOCUMENTED; NOT IMPLEMENTED.** The product consists of (1) a Windows Node.js package/CLI launched through npm/npx, with package location managed by npm rather than a conventional directory picker, and (2) the user's own ChatGPT custom MCP connection. ChatGPT's optional in-conversation UI is delivered as MCP Apps UI resources from the server; it is not an arbitrary ZIP/Node package uploaded into ChatGPT. Current ChatGPT Help Center: Business and Enterprise/Edu support custom MCP with full MCP; Pro custom MCP is read/fetch only; Free and Plus are not listed as supported. Secure MCP Tunnel requires a Platform tunnel, workspace association, restricted runtime key (Tunnels Read + Use), official tunnel-client binary, doctor/readiness check, then ChatGPT Plugins Р В Р вЂ Р Р†Р вЂљР’В Р Р†Р вЂљРІвЂћСћ Add custom MCP server Р В Р вЂ Р Р†Р вЂљР’В Р Р†Р вЂљРІвЂћСћ Connection: Tunnel. Latest release observed during research: v0.0.22 (2026-12-02), Windows amd64/arm64 assets. Live tunnel setup remains blocked: current Zone MCP HTTP endpoint has no OAuth Resource Server verification or local endpoint authentication, and existing architecture explicitly prohibits forwarding it through Tunnel until those gates close. Full findings and sequence: `docs/architecture/USER_DISTRIBUTION_AND_SETUP.md`. Documentation only; no implementation authorized.
+
 ## Progress reporting
 
 Each stage records: baseline commit, scope, files changed, tests run, evidence, known risks, deviations, owner decisions and next gate. Do not mark a stage complete based only on documentation or code compilation.
 
 
-## Stage 2 design follow-up — local activation handoff
+## Stage 2 design follow-up Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ local activation handoff
 **Status: DESIGN DOCUMENTED; IMPLEMENTATION NOT STARTED OR AUTHORIZED BY THIS DESIGN.**
 - Added docs/security/LOCAL_ACTIVATION_IPC_DESIGN.md covering PowerShell handoff, host-instance binding, candidate Named Pipe IPC, challenge-response, the three ZM-012 modes, revocation, session lifecycle, audit, failure handling and threat tests.
 - The already-connected-but-unactivated ChatGPT host is an explicit target: local activation must reach that exact host or fail safely. It must not activate a different process.
@@ -124,7 +141,7 @@ Each stage records: baseline commit, scope, files changed, tests run, evidence, 
 - No launcher, IPC, approval UI, persistent consent storage, activation code, or OS capability was implemented. Only system_info remains registered; all OS capabilities remain disabled.
 
 
-## OD-ACT-01 — long-lived Host topology
+## OD-ACT-01 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ long-lived Host topology
 **Status: CLOSED AT TARGET-ARCHITECTURE LEVEL; T1 DOCUMENTATION GATE PASSED; T2 HTTP ENTRY POINT IMPLEMENTED.**
 - Target: one long-lived Zone MCP Host, loopback Streamable HTTP MCP endpoint, separate Secure MCP Tunnel client, and PowerShell Launcher attaching to that exact Host via local Activation Broker.
 - An already ChatGPT-connected Host remains unactivated until the owner runs the local Launcher and selects one of the three ZM-012 modes. Transport connectivity and reconnect never activate authorization.
@@ -135,3 +152,229 @@ Each stage records: baseline commit, scope, files changed, tests run, evidence, 
 - T2 implemented: `src/http.ts` adds a Streamable HTTP entry point on `127.0.0.1` with Host/Origin validation and a 64 KiB request-body cap; `src/index.ts` retains stdio. The official SDK v2 handler is stateless per request; the Node Host process remains long-lived. Only `system_info` is exposed.
 - The HTTP endpoint has no OAuth and is a loopback-only development endpoint. Do not configure Secure MCP Tunnel to reach it until OAuth Resource Server verification and local endpoint security are implemented.
 - No supervisor, IPC, launcher, activation UI, consent persistence or OS capability has been implemented. Only system_info remains registered.
+
+
+## npm package, CLI and first-run setup specification
+
+**Status: PROPOSED TECHNICAL SPECIFICATION WRITTEN; DOCUMENTATION ONLY. Component updates explicitly deferred until a working prototype exists.**
+- Specification: `docs/architecture/NPM_PACKAGE_CLI_AND_SETUP_SPEC.md`.
+- Records the current development package baseline (`zone-mcp@0.1.0`, `private: true`, ESM, Node `>=20`, no `bin` entry) without changing package metadata.
+- Defines a proposed CLI surface, prerequisite checks, setup state machine, readiness dimensions, tunnel-client first-acquisition/integrity verification, per-user data model, interrupted-setup recovery, and future release checklist.
+- Does not authorize package publication, tunnel creation/client installation, live tunnel forwarding, OAuth, ChatGPT UI, Host supervisor, Launcher/IPC, or OS capabilities.
+- **Deferred:** npm/tunnel-client updates, update checks, configuration migrations, schema upgrades, rollback and unattended replacement until a working prototype exists.
+- No production code, package.json, package-lock or runtime behavior changed.
+
+
+## CLI and setup implementation design
+
+**Status: PROPOSED IMPLEMENTATION DESIGN WRITTEN; DOCUMENTATION ONLY.**
+- Design: `docs/architecture/CLI_AND_SETUP_IMPLEMENTATION_DESIGN.md` translates the package/setup specification into CLI layers, module boundaries, command availability rules, typed readiness/step contracts, wizard orchestration, setup journal, config/policy separation, diagnostics, process-runner constraints, testing strategy and gated work packages CLI-0 through CLI-7.
+- Current code facts were rechecked: no CLI/bin entry, only `system_info` is registered, all OS capabilities remain disabled, HTTP is loopback-only without OAuth Resource Server verification or local endpoint authentication, and no Host supervisor/Activation Broker/Launcher exists.
+- The first proposed implementation tranche is deliberately safe: CLI shell, read-only diagnostics, protected setup journal and deny-by-default local config bootstrap. Host lifecycle and tunnel commands remain blocked until their independent security gates close.
+- No source code, package metadata, npm publication, tunnel-client download/install, OAuth, ChatGPT UI, Host supervisor, Launcher/IPC or OS capability changed or implemented.
+- Component updates and configuration migrations remain deferred until a working prototype exists.
+
+## CLI-0 / CLI-1 implementation status - 2026-12-05
+
+**Status: IMPLEMENTED LOCALLY; no commit or push.**
+- CLI-0 now provides a strict command shell (`--help`, `--version`, `version`) with typed contracts, stable CLI error identifiers and exit codes. The parser uses Node's built-in `node:util.parseArgs`; no third-party dependency was added.
+- CLI-1 now provides read-only `doctor` and `status` commands with text and versioned JSON output. It reports actual Windows/Node/npm/package metadata and explicitly labels the not-yet-implemented data root/config, Host supervisor, endpoint authentication, Tunnel, OAuth, ChatGPT identity and local activation dimensions.
+- At CLI-1 completion diagnostics did not spawn child processes; after CLI-2, `doctor` uses a fixed PowerShell process for read-only Known Folder/ACL inspection. It does not enumerate arbitrary processes, probe network endpoints, execute tunnel-client or write files. Readiness remains descriptive and never activates or grants OS access.
+- The package remains private. Only a local CLI bin mapping and npm development script were added; no publish/release, update, migration or tunnel provisioning work was performed.
+- All six bootstrap OS capabilities remain disabled. Tunnel forwarding remains blocked until OAuth Resource Server verification, local endpoint authentication and Host trust gates close. Local owner activation remains unimplemented.
+- Validation: TypeScript typecheck passed; 46 tests passed; build passed; MCP smoke test passed; direct CLI help/version/JSON diagnostics, npm-script status and safe usage-error checks passed.
+- At the time of this CLI-0/CLI-1 status entry, CLI-2 and later work packages had not yet been authorized; CLI-2 is subsequently recorded below.
+## CLI-2 protected user storage and setup journal - implementation status (2026-12-05)
+
+**Status: IMPLEMENTED LOCALLY; validated on Windows 10 Pro; no commit or push.**
+- Added `src/storage/` with Windows Known Folder/SID resolution, reparse-point checks, Local AppData parent ACL validation, exact protected user-root/file DACL application and read-back verification.
+- Added strict setup journal v1 (64 KiB cap, UUID installation/run identity, timestamp, bounded checkpoint IDs/states, no arbitrary outputs or secret fields) and same-directory atomic replacement with exclusive lock, file flush, protected temp-file ACL and post-write verification.
+- Existing malformed/unknown-version journals are preserved and block setup. Stale locks, orphaned temporary files and unknown root entries are preserved and block automatic recovery; no automatic cleanup or migration.
+- Added `zone-mcp storage init` (explicit write) and `zone-mcp storage status` (read-only). `doctor` reports user-root and journal readiness. The real `%LOCALAPPDATA%\ZoneMCP` directory was not initialized during development.
+- Windows integration tests use disposable temporary roots and verify ACLs, idempotency, replacement, stale lock, malformed journal, orphan temporary file and installation identity checks. Same-user tampering and power-loss durability are not claimed.
+- No config bootstrap, secret store, audit relocation, migration, Host, activation, OAuth, Tunnel, Apps UI, package publication or component updates were implemented. All existing security gates and six disabled OS capabilities remain unchanged.
+- Validation: TypeScript typecheck passed; 55/55 tests passed; build passed; MCP smoke handshake passed; CLI help/status/doctor checks passed.
+## CLI-3 setup wizard and safe configuration bootstrap - implementation status (2026-12-05)
+
+**Status: IMPLEMENTED LOCALLY; no commit or push.**
+- Added `zone-mcp setup` interactive wizard with terminal-only prompting, injectable prompt port, explicit confirmation, cancellation and resumable/idempotent behavior.
+- Creates `security-config.json` from existing `ZoneConfigSchema` v1 with stdio transport, `defaultDecision: deny`, empty capability profiles/path rules/command profiles, secret access disabled, conservative limits and audit redaction enabled. Existing configuration is validated and never overwritten.
+- Historical initial CLI-3 implementation stored requested categories in `setup-preferences.json`; this was superseded by the later owner-approved ChatGPT-only capability-settings boundary. See the current architecture and implementation snapshot at the end of this roadmap.
+- Protected JSON files use exact allowlisted names, root/file ACL verification, exclusive writer locks, same-directory temporary files, flush, atomic rename, bounded reads and read-back verification. Malformed/unsafe/unknown files and orphan locks/temp files block setup and are preserved.
+- Setup journal advances to `CONFIG_READY` only after configuration and preferences validate. Cancellation does not create config or preferences; partial states resume without overwriting existing valid files.
+- `doctor` now inspects config parse/readiness without writes. The default config remains a bootstrap template not consumed by Host; relative `audit.directory` is not approved for Host deployment until audit path resolution is separately reviewed.
+- Validation: 62/62 tests, TypeScript typecheck, build and MCP smoke handshake passed on Windows 10 Pro. No real `%LOCALAPPDATA%\ZoneMCP` directory was created. No Host, Activation, OAuth, ChatGPT identity, Tunnel, Apps UI, secrets store, migration, update or npm publication was implemented. All six bootstrap capabilities remain false.
+## Host supervisor and authentication dependency audit - 2026-12-05
+
+**Status: AUDIT COMPLETE; implementation remains gated.** See `docs/security/HOST_SUPERVISOR_AND_AUTH_DEPENDENCY_AUDIT.md`.
+- OD-ACT-01 remains closed at target-topology level only; OD-ACT-02..08 and OD-AUTH-01 remain open.
+- Separate gates: local tunnel-client-to-Host authentication, ChatGPT-to-MCP OAuth Resource Server validation, official ChatGPT account pairing, and local Windows owner activation.
+- Current endpoint is not tunnel-ready. Official tunnel-client documentation identifies HTTP mTLS and file/env-backed static MCP headers as local-auth candidates; neither has been prototyped or approved as final.
+- Resolve session/ingress identity, OAuth provider/identity eligibility, IPC/Launcher trust, consent/revocation, audit destination and Host config consumption before integrated Host lifecycle implementation.
+- No Windows capabilities, Host, Launcher, IPC, OAuth routes or live Tunnel were enabled or implemented by this audit.
+
+## OD-ACT-02 / OD-ACT-07 - authorization session and single-connection policy - 2026-12-05
+
+**Status: OWNER_APPROVED / DECISION CLOSED; implementation separately gated.** See docs/security/OD_ACT_02_07_AUTHORIZATION_SESSION_AND_CLIENT_MODEL.md.
+- One Zone MCP Host has exactly one logical ChatGPT MCP connection and one verified Resource principal. Independent second connections/principals are denied.
+- The same logical connection automatically reconnects after transport/tunnel interruption and full Host process restart, provided protected persistent consent and all bindings (installation, Windows SID, Resource principal, consent mode, Security Engine policy/configuration fingerprint) verify.
+- Host restart creates a fresh runtime session; automatic recovery does not reuse old in-memory session IDs, create/extend consent, or require another interactive activation solely because the process restarted.
+- Any failed/mismatched/ambiguous/integrity-invalid binding prohibits recovery and enters REAUTHENTICATION_REQUIRED; fresh authentication/owner-consent is required. ZM-012 current-session and one-time modes are not silently upgraded to persistent consent; current-session recovery requires proof that the original authorization session remains active.
+- OD-ACT-03..06, OD-ACT-08, OD-AUTH-01 and ZM-013/ZM-014 remain separate gates. No implementation, Host, IPC, OAuth, Tunnel or Windows capability changes are included.
+
+## Independent authorization gates - owner-approved process boundary - 2026-12-05
+
+**Status: OWNER_APPROVED / PROCESS RULE.**
+- OD-ACT-03 is OWNER_APPROVED/CLOSED at requirements level. OD-ACT-05, OD-ACT-06, OD-ACT-08 and OD-AUTH-01 remain separate OPEN gates and require independent handling/approval; OD-ACT-04 is now closed at design-requirements level only.
+- Decision closure and implementation authorization are separate milestones. A closed gate does not authorize implementation.
+- Every implementation stage requires a separate explicit owner authorization. No Host, Launcher, IPC, consent, OAuth or protected Windows capability implementation is authorized by this rule.
+
+## OD-ACT-03 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Local npm-module launch and activation intent Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ 2026-12-05
+
+**Status: OWNER_APPROVED; REQUIREMENTS GATE CLOSED; IMPLEMENTATION NOT AUTHORIZED.** See `docs/security/OD_ACT_03_LAUNCHER_AUTHENTICITY_AND_OWNER_PRESENCE_REVIEW.md`.
+- Normal local launch of the installed Zone MCP npm module is the primary user-facing intent signal; no separate Native Launcher installation or additional human-presence ceremony is required.
+- Host/Broker performs internal OS-observed local IPC peer, Windows security-context, installation and exact Host-instance verification; exact APIs and IPC/DACL remain OD-ACT-04.
+- Same-user malware/UI automation is an explicitly accepted v1 residual risk. Remote activation, other Windows users, wrong Host/installation context, replay and unauthorized background activation remain rejected.
+- OD-ACT-03 is closed at requirements level only. OD-ACT-04 owns exact IPC APIs and peer verification; its design contract is now OWNER_APPROVED, while implementation remains separately gated.
+## OD-ACT-04 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Named Pipe security and activation handshake Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ 2026-12-05
+
+**Historical status at the time of OD-ACT-04 ratification: design gate closed; no separate D3 prototype authorization had yet been granted. Later D3-D6 authorization and current status are recorded below.** See `docs/security/OD_ACT_04_NAMED_PIPE_AND_HANDSHAKE_REVIEW.md`.
+- Proposed native Windows Named Pipe API with explicit DACL, logon-SID scoping, `PIPE_REJECT_REMOTE_CLIENTS`, `FILE_FLAG_FIRST_PIPE_INSTANCE`, and no client right to create additional pipe instances.
+- Peer verification uses OS-observed pipe PID/session and impersonation-token SID/logon SID/session; caller-supplied identity and PID-only checks are rejected.
+- Challenge is CSPRNG-generated, Host-instance/generation-bound, short-lived, connection-bound and atomically single-use. No reusable IPC secret or HMAC key is introduced; persistent consent remains OD-ACT-06.
+- A small internal PowerShell/.NET adapter bundled with the npm module is the preferred implementation candidate; it is not a separate Native Launcher or user installation. Prototype feasibility remains untested.
+- Required negative tests cover other users/sessions, remote clients, pipe squatting, replay, malformed/oversized frames and impersonation failures on Windows 10 local PC only. Windows 11 and remote PCs are outside v1 support scope.
+- OD-ACT-04 is OWNER_APPROVED/CLOSED at design-requirements level. The isolated D3-D6 work was later separately authorized by the owner; production Broker/Host release, capability enablement and unresolved dependency work remain gated. v1 platform scope: Windows 10 on the user local PC only.
+
+
+## OD-ACT-04 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Owner ratification and Windows 10 v1 scope Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ 2026-12-05
+
+**Historical status at the time of OD-ACT-04 ratification: design gate closed; no separate D3 prototype authorization had yet been granted. Later D3-D6 authorization and current status are recorded below.**
+- Complete technical contract sections AР В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎС™F ratified: Win32 Named Pipes, restrictive protected DACL/logon-SID scoping, OS-token peer verification, strict bounded framing, Host-bound single-use challenge/replay protection, ephemeral-only challenge material and bundled internal PowerShell/.NET adapter boundary.
+- v1 support and compatibility target: only the user local Windows 10 PC. Windows 11, other Windows versions, remote PCs and cross-machine compatibility are explicitly out of scope and unverified.
+- At the time of ratification, D3 prototype and production implementation were separately gated. D3-D6 were later authorized as staged local work; production Broker/Host release, capability enablement and Security Engine integration remain subject to the boundaries recorded below. OD-ACT-06, OD-ACT-08 and OD-AUTH-01 remain independent.
+
+## D3-D6 implementation authorization - owner-approved scope - 2026-12-05
+
+**Status: OWNER_APPROVED / IMPLEMENTATION SCOPE AUTHORIZED WITH DEPENDENCY BOUNDARIES.**
+
+The owner authorized D3-D6, OD-ACT-05 and local integration. Execute in stages on the owner's local Windows 10 PC. Preserve the three ZM-012 modes: persistent full, current authorization session, and exact one-time per-operation Allow/Deny. No arbitrary usage quotas are introduced. No OS capability is enabled merely by completing these stages. OD-ACT-06, OD-ACT-08 and OD-AUTH-01/ZM-013/ZM-014 remain separate dependency gates; stop rather than invent unresolved behavior. See `docs/security/OD_ACT_05_LOCAL_MODE_SELECTION_AND_APPROVAL_UI_REVIEW.md`.
+## OD-ACT-05 owner clarification - capability settings and local consent - 2026-12-05
+**Status: OWNER_APPROVED.** Capability categories and their enable/disable settings live exclusively in the connected Zone MCP plugin settings on the ChatGPT side; do not duplicate them in the local Windows approval UI. The local ZM-012 modes remain a separate owner-consent layer (persistent, current session, per-operation Allow/Deny) for using those capabilities. The local Security Engine independently enforces local policy; ChatGPT settings do not grant Windows access or bypass local checks.
+
+## D3 isolated Named Pipe prototype - current execution status - 2026-12-05
+
+**Status: PARTIAL / NOT ACCEPTED.** The separate owner authorization for D3-D6 permits this isolated experiment; it does not authorize production IPC release. Prototype artifacts: experiments/d3-named-pipe-prototype/.
+
+Validated on local Windows 10: protected Logon-SID DACL read-back, first-instance collision rejection, same-logon peer PID/session and impersonation-token checks, one successful challenge-response and duplicate challenge rejection. The measured minimum working DACL ACE mask is 0x00100083 (adds FILE_READ_ATTRIBUTES); the client requested-access mask remains 0x00100003 and no FILE_APPEND_DATA / FILE_CREATE_PIPE_INSTANCE or FILE_GENERIC_WRITE is granted.
+
+The 3-second overlapped connection and stalled-read timeout/cancellation paths are now implemented and passed three consecutive local Windows 10 harness runs. D3 remains open because the remaining negative/failure matrix and T3 rendezvous/server process-creation identity are not complete; the prototype still uses an in-memory PID stand-in. Do not start production Broker/Host integration or declare D3 complete. See experiments/d3-named-pipe-prototype/README.md.
+
+## Product usage model clarification - no proprietary usage quotas - 2026-12-05
+
+**Status: OWNER-APPROVED PRODUCT CONSTRAINT.** Zone MCP is intended as a local Windows MCP agent comparable in user experience/distribution to Remote Desktop Commander, without a Zone MCP proprietary cloud device/account quota service or Zone MCP cloud usage metering. Do not introduce daily/monthly, per-user, per-device, per-session, or arbitrary operation-count quotas, nor billing/accounting based on the number of local operations.
+
+This does not mean removing technical safety controls. Bounded message sizes, local IPC deadlines/cancellation, safe concurrency, output/read bounds, audit integrity and process/resource safeguards remain permitted and required where justified by security and stability. They must not be repurposed as usage quotas.
+
+The selected ChatGPT transport currently relies on OpenAI Secure MCP Tunnel. OpenAI/ChatGPT/Tunnel service-side limits, plan/workspace eligibility and external rate/queue/deadline limits remain outside Zone MCP's control. Do not claim they are removed, and do not bypass them by multiplying tunnel clients. See docs/architecture/TRANSPORT_AND_TUNNEL.md.
+
+D3's 3-second overlapped I/O deadline is a local activation-channel reliability control only; it is not a usage quota.
+
+## D3 expanded negative matrix and T3 rendezvous identity update - 2026-12-05
+
+**Status: PARTIAL VALIDATION / D3 NOT ACCEPTED.** The isolated prototype was extended; D4 has not started.
+
+- Added `D3T3Prototype.cs`: a disposable protected rendezvous directory/record with protected DACL (current account SID, SYSTEM, Builtin Administrators), strict 16 KiB schema, SHA-256 corruption checksum, installation/Host/generation/pipe binding, PID, process creation FILETIME and full image path. The client-side check uses `GetNamedPipeServerProcessId`, then verifies the live process creation identity and image path against the record. Negative checks reject a stale creation identity, wrong expected account SID, substituted image path and record tampering.
+- The record checksum is unkeyed and detects accidental/corrupt changes only; it is not a MAC and does not protect against same-user malware. No DPAPI key, reusable IPC secret or credential was introduced. The record test uses a disposable temporary directory, not the real Local AppData profile.
+- Expanded Named Pipe matrix: remote UNC `\\localhost\pipe\...` rejected with `ERROR_ACCESS_DENIED`; second concurrent client rejected with `ERROR_PIPE_BUSY`; client disconnect before header; oversized frame; malformed JSON/UTF-8; unknown field/version; partial header/body; slow bytewise write; wrong nonce/challenge/installation/Host/generation; expired challenge; replay; stalled read; idle connect. All these exercised cases passed.
+- Full runner now executes the T3 record tests followed by the Named Pipe tests. It passed **three consecutive complete runs** on the local Windows 10 PC (exit code 0 each; about 23 seconds per run).
+- Important remaining process-boundary gap: the protocol client is still a thread inside the server harness process, not a separate Launcher process. The client and server therefore share a PID and Windows token. This does not yet validate the actual cross-process IPC peer boundary or a distinct client PID.
+- Still untested: actual different-user and same-account/different-logon-session access; a second physical remote computer; impersonation/token-query/RevertToSelf failure injection; live Host/Broker restart/crash/private-channel loss; audit failure; and remote MCP/Tunnel isolation. The local UNC probe is not a second-computer test. Generation mismatch is tested at protocol level, not by restarting a real Host.
+- T3 identity sub-dependency is prototyped, not fully closed: no production supervisor/singleton/mutex, protected production rendezvous lifecycle, stale-record recovery, or endpoint authentication exists. The record prototype does not authorize or implement production T3.
+- No production source (`src/`), actual Local AppData, accounts, system security settings, capabilities, OAuth, Tunnel, Host, Broker or Launcher were changed or enabled. No commit/push.
+- Upstream Desktop Commander was inspected separately at GitHub HEAD `d8a8b1198ce7de0928b6865e92a7c0ea37ba4f6b` (package version `0.3.5`). Its main MCP entry uses `FilteredStdioServerTransport` derived from `StdioServerTransport`; the Remote Device path is separate. The inspected upstream `src` contained no Win32 Named Pipe API usage. It is useful for npm/STDIO/remote-device lifecycle comparison, not as a substitute for OD-ACT-04 IPC security.
+
+**Decision: keep D3 OPEN / NOT ACCEPTED. Do not start D4.** See `experiments/d3-named-pipe-prototype/README.md` for the reproducible local harness and exact remaining blockers.
+
+## D3 separate-process client and final repeatability update - 2026-12-05
+
+**Status: PARTIAL VALIDATION / D3 NOT ACCEPTED.** This update supersedes the earlier D3 entry that described the positive protocol client as an in-process thread.
+
+- Added `D3Client.cs` and `Run-D3-Client.ps1`. The runner builds a temporary client assembly and starts a separate PowerShell client process. The positive handshake now crosses a real process boundary; the server observes a distinct client PID and validates the OS peer token (User SID, Logon SID, Session ID and AuthenticationId).
+- The separate client reads the protected rendezvous record, checks its DACL/schema/checksum, calls `GetNamedPipeServerProcessId`, and verifies the server PID, process creation FILETIME and image path against the live process before sending HELLO.
+- Added a restricted-token negative access check: disabling the current Logon SID causes the OS pipe open to fail with `ERROR_ACCESS_DENIED`. This validates the Logon-SID DACL gate but does not replace a real second-logon-session test.
+- The full cross-process runner, including T3 record checks, remote UNC rejection, first-instance collision, concurrent-client rejection, replay, malformed/oversized/partial/slow frames, challenge field/expiry rejection and both 3-second cancellation cases, passed **three consecutive complete runs** on the local Windows 10 PC (exit code 0 each).
+- This closes the isolated D3/T3 **cross-process identity prototype dependency**: the separate client validates the exact server process against the protected record and the server validates the distinct client process token. It does not implement the production T3 supervisor, singleton mutex, production rendezvous lifecycle, stale-record recovery or endpoint authentication.
+- Still untested: actual different-Windows-user access; a true second logon session for the same account; a second physical remote computer; `ImpersonateNamedPipeClient`/token-query/`RevertToSelf` failure injection; live Host/Broker restart/crash/private-channel loss; audit failure; and remote MCP/Tunnel isolation. The disabled-Logon-SID token and local UNC tests are useful OS-level checks but are not substitutes for those omitted environments/failure injections.
+- D3 remains **OPEN / NOT ACCEPTED**. D4 has not started. No production source, actual Local AppData, accounts, system security settings, capabilities, OAuth, Tunnel, Host or Broker were changed or enabled. No commit/push.
+
+## D3 failure-path injection and repeatability update - 2026-12-05
+
+**Status: PARTIAL VALIDATION / D3 NOT ACCEPTED.** This update supersedes the earlier note that impersonation/token-query/RevertToSelf failure injection had not been exercised.
+
+- Added isolated test seams around peer impersonation and revert. The harness forces `ImpersonateNamedPipeClient` to report failure, injects a token-query failure after impersonation, and makes the `RevertToSelf` wrapper report failure after performing the real revert (so the test thread is not left impersonating). All three paths fail closed and the pipe is disconnected. These are controlled fault-injection tests, not naturally occurring Windows API failures.
+- The final full cross-process runner, including the three injected failure paths and all prior D3/T3 checks, passed **three consecutive complete runs** on the local Windows 10 PC (exit code 0 each).
+- Remaining environment/runtime gaps are unchanged: no actual second Windows account, no true second logon session, no second physical remote computer, no live Host/Broker restart or crash, no audit failure path, and no production MCP/Tunnel isolation path. The restricted token with disabled Logon SID is an OS access-check proxy, not a second logon session.
+- The isolated D3/T3 cross-process identity prototype is validated. Production T3 supervisor/singleton/rendezvous lifecycle, production endpoint authentication and all Host/Broker integration remain unimplemented and separately gated.
+- **D3 remains OPEN / NOT ACCEPTED. D4 has not started.** No production source, actual Local AppData, accounts, system security settings, capabilities, OAuth, Tunnel, Host or Broker were changed or enabled. No commit/push.
+
+## Current architecture and implementation snapshot - 2026-12-05
+
+**Current target:** retain OD-ACT-01's single long-lived Host with loopback Streamable HTTP MCP endpoint and separate OpenAI Secure MCP Tunnel client. Direct stdio + Tunnel was evaluated and not accepted for production because the documented stdio path does not forward the per-request Authorization header needed to verify the exact OAuth Resource principal. Stdio remains the local development/test transport. See `docs/architecture/STDIO_TUNNEL_ARCHITECTURE_CANDIDATE.md`.
+
+**Local owner control:** normal invocation of the installed npm module/CLI is the approved owner-intent signal; no separate Native Launcher/standalone PowerShell activation app. Persistent-consent recovery after Host restart is permitted only under all OD-ACT-02/07 binding checks. Current-session and one-time grants do not survive Host restart.
+
+**CLI-3 reconciliation:** local category selection and `setup-preferences.json` were removed. Capability categories are configured only in the connected ChatGPT plugin settings; local ZM-012 consent and Security Engine policy remain separate. Setup creates only a deny-by-default HTTP bootstrap config, not consumed by the production Host. Relative audit destination remains unresolved.
+
+**Active gates:** OD-ACT-04 D3 remains OPEN / NOT ACCEPTED; D4 not started. Production T3 Host supervisor/rendezvous lifecycle, HTTP endpoint authentication, OD-ACT-06, OD-ACT-08, OD-AUTH-01/ZM-013 and ZM-014 remain separate gates. Only `system_info` is registered and all OS capabilities remain disabled.
+
+**Repository hygiene:** working changes are local and uncommitted. Do not stage broadly, commit, push, publish npm package, initialize real Local AppData or enable Host/Tunnel/capabilities as part of this documentation/code reconciliation.
+
+## Reconciliation validation result - 2026-12-05
+
+Home-PC Windows 10 Pro: typecheck PASS; Vitest **61/61** PASS (7 files); build PASS; MCP stdio smoke handshake PASS with only `system_info`; all OS capabilities disabled; `git diff --check` PASS. No real Local AppData initialization or live Host/Tunnel/OAuth/ChatGPT operation occurred.
+
+## Current owner direction - simplified Desktop Commander-style trust model - 2026-12-05
+
+**Status: OWNER_APPROVED / ARCHITECTURE RECONCILIATION REQUIRED.** See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`.
+
+- Local MCP operations run as the Windows user who launched the local process. No separate per-request Windows owner identity proof or Named Pipe impersonation handshake is part of the target trust boundary.
+- Remote Device authenticates to a relay/service using OAuth; the relay forwards requests to the running local process. The AI client is trusted within configured product boundaries; Zone MCP does not attempt to distinguish human-originated requests from prompt injection or compromised-client requests.
+- OD-ACT-03/04's extra owner-presence / Logon SID / AuthenticationId / Named Pipe challenge requirements are superseded to that extent. D3 is stopped, D4 must not start, and T3 for that superseded design is not a prerequisite. Retain the prototype as historical evidence only.
+- ChatGPT plugin settings remain the approved place for capability-category selection. Ordinary application safeguards and stability bounds may remain; they are not a Windows sandbox. The no-proprietary-usage-metering/no-arbitrary-quota constraint remains.
+- Remote target: a Zone MCP Remote Device authenticates outbound to a Zone MCP relay/service using OAuth; the relay forwards to the running local process. This supersedes OpenAI Secure MCP Tunnel as the intended product remote transport. Design the OAuth/device enrollment, ChatGPT-to-relay authentication, relay API, lifecycle, credential storage and service deployment before implementation. No arbitrary usage quotas or usage-metered billing.
+- ZM-012 / OD-ACT-05 local consent modes remain unresolved; OD-ACT-06/08 and OD-AUTH-01/ZM-013/ZM-014 require reassessment. Do not continue implementation based on their old assumptions until the revised architecture is approved.
+- This is a documentation/architecture direction, not blanket production implementation authorization. No production code or capabilities were changed.
+
+\n
+
+## Owner decision - remove local ZM-012 consent modes - 2026-12-05
+
+**Status: OWNER_APPROVED / ARCHITECTURE SIMPLIFICATION.**
+
+- Cancel all three local ZM-012 modes: persistent, current-session and per-operation `Allow / Deny`.
+- Configure capability categories exclusively in the connected ChatGPT plugin settings. Do not add a duplicate local Windows category-selection UI.
+- The local MCP process runs under the launching Windows account privileges. Keep ordinary application safeguards (schemas, path/command checks, application guardrails, resource/output bounds, timeouts, audit/redaction and fail-closed behavior); do not treat them as human-consent ceremonies or an OS sandbox.
+- ZM-012 and dependent OD-ACT-05 mode-selection/approval UI are superseded. Reassess OD-ACT-06/08 rather than implementing their former consent persistence/revocation model.
+- Stop D3 Named Pipe owner-handoff testing; do not start D4 or implement the former Activation Broker. The old protected T3 rendezvous is no longer a prerequisite. Any future Host lifecycle/supervisor work must be redesigned for the simplified local-agent/relay topology.
+- Keep remote device OAuth, relay authentication and credential protection as separate design requirements. No relay, credential, capability or publication implementation is authorized by this clarification alone.
+
+## Current owner direction - simplified local-agent trust model and next stage - 2026-12-05
+
+**Status: OWNER-APPROVED DIRECTION / NEXT STAGE PLANNED, DESIGN ONLY.**
+
+- The local MCP process executes under the Windows account of the user who launched it. The connected AI client is trusted within application guardrails; Zone MCP does not attempt to prove personal human initiation of each request or distinguish prompt injection/compromised-client requests.
+- Capability categories are configured only in the connected ChatGPT plugin settings. The local wizard stores no category preferences and does not offer a duplicate selector.
+- All three local ZM-012 modes are cancelled: persistent, current-session and per-operation Allow/Deny. Do not implement local consent UI, persistent consent storage, owner activation or the former Named Pipe challenge flow.
+- Ordinary local safeguards remain: schemas, deny-by-default policy, allowlists/guardrails, path and command validation, safe process execution, bounded I/O/output, timeouts, audit/redaction and fail-closed behavior. These are not a sandbox or human-consent modes.
+- D3 is superseded as a production gate; its experiment remains historical. D4 must not start. The former T3 protected rendezvous/owner-activation architecture is superseded. Do not ship the current T3 supervisor as the final lifecycle design without a fresh review under the simplified topology.
+- Intended remote architecture: a Zone MCP Remote Device authenticates outbound to a Zone MCP relay/service using OAuth; the relay forwards requests to the running local process. ChatGPT-to-relay authentication, device enrollment, relay API/service, credential storage, lifecycle and deployment are not implemented.
+- No Zone MCP proprietary cloud usage metering or arbitrary operation-count quotas. External platform limits remain external; local reliability/resource bounds remain safeguards.
+
+### Next stage: Remote Device and relay architecture contract
+
+**Status: PLANNED / DESIGN ONLY.** First produce a complete architecture package before implementation: local agent lifecycle and singleton/restart policy; device OAuth enrollment/token lifecycle/revocation; relay protocol and ChatGPT-to-relay authentication; credential storage/rotation; ChatGPT plugin integration and category-setting boundary; threat model and residual trusted-client risk; reconnect/backpressure/resource safeguards; operational/hosting model; test and release gates. Include sequence diagrams and a dependency map. No relay deployment, credentials, production OAuth, ChatGPT connection, Host capability activation or npm publication in this stage. A separate owner authorization is required before implementation.
+
+### CLI-3 category-settings reconciliation result
+
+The current CLI-3 setup code contains no local category picker and no `setup-preferences.json`. It writes only a protected deny-by-default HTTP bootstrap config with empty capability profiles/path rules/command profiles. Stale local ZM-012 consent wording was removed from the wizard and CLI help/output. This bootstrap config is not yet consumed by the production Host; the HTTP endpoint remains unauthenticated and must not be exposed remotely.

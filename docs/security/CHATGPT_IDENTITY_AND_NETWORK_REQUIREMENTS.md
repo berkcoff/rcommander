@@ -98,7 +98,7 @@ Do not claim unconditional approval or production eligibility until the actual r
 - Keep separate accounts/registrations separate; never replace the active account until the new ID token has been fully validated.
 - If a returning sign-in uses `id_token_hint`, treat it only as an account-selection hint, not proof of a currently authenticated session. Validate the newly returned ID token.
 - Display a verified account label only after token validation. Prefer verified email/name for display when present, but bind identity to issuer + subject + issued client ID.
-- Account pairing is not proof of Windows-owner presence. Local PowerShell Launcher activation, Windows principal verification, explicit ZM-012 mode selection and Security Engine policy remain mandatory.
+- Account pairing is not proof of Windows-owner presence. Local npm-module/CLI owner-control, Windows principal verification, the applicable ZM-012 consent/recovery checks and Security Engine policy remain mandatory.
 - Successful ChatGPT sign-in never activates the Host or enables OS capabilities.
 
 ## 7. Relationship to the MCP OAuth Resource Server and Tunnel
