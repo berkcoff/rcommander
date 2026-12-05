@@ -329,7 +329,7 @@ describe('trusted approval broker', () => {
 });
 
 describe('redaction and audit chain', () => {
-  it('redacts sensitive values from text and nested metadata', () => {
+  it('redacts sensitive values from text and nested values', () => {
     expect(redactText('Authorization: Bearer abc.def; token=xyz')).not.toContain('abc.def');
     expect(redactText('password="p@ssword"')).not.toContain('p@ssword');
     expect(redactText('Authorization: Basic dXNlcjpwYXNz')).not.toContain('dXNlcjpwYXNz');
@@ -337,33 +337,85 @@ describe('redaction and audit chain', () => {
     expect(JSON.stringify(redactValue({ apiKey: 'key-value', note: 'access_token=secret-value' }))).not.toContain('secret-value');
   });
 
-  it('writes redacted, hash-chained JSONL records and detects tampering', async () => {
+  it('writes only the strict minimized schema and verifies the hash chain', async () => {
     const directory = await makeTempDirectory();
     const file = path.join(directory, 'audit.jsonl');
     const writer = new FileAuditWriter(file);
     const first = await writer.append({
-      principal: 'local-owner', toolName: 'test', action: 'read',
-      decision: 'allow', policyVersion: 'v1', resultCode: 'OK',
-      metadata: { note: 'token=super-secret' }
+      toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success'
     });
     const second = await writer.append({
-      principal: 'local-owner', toolName: 'test', action: 'read',
-      decision: 'deny', policyVersion: 'v1', resultCode: 'DENIED'
+      toolName: 'security-engine', action: 'write', decision: 'deny', outcome: 'denied', errorCode: 'ACTION_NOT_ALLOWED', durationMs: 12
     });
+
+    expect(first.schemaVersion).toBe(2);
     expect(first.hash).toMatch(/^[a-f0-9]{64}$/);
     expect(second.previousHash).toBe(first.hash);
-    expect(await readFile(file, 'utf8')).not.toContain('super-secret');
+    const serialized = await readFile(file, 'utf8');
+    const records = serialized.trim().split(/\r?\n/).map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(records[0]).toMatchObject({ toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success' });
+    expect(Object.keys(records[0]!).sort()).toEqual(['action', 'decision', 'eventId', 'hash', 'outcome', 'previousHash', 'schemaVersion', 'timestamp', 'toolName'].sort());
+    expect(Object.keys(records[1]!).sort()).toEqual(['action', 'decision', 'durationMs', 'errorCode', 'eventId', 'hash', 'outcome', 'previousHash', 'schemaVersion', 'timestamp', 'toolName'].sort());
 
-    const lines = (await readFile(file, 'utf8')).trim().split(/\r?\n/);
-    const altered = JSON.parse(lines[0]!) as Record<string, unknown>;
-    altered.resultCode = 'ALTERED';
+    const altered = { ...records[0]!, action: 'write' };
+    const lines = serialized.trim().split(/\r?\n/);
     lines[0] = JSON.stringify(altered);
     await writeFile(file, lines.join('\n') + '\n', 'utf8');
 
     await expect(new FileAuditWriter(file).append({
-      principal: 'local-owner', toolName: 'test', action: 'read',
-      decision: 'deny', policyVersion: 'v1', resultCode: 'AFTER_TAMPER'
+      toolName: 'security-engine', action: 'read', decision: 'deny', outcome: 'denied', errorCode: 'INVALID_REQUEST'
     })).rejects.toThrow('Audit hash-chain verification failed');
+  });
+
+  it('rejects identity, correlation, resource and arbitrary metadata fields before filesystem access', async () => {
+    const directory = await makeTempDirectory();
+    const file = path.join(directory, 'must-not-be-created', 'audit.jsonl');
+    const secret = 'SYNTHETIC_AUDIT_SECRET_7f19';
+    const forbidden = {
+      toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success',
+      principal: 'local-owner', operationId: secret, correlationId: secret,
+      policyVersion: 'policy-v1', resourceFingerprint: secret,
+      metadata: { token: secret, path: 'C:\\private\\document.txt', payload: secret }
+    } as unknown as Parameters<FileAuditWriter['append']>[0];
+
+    await expect(new FileAuditWriter(file).append(forbidden)).rejects.toThrow('Invalid audit event; refusing to persist');
+    await expect(readFile(file, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('rejects malformed, oversized and inconsistent audit fields without writing them', async () => {
+    const directory = await makeTempDirectory();
+    const file = path.join(directory, 'audit.jsonl');
+    const writer = new FileAuditWriter(file);
+    const invalidEvents = [
+      { toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success', timestamp: 'not-a-date' },
+      { toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success', durationMs: -1 },
+      { toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success', durationMs: Number.NaN },
+      { toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success', durationMs: 90_001 },
+      { toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'denied', errorCode: 'ACTION_NOT_ALLOWED' },
+      { toolName: 'security-engine', action: 'read', decision: 'deny', outcome: 'success' },
+      { toolName: 'untrusted-tool-name', action: 'read', decision: 'allow', outcome: 'success' },
+      { toolName: 'security-engine', action: 'C:\\PRIVATE\\FILE', decision: 'allow', outcome: 'success' },
+      { toolName: 'security-engine', action: 'read', decision: 'deny', outcome: 'denied', errorCode: 'SYNTHETIC_AUDIT_SECRET_7f19' }
+    ];
+
+    for (const event of invalidEvents) {
+      await expect(writer.append(event as Parameters<FileAuditWriter['append']>[0])).rejects.toThrow('Invalid audit event; refusing to persist');
+    }
+    await expect(readFile(file, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('fails closed on legacy schema-version 1 records instead of reinterpreting them', async () => {
+    const directory = await makeTempDirectory();
+    const file = path.join(directory, 'legacy.jsonl');
+    await writeFile(file, JSON.stringify({
+      schemaVersion: 1, eventId: 'legacy', timestamp: '2026-12-05T00:00:00.000Z',
+      principal: 'local-owner', toolName: 'test', action: 'read', decision: 'allow',
+      policyVersion: 'v1', resultCode: 'OK', previousHash: '0'.repeat(64), hash: '0'.repeat(64)
+    }) + '\n', 'utf8');
+
+    await expect(new FileAuditWriter(file).append({
+      toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success'
+    })).rejects.toThrow('Audit record schema verification failed; refusing to append');
   });
 });
 

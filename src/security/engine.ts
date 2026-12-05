@@ -245,14 +245,11 @@ export class SecurityEngine {
     const result = await this.broker.request(pending.scope);
     try {
       await this.audit.append({
-        operationId: scope.operationId,
-        principal: pending.principal,
         toolName: 'approval-broker',
-        action: scope.action,
+        action: scope.action as Action,
         decision: result.approved ? 'allow' : 'deny',
-        policyVersion: this.policyVersion,
-        resultCode: result.approved ? 'APPROVAL_GRANTED' : result.code,
-        resourceFingerprint: scope.resourceFingerprint
+        outcome: result.approved ? 'approval_granted' : 'approval_denied',
+        ...(!result.approved ? { errorCode: result.code } : {})
       });
     } catch {
       this.broker.revokeAll();
@@ -274,14 +271,13 @@ export class SecurityEngine {
     command?: SecurityAuthorization['command']
   ): Promise<SecurityAuthorization> {
     const event: AuditEventInput = {
-      operationId: request.operationId,
-      principal: request.principal,
       toolName: 'security-engine',
       action: request.action,
       decision: decision.decision,
-      policyVersion: this.policyVersion,
-      resultCode: decision.decision === 'allow' ? 'AUTHORIZED' : decision.code,
-      resourceFingerprint
+      outcome: decision.decision === 'allow'
+        ? 'success'
+        : decision.decision === 'deny' ? 'denied' : 'approval_required',
+      ...(decision.decision !== 'allow' ? { errorCode: decision.code } : {})
     };
 
     try {

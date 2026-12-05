@@ -537,3 +537,14 @@ Binding numeric limits: security audit retention **30 days**; maximum **5 segmen
 Recommended sequence: D5-A strict audit schema/data-flow inventory; D5-B cross-process locking, protected ACLs and crash-safe append; D5-C 30-day retention and 5 × 10 MiB chain-preserving rotation; D5-D external tunnel-client inventory and explicit cleanup/uninstall design; D6-A synchronous operation context and 30/90-second deadlines; D6-B cooperative cancellation and unknown-outcome/no-replay semantics; D6-C actual stdio Host shutdown within 10 seconds and tunnel lifecycle validation.
 
 Each package remains separately gated by explicit owner authorization. Current `system_info`-only tool surface and all six disabled Windows capability flags remain unchanged. No source, tests, dependencies, runtime configuration, credentials or deployment were changed.
+
+## D5-A implementation - 2026-12-05
+
+**Status: D5-A implemented and verified.** `npm run check` passed: TypeScript typecheck, all 70 Vitest tests, production build and stdio MCP smoke test. This work was performed under the owner's separate authorization for D5-A only.
+
+- `src/security/audit.ts`: strict schema-v2 allowlist; only internal tool/action identifiers, policy decision, outcome, fixed error code and bounded optional duration, plus generated timestamp/event ID and chain metadata. Unknown fields and invalid combinations are rejected before filesystem access. No free-form metadata or generic redaction-based persistence path remains.
+- `src/security/engine.ts`: both audit producers omit principal, operation/correlation identifiers, policy version and resource fingerprint; approval and policy outcomes are normalized into fixed outcome/error-code values.
+- `tests/security.test.ts` and `tests/security-engine.test.ts`: strict serialized-key assertions, secret/identity/resource exclusion, invalid/oversized input, schema-v1 fail-closed and hash-chain tests.
+- `docs/architecture/D5_A_AUDIT_DATA_FLOW.md`: producer-to-sink inventory and known limitations.
+
+Schema v1 records are not migrated or rewritten; they fail closed under the v2 reader. D5-A does not add locking, ACLs, storage relocation, rotation, retention, deletion, diagnostics export, operation deadlines, cancellation or shutdown behavior. Those remain separate packages. The current connected MCP surface remains `system_info` only and all six Windows capability flags remain false.

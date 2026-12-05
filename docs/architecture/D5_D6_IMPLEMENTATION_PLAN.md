@@ -53,6 +53,9 @@ The plan is grounded in the current repository snapshot, not an assumed future a
 - Existing tests are in `tests/*.test.ts`; `npm run check` runs typecheck, Vitest, build and the stdio smoke test. `docs/TEST_STRATEGY.md` requires temporary fixtures, synthetic secrets and no real credentials in tests.
 - `tunnel-client` logs/config are external. Their exact local log paths, retention, rotation and deletion controls must be inventoried separately before the product can claim an end-to-end local data lifecycle.
 
+### D5-A execution status - 2026-12-05
+
+**COMPLETE for the approved D5-A scope.** The strict schema-v2 audit event contract, producer call-site minimization, legacy-v1 fail-closed behavior, negative tests and audit data-flow inventory are implemented. D5-B/C/D and all D6 packages remain NOT AUTHORIZED by this D5-A approval.
 ## 4. Work-package sequence
 
 ### D5-A — audit event contract and data-flow inventory

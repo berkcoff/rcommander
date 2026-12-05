@@ -97,7 +97,12 @@ describe('central security engine', () => {
     expect(result.decision).toMatchObject({ decision: 'allow' });
     expect(result.canonicalPath).toBe(path.join(root, 'readme.txt'));
     expect(result.resourceFingerprint).toMatch(/^[a-f0-9]{64}$/);
-    expect(await (await import('node:fs/promises')).readFile(auditPath, 'utf8')).toContain('AUTHORIZED');
+    const auditText = await (await import('node:fs/promises')).readFile(auditPath, 'utf8');
+    const auditRecord = JSON.parse(auditText.trim()) as Record<string, unknown>;
+    expect(auditRecord).toMatchObject({ toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success' });
+    expect(auditText).not.toContain('local-owner');
+    expect(auditText).not.toContain('read-1');
+    expect(auditText).not.toContain(root);
   });
 
   it('requires an exact owner approval for a write and consumes it once', async () => {
@@ -114,10 +119,11 @@ describe('central security engine', () => {
         planHash: challenge.planHash
       })
     };
+    const auditPath = path.join(await tempDirectory(), 'approval-audit.jsonl');
     const engine = new SecurityEngine({
       config: configFor(root),
       approvalChannel,
-      auditWriter: new FileAuditWriter(path.join(await tempDirectory(), 'audit.jsonl'))
+      auditWriter: new FileAuditWriter(auditPath)
     });
     const request = {
       principal: 'local-owner',
@@ -150,6 +156,20 @@ describe('central security engine', () => {
 
     const replay = await engine.authorize({ ...request, approvalId: grant.approvalId });
     expect(replay.decision).toMatchObject({ decision: 'require_approval' });
+    const auditText = await (await import('node:fs/promises')).readFile(auditPath, 'utf8');
+    const auditRecords = auditText.trim().split(/\r?\n/).map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(auditRecords.map((record) => [record.toolName, record.decision, record.outcome])).toEqual([
+      ['security-engine', 'require_approval', 'approval_required'],
+      ['approval-broker', 'allow', 'approval_granted'],
+      ['security-engine', 'allow', 'success'],
+      ['security-engine', 'require_approval', 'approval_required']
+    ]);
+    expect(auditText).not.toContain('local-owner');
+    expect(auditText).not.toContain('write-1');
+    expect(auditText).not.toContain(root);
+    expect(auditText).not.toContain(pending.resourceFingerprint);
+    expect(auditText).not.toContain(engine.policyVersion);
+    expect(auditText).not.toContain(request.planHash);
   });
 
   it('denies when the audit sink fails, even for an otherwise permitted read', async () => {
