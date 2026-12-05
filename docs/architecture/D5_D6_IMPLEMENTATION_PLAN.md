@@ -1,7 +1,7 @@
 # D5/D6 implementation plan - direct-local Zone MCP
 
-**Status:** PROPOSED IMPLEMENTATION PLAN / DOCUMENTATION ONLY  
-**Owner decision basis:** `docs/DECISION_LOG.md` — ZM-015 owner decision, D5 local data lifecycle and D6 direct-call semantics (2026-12-05)  
+**Status:** PROPOSED IMPLEMENTATION PLAN / DOCUMENTATION ONLY
+**Owner decision basis:** `docs/DECISION_LOG.md` — ZM-015 owner decision, D5 local data lifecycle and D6 direct-call semantics (2026-12-05)
 **Scope:** implementation planning, sequencing, test design and acceptance criteria only. No production code, tests, dependencies, runtime configuration, MCP tool registration, Windows capability, tunnel settings or deployment are changed or authorized by this plan.
 
 ## 1. Purpose and non-negotiable boundaries
