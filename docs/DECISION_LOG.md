@@ -562,3 +562,9 @@ Evidence and next-stage gate: `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2
 The first Runtime API key with `All` permissions remains a separate credential and has **not** been reported revoked. Its revocation is still pending. Do not expose or record either key value. The local profile continues to use only the environment reference `env:CONTROL_PLANE_API_KEY`.
 
 This closes the replacement-and-validation portion of G6.1 based on owner confirmation. The exact permission labels are recorded as displayed by the owner; no inference is made about additional hidden scopes. G6.1 is not fully closed until the obsolete `All` key is revoked and that action is confirmed.
+
+## ZM-015 G6.3 - D5/D6 source audit (2026-12-05)
+
+The current source-level D5/D6 inventory is recorded in `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. Verified facts: protected per-user `%LOCALAPPDATA%\\ZoneMCP` setup storage and bounded strict journal exist; the audit writer is redacted/hash-chained but lacks cross-process locking, ACL/rotation/retention/deletion controls; current `system_info` persists no request/result/task payload; no backup/uninstall flow exists; the connected Host is a single synchronous stdio tool with no MCP Tasks, durable task registry, explicit cancellation/deadline or automatic replay. The development HTTP adapter's request timeout does not establish stdio behavior.
+
+D5 numeric retention/deletion choices and D6 future operation semantics remain OPEN. The document records conservative D6 defaults as proposals, not owner-approved decisions. No production implementation or capability activation was performed.

@@ -159,3 +159,39 @@ The owner completed a real ChatGPT-side `system_info` invocation through the Ope
 This is evidence that stdio works for the current diagnostic-only tool through this tunnel. It does not settle production authentication, verified ChatGPT human identity, HTTP transport, local Host lifecycle, crash/restart behavior, or any Windows resource access. The first ChatGPT connection used `No authentication` strictly for this limited test.
 
 The initial Runtime API key has `All` permissions per the owner's report; this is broader than the least-privilege target. Replace it with `Tunnels Read + Use`, verify the replacement, then revoke the broad key before further/expanded use. The key is not recorded here. D5 and D6 remain OPEN. See `docs/operations/CHATGPT_TUNNEL_FIRST_CONNECTION_2026-12-05.md` for evidence and G6 plan.
+
+## G6.3 D5/D6 source audit - 2026-12-05 (FACTS vs PROPOSALS)
+
+This addendum records a source-level audit of the current repository. It does not approve numeric retention periods or production task semantics.
+
+### D5 - verified repository facts
+
+- **Protected setup state:** `src/storage/windows.ts` resolves the Windows Known Folder `LocalApplicationData` and uses `%LOCALAPPDATA%\\ZoneMCP` as the product data root. It rejects unsupported/non-canonical paths and reparse points, verifies the parent ACL, and applies/read-backs a protected ACL for the current user SID, SYSTEM and Builtin Administrators.
+- **Persisted setup journal:** `setup-journal.json` is versioned, strict-schema, bounded to 64 KiB, and read only after file/ACL checks. Atomic replacement uses a temporary file and an exclusive writer lock. Invalid, unknown or ambiguous entries are preserved and block recovery; they are not silently overwritten.
+- **Protected configuration:** the storage allowlist includes `security-config.json`; the setup/config implementation uses the protected per-user root. No credential value is part of the journal/config schema.
+- **Audit writer:** `src/security/audit.ts` writes redacted JSONL records with an SHA-256 hash chain. Its serialization queue and previous-hash state are per writer instance only. The current implementation does not provide cross-process locking, rotation, size/time bounds, retention/deletion, ACL creation/read-back, or keyed tamper resistance. A hash chain is not proof against an attacker able to rewrite the whole file.
+- **Current MCP runtime:** `src/mcp-server.ts` registers only `system_info`; its handler returns bootstrap status and performs no OS operation. No request arguments, tool results, task checkpoints or temporary task files are deliberately persisted by this tool.
+- **Diagnostics and errors:** the HTTP adapter logs an error type, not request payloads, and returns a generic error. The current production-connected path is stdio, not the development HTTP adapter. The tunnel-client is a separate OpenAI component; its profile/log retention is outside the Zone MCP audit writer and still needs a separate inventory.
+- **Credentials:** the verified tunnel profile is outside the repository and references `env:CONTROL_PLANE_API_KEY`; the key value is supplied to the tunnel-client process environment. Zone MCP does not currently implement a credential vault or persist this runtime key itself.
+- **Backups/uninstall:** no product backup/restore or uninstall/deletion workflow is implemented by the current connected diagnostic Host.
+
+### D5 - remaining decisions
+
+Numeric retention/rotation limits, whether audit records are retained indefinitely or for a bounded period, export/backup support, uninstall behavior, and whether deleting setup state resets installation identity remain OPEN for owner review. Do not invent a numeric schedule or implement deletion until those decisions are made. Audit rotation must preserve verifiability across segments and fail closed on corruption; it must not silently truncate the chain.
+
+### D6 - verified runtime facts
+
+- The connected transport is a stdio child process launched by `tunnel-client`; the current MCP server has one short synchronous `system_info` tool.
+- No MCP Task API, task registry, durable task state, cancellation token, operation deadline, automatic retry/replay or exactly-once side-effect mechanism is implemented in this Host.
+- The separate development HTTP adapter is stateless per request and sets Node HTTP `requestTimeout` to 120 seconds; that setting is not a timeout/cancellation guarantee for the currently connected stdio path.
+- The HTTP entry point handles SIGINT/SIGTERM by closing the HTTP host and MCP handler. This does not establish stdio shutdown behavior or tunnel-client supervision behavior.
+
+### D6 - proposed safe defaults (NOT OWNER-APPROVED)
+
+1. Keep short operations synchronous on the originating MCP request. Do not introduce MCP Tasks or a second queue until support is verified for the actual ChatGPT + Secure MCP Tunnel path and a task lifecycle is separately designed.
+2. Add explicit bounded deadlines for future operations; a transport disconnect or caller timeout must not be interpreted as proof that an operation did not execute.
+3. Cancellation is cooperative and best-effort. It may stop work that has not crossed an irreversible side-effect boundary; it cannot promise rollback of already completed external effects.
+4. Never automatically replay a mutation after timeout, disconnect, Host restart or crash. If the operation may have taken effect but completion was not durably recorded, return an explicit unknown/ambiguous outcome and require a fresh read/reconciliation before any new mutation.
+5. On Host shutdown, stop accepting new requests, allow a bounded grace period for safe work, request cancellation where supported, and then terminate. Do not persist raw request/result payloads merely to support restart.
+
+**Status:** D5 and D6 remain OPEN. The source audit is complete for the current diagnostic-only code; retention choices, D6 defaults and future task behavior require owner review. No production source, tests, dependencies or runtime configuration were changed by this audit.

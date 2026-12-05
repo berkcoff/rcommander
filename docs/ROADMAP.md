@@ -500,3 +500,13 @@ See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`,
 ## G6.1 credential status correction - 2026-12-05
 
 **OWNER-VERIFIED:** the active second Runtime API key is `Read` + `Use` (the owner corrected the earlier mistaken description `Use` + `Write`) and this is the key used for the successful G5 `system_info` call. The replacement key is therefore verified for the diagnostic path; do not ask for a duplicate `system_info` confirmation. The original `All` key has not yet been confirmed revoked. G6.1 replacement validation is complete; full G6.1 closure remains pending confirmation that the old key is revoked. Key material is not stored or displayed.
+
+## G6.3 D5/D6 source-audit result - 2026-12-05
+
+A source-level review was added to `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+
+- D5 facts: protected `%LOCALAPPDATA%\\ZoneMCP` setup storage and strict bounded journal exist; audit JSONL is redacted and hash-chained but has no cross-process lock, ACL/rotation/retention/deletion controls; current `system_info` stores no request/result/task payload; tunnel-client profile/log lifecycle is a separate external-component inventory; no product backup/uninstall flow exists.
+- D6 facts: the connected Host exposes one short synchronous stdio `system_info` tool; no MCP Tasks, task registry, durable task state, cancellation token, operation deadline or automatic replay exists. The HTTP adapter's 120-second Node request timeout is not evidence for stdio semantics.
+- Safe D6 defaults are recorded as proposals only. No retention period or task behavior was silently owner-approved.
+
+D5/D6 remain OPEN pending owner review. No production code, tests, dependencies, OS capability or runtime configuration changed.
