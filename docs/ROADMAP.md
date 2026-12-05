@@ -463,3 +463,17 @@ D5 owner decision must settle hosting model/provider and region, result retrieva
 **USER-VERIFIED:** the owner confirms the intended ChatGPT web account/workspace displays `Plugins -> Add custom MCP server`. The generic Help Center plan matrix is therefore not a blocker to the existence of this UI in the owner's actual workspace. This confirmation does not yet prove that Tunnel connection mode is offered or that a plugin can be created and invoked.
 
 Next verification: inspect the available connection and authentication options in the UI without submitting or saving anything. External Platform tunnel creation and runtime-key generation require separate explicit approval. End-to-end test remains `system_info` only.
+
+## ZM-015 first ChatGPT connection — auth selection and Tunnel setup research — 2026-12-05
+
+**Status: first-test authentication choice confirmed; Tunnel provisioning prerequisites documented; no external resource created.**
+
+- **USER-VERIFIED:** the actual ChatGPT form offers `Tunnel` and the Authentication choices `OAuth`, `No authentication`, and `OAuth or no authentication`.
+- **Selected for the first proof only:** `No authentication`, limited to the existing `system_info` tool. This does not authorize additional Windows capabilities or settle final product authentication.
+- **Tunnel creation inputs:** name, description, and at least one Platform organization ID and/or ChatGPT workspace ID. For the intended ChatGPT integration, the tunnel must be associated with the target workspace and relevant Platform organization.
+- **Permissions:** tunnel CRUD needs `Tunnels Read + Manage`; tunnel-client runtime and ChatGPT tunnel selection need `Tunnels Read + Use`. CLI tunnel CRUD additionally requires a separate Platform Admin API key. Runtime uses a distinct Runtime API key through `CONTROL_PLANE_API_KEY`.
+- **Verified v0.0.22 local command binding:** `node C:\Users\evgeny\zone-mcp\dist\index.js` after build. The `sample_mcp_stdio_local` profile requires tunnel ID + stdio command; run `doctor --profile <name> --explain`, then `run --profile <name>` with runtime key supplied locally.
+- **Open:** actual Platform organization/workspace IDs, tunnel ID, runtime key, permission assignments, secure profile storage location, tunnel-client child forwarding, and successful ChatGPT `system_info` invocation.
+- **Not done:** no tunnel or key created, no profile generated, no tunnel-client daemon started, no ChatGPT plugin saved, no source code or OS capability changed.
+
+See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`, section 10, for the detailed verified contract and action boundaries.

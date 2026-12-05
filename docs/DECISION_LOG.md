@@ -520,3 +520,19 @@ This decision authorizes documentation reconciliation and controlled local verif
 - This resolves the prior UI-availability concern; do not continue to describe the menu as unavailable based solely on generic plan documentation.
 - Still OPEN: availability of Tunnel connection choice, authentication options, actual tunnel selection/creation, plugin creation, tool discovery and end-to-end `system_info` call.
 - No external account action or Platform resource creation was performed or authorized by this confirmation.
+
+## ZM-015 first ChatGPT connection — USER-VERIFIED auth choice and Tunnel provisioning contract — 2026-12-05
+
+**Status: first-test auth mode OWNER-SELECTED; external provisioning NOT DONE.**
+
+- The owner inspected the actual ChatGPT `Add custom MCP server` form and confirmed Connection choices `Server URL` / `Tunnel`, plus Authentication choices `OAuth`, `No authentication`, and `OAuth or no authentication`.
+- For the first connectivity proof, select **`No authentication`**, and expose only the existing diagnostic `system_info` tool. This is a test-only choice, not a final product auth policy or authorization to expose Windows capabilities.
+- Do not select OAuth or mixed mode for this test: current Host has no OAuth Resource Server or per-tool `securitySchemes`; no Zone MCP Authorization Server/IdP is approved. The stdio path has no HTTP Authorization-header hop. The runtime key authenticates tunnel-client to OpenAI, not the human ChatGPT user.
+- Official Secure MCP Tunnel docs require a `tunnel_id`, a Runtime API key, and a locally reachable stdio or HTTP MCP server. Creating/editing a tunnel requires `Tunnels Read + Manage`; running the client or selecting the tunnel requires `Tunnels Read + Use`. Platform organization and ChatGPT workspace permissions/associations are separate.
+- The verified v0.0.22 CLI `admin tunnels create --help` confirms required `--name`, required `--description`, and at least one `--organization-id` and/or `--workspace-id`. CLI CRUD additionally requires a separate OpenAI Admin API key with Platform admin-key permission. The CLI help says to wait 25–30 seconds after creation before expecting active/ready state.
+- Keep the Admin API key separate from the Runtime API key. The daemon uses `CONTROL_PLANE_API_KEY`; never use the Admin API key as the daemon key. The v0.0.22 `sample_mcp_stdio_local` uses a tunnel ID plus local stdio command and defaults the runtime key reference to `env:CONTROL_PLANE_API_KEY`.
+- Repository binding after build: `node C:\Users\evgeny\zone-mcp\dist\index.js` (`src/index.ts` calls `serveStdio(createZoneMcpServer)`). Future workflow: `tunnel-client init --sample sample_mcp_stdio_local ...`; `doctor --profile ... --explain`; then `run --profile ...` with the runtime key supplied locally. No profile was created and no command was run with credentials.
+- Tunnel must be associated with the target ChatGPT workspace and relevant Platform organization so it is selectable in that workspace. `zone stalker` shown as a suggestion in the ChatGPT Tunnel field was not proven to be a valid active tunnel ID.
+- **NOT DONE:** no tunnel, Admin API key, Runtime API key, profile, running tunnel-client process, or ChatGPT plugin/connection was created. No production code or Windows capability was changed.
+
+Evidence: owner screenshots/confirmation in the project conversation; official https://developers.openai.com/api/docs/guides/secure-mcp-tunnels; verified local `tunnel-client v0.0.22` commands `help quickstart`, `admin tunnels create --help`, `init --help`, and `profiles samples show sample_mcp_stdio_local`; tagged config reference https://github.com/openai/tunnel-client/blob/v0.0.22/docs/configuration.md.
