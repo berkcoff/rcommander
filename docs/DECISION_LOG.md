@@ -621,3 +621,12 @@ The above decisions close the **architecture decision gates** D5 and D6. They do
 - Real uninstall/reset and Credential Manager deletion were not requested as user operations in this authorization; implement and test the mechanisms on disposable fixtures, retain dry-run default, and leave the real runtime credential untouched.
 
 Execution evidence and package status are recorded in `docs/architecture/D5_D6_IMPLEMENTATION_PLAN.md`, `docs/ROADMAP.md`, `docs/architecture/D5_D_DATA_OWNERSHIP_AND_UNINSTALL.md` and `docs/architecture/D6_OPERATION_AND_STDIO_LIFECYCLE.md`.
+## ZM-016 - first Windows read-only toolset trust boundary - 2026-12-05
+
+**STATUS: OWNER_APPROVED.** For the first Windows read-only filesystem tool group, use the configured ChatGPT connector + OpenAI Secure MCP Tunnel + local Zone MCP safeguards as the trust boundary. No separate end-user OAuth/OIDC authentication is required for this scoped group. The tunnel Runtime API key authenticates tunnel-client to OpenAI; it does not prove the human ChatGPT user's identity. Zone MCP makes no per-request human identity or personal-presence claim.
+
+Scope is limited to the first read-only filesystem group: `fs_list`, `fs_search`, `fs_stat`, bounded text-only `fs_read`, and streaming `fs_hash`, alongside `system_info`. `fs_compare` is deferred. No write, command, secret, process, desktop, Git, network or other privileged tool is approved by this decision. Future tool classes require separate policy decisions.
+
+ChatGPT plugin settings remain the only capability-category controls. Local safeguards remain mandatory: explicit path-root allowlists, default-deny, strict schemas, server-assigned internal principal, Security Engine enforcement, Windows handle-level containment and reparse-point checks, bounded synchronous I/O, cancellation, minimized fail-closed audit and no replay. No default filesystem roots are granted. No local consent modes/UI or local category picker are reintroduced.
+
+This is an architecture/trust decision only. It does not authorize implementation, test-root selection, configuration changes, OS capability activation, live tunnel/Host changes, deployment or npm publication. The design and staged R0-R5 plan are in `docs/architecture/FIRST_WINDOWS_READ_ONLY_TOOLSET_DESIGN.md`.

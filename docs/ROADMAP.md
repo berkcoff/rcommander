@@ -40,7 +40,7 @@ Zone MCP is a **direct local Windows MCP/plugin integration**. ChatGPT connects 
 - **D5:** local Windows data lifecycle and deletion policy. OWNER_APPROVED / ARCHITECTURE CLOSED; D5-A/B/C/D implemented and published.
 - **D6:** direct local MCP call lifecycle, deadlines, cancellation, shutdown and unknown-outcome semantics. OWNER_APPROVED / ARCHITECTURE CLOSED; D6-A/B/C implemented and published. Live tunnel-client child-recovery through a fresh ChatGPT initialization remains unverified.
 - **G5 evidence:** tunnel-client v0.0.22; `/healthz` 200 `live`; `/readyz` 200 `ready`; ChatGPT `mcp_zone` connected; `system_info` returned `status=ok`, `zone-mcp` v0.1.0, all six capability flags false. The initial `All` key was revoked by owner confirmation; the replacement `Read` + `Use` key was validated on the diagnostic path.
-- **G6 status:** least-privilege key replacement/revocation and controlled diagnostic tunnel-client stop/start are complete. D5-A/B/C/D and D6-A/B/C are implemented and published. Production authentication policy remains OPEN: the tunnel Runtime API key authenticates tunnel-client to OpenAI, not the human user; see `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`. No production capability activation or npm publication.
+- **G6 status:** least-privilege key replacement/revocation and controlled diagnostic tunnel-client stop/start are complete. D5-A/B/C/D and D6-A/B/C are implemented and published. **Authentication policy for the first Windows read-only filesystem group: OWNER_APPROVED.** Use the configured ChatGPT connector + OpenAI Secure MCP Tunnel + local safeguards; no separate user OAuth is required for this scoped group. This does not prove human ChatGPT identity and does not authorize other tool classes. See `docs/architecture/FIRST_WINDOWS_READ_ONLY_TOOLSET_DESIGN.md` and `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`. No production capability activation or npm publication.
 The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Relay-era sections are explicitly marked below as HISTORICAL / SUPERSEDED; they are not current architecture or implementation gates. The current direct-local authentication and D6-C findings are summarized in `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`.
 
 ## Stage 0 Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р Р‹Р РЋРІвЂћСћ Project foundation and contract
@@ -74,10 +74,18 @@ Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baselin
 - Added central SecurityEngine orchestration and negative tests.
 - No OS-access tools are registered; only system_info remains exposed.
 - Implementation record: `docs/security/STAGE2_IMPLEMENTATION.md`.
-**Open exit gates:** trusted local approval UX that displays the exact target/effects from a trusted plan; authenticated principal boundary; handle-level TOCTOU protection; verified Windows ACLs; audit retention/locking/durability; limiter integration; Windows 11 validation; security review.
+**Open exit gates for future OS adapters:** handle-level TOCTOU protection; runtime Security Engine integration; verified Windows ACLs; limiter integration; Windows 11 validation; security review. The former local approval UX and owner-consent modes are cancelled; the first read-only group uses the owner-approved direct-local trusted-client boundary recorded below.
+
+## First Windows read-only toolset design - 2026-12-05
+
+**Status: OWNER_APPROVED trust boundary; design and delivery plan complete; implementation NOT AUTHORIZED.** The owner accepts the configured ChatGPT connector + OpenAI Secure MCP Tunnel + local safeguards for the first read-only filesystem group, without separate user OAuth. This is not a human-identity assertion and applies only to the scoped read-only group.
+
+The proposed first surface is `fs_list`, `fs_search`, `fs_stat`, bounded text-only `fs_read`, and streaming `fs_hash`, alongside existing `system_info`. `fs_compare` is deferred. No default filesystem roots are granted; exact local roots require a separate owner-approved configuration step. No local consent UI/category selector is reintroduced. ChatGPT plugin settings remain the only capability-category toggle.
+
+Implementation blockers include runtime wiring of the Security Engine, server-assigned internal principal, fail-closed audit integration, and Windows handle-level TOCTOU/reparse-point protection. Existing `authorizePath()` is preflight only. The staged R0-R5 packages and acceptance criteria are in `docs/architecture/FIRST_WINDOWS_READ_ONLY_TOOLSET_DESIGN.md`. No MCP tool, OS capability, configuration, live tunnel or Host was changed by this design work.
 
 ## Stage 3 Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р Р‹Р РЋРІвЂћСћ Filesystem read operations
-- system info, list, search, metadata, bounded read, compare/hash.
+- `system_info`, `fs_list`, `fs_search`, `fs_stat`, bounded `fs_read` and `fs_hash`; `fs_compare` deferred.
 - Add pagination, cancellation and resource limits.
 **Exit:** read-only profile works only within explicit approved roots.
 
