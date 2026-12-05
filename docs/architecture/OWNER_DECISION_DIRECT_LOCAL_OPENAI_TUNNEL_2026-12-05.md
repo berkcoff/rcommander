@@ -188,3 +188,9 @@ This decision supersedes any conflicting Relay-era statement in current-facing d
 
 - Documentation only in the repository. No production source, package metadata, dependency lock, OS capability, credential, Platform resource, ChatGPT connection or npm publication was changed.
 - The temporary verified tunnel-client binary remains outside the repository in the user's temp directory for this verification session.
+
+### G4 follow-up — owner UI confirmation (2026-12-05)
+
+**USER-VERIFIED:** the owner reports that the ChatGPT web UI exposes `Plugins -> Add custom MCP server` in the account/workspace they intend to use. This supersedes the earlier assumption that the current Free plan necessarily blocks access. Do not infer more than the owner confirmed: tunnel selection, custom-server creation, tool discovery and successful end-to-end calls remain unverified until tested.
+
+Next gate: inspect the UI's available connection/authentication choices and whether an OpenAI Secure MCP Tunnel can be selected. Do not create a Platform tunnel, generate a runtime key, submit the form or save a connection until the owner explicitly approves those external account actions. First local tunnel forwarding test remains restricted to `system_info`.

@@ -513,3 +513,10 @@ This decision authorizes documentation reconciliation and controlled local verif
 - G3 actual tunnel-client child forwarding: PARTIAL / NOT RUN because no Platform tunnel ID or runtime key exists. No credentials/resources were created.
 - G4 ChatGPT custom MCP eligibility: OPEN; Free is not listed by the current Help Center; actual UI/workspace access not inspected.
 - Detailed evidence: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
+
+### ZM-015 G4 update — 2026-12-05
+
+- **USER-VERIFIED:** owner confirms ChatGPT web UI exposes `Plugins -> Add custom MCP server` in the intended account/workspace.
+- This resolves the prior UI-availability concern; do not continue to describe the menu as unavailable based solely on generic plan documentation.
+- Still OPEN: availability of Tunnel connection choice, authentication options, actual tunnel selection/creation, plugin creation, tool discovery and end-to-end `system_info` call.
+- No external account action or Platform resource creation was performed or authorized by this confirmation.

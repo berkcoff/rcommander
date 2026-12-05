@@ -457,3 +457,9 @@ Zone MCP recommendation (not approved): managed Relay + managed PostgreSQL as th
 D5 owner decision must settle hosting model/provider and region, result retrieval grace period, metadata retention, backup expiry and telemetry policy. No deployment or implementation authorization is implied.
 
 **D5 research refinement (2026-12-05):** the hosted Remote Desktop Commander service is documented in a separate public repository as proprietary/beta; provider, region and backup retention are not disclosed. Its public legal terms say Remote tool payloads are deleted immediately after completion, while the Device README describes a one-minute terminal-row sweep with a one-hour creation-time backstop; account-closure Content retention is separately up to 30 days. These statements do not prove backup deletion. The 14-month Google Analytics policy in the open-source MCP repository is a separate local-client telemetry flow, not hosted Relay retention. D5 remains OPEN.
+
+## ZM-015 G4 UI confirmation — 2026-12-05
+
+**USER-VERIFIED:** the owner confirms the intended ChatGPT web account/workspace displays `Plugins -> Add custom MCP server`. The generic Help Center plan matrix is therefore not a blocker to the existence of this UI in the owner's actual workspace. This confirmation does not yet prove that Tunnel connection mode is offered or that a plugin can be created and invoked.
+
+Next verification: inspect the available connection and authentication options in the UI without submitting or saving anything. External Platform tunnel creation and runtime-key generation require separate explicit approval. End-to-end test remains `system_info` only.
