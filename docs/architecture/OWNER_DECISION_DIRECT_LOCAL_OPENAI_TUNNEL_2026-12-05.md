@@ -283,3 +283,16 @@ These are a documented future sequence, not commands executed in this verificati
 Official references:
 - https://developers.openai.com/api/docs/guides/secure-mcp-tunnels
 - https://github.com/openai/tunnel-client/blob/v0.0.22/docs/configuration.md
+
+### 10.7 Tunnel created by owner - identifiers supplied (2026-12-05)
+
+**USER-VERIFIED:** the owner reports that a tunnel was created through Platform UI and supplied:
+
+- `tunnel_id`: `tunnel_6b13f9ae3e6081919836cb8abe06efea`
+- ChatGPT Workspace identifier shown in the UI: `0c335af7-89a9-4154-bb9a-402fdfb83772`
+
+The Workspace identifier is recorded exactly as supplied; do not rewrite it into a `ws_...` form. The earlier generic `ws_...` notation in section 10.2 was illustrative and is not a validated format requirement.
+
+**Not independently verified:** tunnel status/health, Platform organization association, and whether the supplied Workspace identifier is currently attached to this tunnel. Confirm these in the tunnel details before relying on ChatGPT discoverability. The user-provided identifier is not itself proof of the association.
+
+**Still NOT DONE:** no Runtime API key was generated; no profile was initialized; `tunnel-client` was not started; no ChatGPT custom MCP connection/plugin was saved; no tool invocation through the tunnel was made. Continue to keep the first test limited to `system_info` with `No authentication`.

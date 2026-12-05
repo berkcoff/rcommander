@@ -477,3 +477,10 @@ Next verification: inspect the available connection and authentication options i
 - **Not done:** no tunnel or key created, no profile generated, no tunnel-client daemon started, no ChatGPT plugin saved, no source code or OS capability changed.
 
 See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`, section 10, for the detailed verified contract and action boundaries.
+
+### ZM-015 — Tunnel created by owner (2026-12-05)
+
+- **USER-VERIFIED:** owner supplied Tunnel ID `tunnel_6b13f9ae3e6081919836cb8abe06efea` and Workspace identifier `0c335af7-89a9-4154-bb9a-402fdfb83772` after creating the tunnel through Platform UI.
+- Preserve the Workspace identifier exactly as supplied; its format is not assumed to be `ws_...`.
+- **OPEN verification:** tunnel health/status and actual Platform organization + ChatGPT workspace associations. Do not assume the Workspace ID supplied is already attached until tunnel details confirm it.
+- No Runtime API key, profile, running tunnel-client, ChatGPT plugin/connection or end-to-end call has been created. First test remains `No authentication` and `system_info` only.

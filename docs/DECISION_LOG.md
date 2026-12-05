@@ -536,3 +536,11 @@ This decision authorizes documentation reconciliation and controlled local verif
 - **NOT DONE:** no tunnel, Admin API key, Runtime API key, profile, running tunnel-client process, or ChatGPT plugin/connection was created. No production code or Windows capability was changed.
 
 Evidence: owner screenshots/confirmation in the project conversation; official https://developers.openai.com/api/docs/guides/secure-mcp-tunnels; verified local `tunnel-client v0.0.22` commands `help quickstart`, `admin tunnels create --help`, `init --help`, and `profiles samples show sample_mcp_stdio_local`; tagged config reference https://github.com/openai/tunnel-client/blob/v0.0.22/docs/configuration.md.
+
+### ZM-015 — Platform Tunnel created by owner — 2026-12-05
+
+**USER-VERIFIED identifiers supplied by owner:**
+- Tunnel: `tunnel_6b13f9ae3e6081919836cb8abe06efea`
+- Workspace identifier shown in Platform UI: `0c335af7-89a9-4154-bb9a-402fdfb83772`
+
+Record the Workspace identifier exactly as supplied; do not coerce it to `ws_...`. Tunnel health/status and the actual organization/workspace association have not been independently inspected. Verify the association in tunnel details before assuming the tunnel will be selectable in ChatGPT. No Runtime API key, local profile, running tunnel-client process, ChatGPT plugin/connection, or end-to-end tool call exists yet. First test remains `No authentication` + `system_info` only.
