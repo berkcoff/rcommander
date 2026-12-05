@@ -363,3 +363,14 @@ CLI-0, CLI-1, CLI-2 and CLI-3 are now implemented locally in the development che
 ## Owner decision supersession - local consent and remote topology - 2026-12-05
 
 The owner cancelled all three ZM-012 local consent modes and their local selection/approval UI. The setup wizard must not request or persist local capability-category preferences; ChatGPT plugin settings are the only category selector. The earlier separate local consent/activation flow is historical and must not be implemented. The current direction is direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel. No Zone MCP Remote Device, Relay, hosted identity service or cloud deployment is part of the target. Reassess local Host lifecycle and transport-specific authentication before implementation.
+## ZM-015 supersession addendum - 2026-12-05
+
+This addendum supersedes conflicting earlier requirements in this specification:
+
+- No Zone MCP cloud, Relay, account service, Remote Device registry, managed identity provider or Zone MCP OAuth broker is part of the product.
+- The owner-approved external path is OpenAI Secure MCP Tunnel -> local Windows tunnel-client -> local Zone MCP Host. Zone MCP execution remains local.
+- Do not require the former OD-ACT-01 long-lived HTTP Host + Activation Broker/Launcher/Named Pipe topology. The local owner-consent modes and activation ceremony are cancelled.
+- Do not treat OAuth Resource Server, Sign in with ChatGPT pairing or local endpoint principal binding as blanket requirements for the first stdio test. Inspect the current ChatGPT/Tunnel authentication contract and record evidence before selecting an auth mode. The official `sample_mcp_stdio_local` explicitly skips HTTP OAuth discovery because stdio has no PRMD endpoint; this does not alone prove what ChatGPT connector auth selection is required.
+- The first compatibility proof is Windows tunnel-client + existing stdio MCP Host + `system_info` only. No additional Windows capability, production forwarding, Platform resource creation, key generation or npm publication is authorized by ZM-015.
+- Free is not listed in the current OpenAI Help Center availability for custom MCP. Confirm actual account/workspace eligibility before planning an end-to-end ChatGPT test.
+- Detailed decision and current evidence: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.

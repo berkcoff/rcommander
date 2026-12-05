@@ -614,3 +614,14 @@ No later work package may be considered implicitly authorized by completion of a
 ## Owner decision supersession - local setup boundary - 2026-12-05
 
 The owner cancelled all local ZM-012 consent modes. The CLI/setup implementation must not add local owner-consent modes, local per-operation Allow/Deny, or a duplicate capability-category selector. Category enable/disable remains exclusively in ChatGPT plugin settings. The current wizard's only write is the protected deny-by-default HTTP bootstrap config; ordinary local Security Engine safeguards remain independent. The former owner-activation IPC/consent lifecycle described in earlier sections is historical. Future Host lifecycle must be redesigned/reviewed for direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel; no Zone MCP Relay is part of the target.
+## ZM-015 supersession addendum - 2026-12-05
+
+This addendum is authoritative over conflicting earlier work-package gates and status statements in this document.
+
+- The approved topology is ChatGPT Custom MCP Server / Plugin -> OpenAI Secure MCP Tunnel -> local Windows tunnel-client -> local Zone MCP Host. Zone MCP operates no cloud infrastructure.
+- The former mandatory OAuth Resource Server, Sign in with ChatGPT pairing, local endpoint identity binding and OD-ACT Activation Broker/Launcher requirements are not automatically prerequisites for the direct stdio candidate. Determine the actual authentication configuration required by the supported ChatGPT Tunnel connection. Do not waive authentication without evidence and do not introduce a Zone MCP identity provider or broker.
+- The three local owner-consent modes, local Allow/Deny UI and local activation ceremony remain cancelled. Keep ordinary Security Engine safeguards and fail-closed behavior.
+- CLI-4's former Launcher/Broker/activation scope and CLI-5's former account-pairing scope are superseded, not implementation tasks. CLI-6 must be re-scoped: first validate the official Windows tunnel-client and existing stdio Host with only `system_info`; no production endpoint exposure, extra OS capabilities or Platform provisioning is implied.
+- The local HTTP endpoint remains unauthenticated and is not approved for tunnel exposure.
+- The current ChatGPT Help Center does not list Free for custom MCP; account/workspace eligibility is an external blocker to verify before end-to-end ChatGPT testing.
+- See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md` for current status and observed G1-G4 evidence.

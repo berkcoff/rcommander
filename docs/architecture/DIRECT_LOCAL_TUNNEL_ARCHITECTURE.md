@@ -139,3 +139,15 @@ Proposed direction for review:
 5. Update README, architecture index and roadmap so no Relay/cloud proposal is presented as current.
 
 This is a documentation and architecture correction only. It does not authorize production tunnel credentials, a production ChatGPT connection, OAuth implementation, credential creation, OS capability activation, npm publication or deployment.
+
+## 10. Binding owner decision ZM-015 — 2026-12-05
+
+**OWNER_APPROVED:** the owner accepts OpenAI Secure MCP Tunnel as OpenAI-operated external transport. The target path is ChatGPT Custom MCP Server / Plugin → OpenAI Secure MCP Tunnel → local Windows tunnel-client → local Zone MCP Host → local Security Engine and Windows resources. Zone MCP itself has no cloud infrastructure.
+
+The binding decision, retained work, superseded Relay-era architecture, official Windows/stdio findings, ChatGPT plan gate and controlled test sequence are recorded in `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
+
+This decision supersedes any conflicting status in earlier sections of this document. In particular, OpenAI Secure MCP Tunnel is no longer merely a candidate transport: its use is OWNER_APPROVED. Actual tunnel setup and ChatGPT end-to-end connectivity remain unverified. The first technical candidate is stdio, limited to `system_info`; no live tunnel or additional OS capability is authorized by this document.
+
+The former OD-ACT-01 mandatory HTTP Host + Launcher + Activation Broker topology and its local owner-activation ceremony are not current requirements. The old stdio OAuth-principal blocker is also not automatically binding: authentication requirements must be reassessed against the actual ChatGPT custom MCP Tunnel flow. Do not infer identity or waive authentication without evidence.
+
+**ChatGPT eligibility blocker:** current OpenAI Help Center documentation lists full custom MCP for Business and Enterprise/Edu, and read/fetch-only custom MCP for Pro; Free is not listed. The current project context indicates Free. Confirm actual account/workspace UI eligibility before treating ChatGPT integration as available.

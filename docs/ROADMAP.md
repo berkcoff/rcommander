@@ -1,3 +1,16 @@
+# CURRENT OWNER-APPROVED BASELINE — 2026-12-05 (ZM-015)
+
+**OWNER_APPROVED:** ChatGPT Custom MCP Server / Plugin → OpenAI Secure MCP Tunnel (OpenAI-operated) → local Windows tunnel-client → local Zone MCP Host → local Security Engine and Windows resources. Zone MCP itself operates no cloud infrastructure. Local execution remains on the user's Windows computer.
+
+The official tunnel-client supports Windows release bundles and local MCP over stdio or Streamable HTTP. The repository already has a stdio entry point and only exposes the harmless `system_info` tool. First compatibility test: stdio + `system_info`; no additional Windows capability.
+
+**OPEN BLOCKER:** current OpenAI Help Center documentation lists full custom MCP for Business and Enterprise/Edu and read/fetch-only custom MCP for Pro; Free is not listed. Project context currently indicates Free. Verify actual ChatGPT account/workspace UI eligibility before an end-to-end integration attempt. Do not change plan, workspace or billing.
+
+**VERIFIED:** Windows amd64 tunnel-client v0.0.22 archive SHA-256, CLI help and official stdio sample; local Zone MCP stdio smoke. **NOT YET VERIFIED:** tunnel-client-supervised child forwarding, Platform tunnel provisioning, ChatGPT custom-server creation and end-to-end `system_info` invocation. No tunnel ID or runtime key has been created. No production code, OS capability or npm publication is authorized by ZM-015.
+
+Binding record: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
+
+---
 # Zone MCP Roadmap and Delivery Gates
 
 **Current architecture correction — 2026-12-05**
@@ -102,9 +115,9 @@ Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baselin
 
 Stage 2 security foundations block all write, command, desktop and secret capabilities. Stage 3 may be prototyped only after a read-only policy profile exists. Stage 9 can be tested independently with a minimal safe MCP server but does not authorize full capability activation.
 
-## OAuth integration gate Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ ZM-013
+## Historical OAuth integration gate (ZM-013) - reassessment required under ZM-015
 
-**Status: PROTOCOL APPROVED; PROVIDER NOT SELECTED; IMPLEMENTATION BLOCKED ON PROVIDER.**
+**Status: HISTORICAL / REASSESSMENT REQUIRED.** The former OAuth Resource Server design is not automatically required by the accepted direct-local tunnel flow. Verify the authentication mode required by the current ChatGPT Custom MCP connection. Do not introduce a Zone MCP identity provider or OAuth broker.
 - Use OAuth 2.1 Authorization Code + PKCE S256 for the ChatGPT custom MCP user-authentication flow.
 - Zone MCP is a Resource Server; an external Authorization Server / IdP authenticates the user and issues tokens.
 - Publish RFC 9728 Protected Resource Metadata and validate issuer, audience/resource, expiry, signature/introspection and scopes before any protected request.
@@ -116,9 +129,9 @@ Stage 2 security foundations block all write, command, desktop and secret capabi
 - Provider/eligibility gate: OD-AUTH-01. No OAuth route, local callback, browser UI or token verifier is implemented.
 - Details: `docs/security/OAUTH_AUTHORIZATION.md` and `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
 
-## OD-AUTH-01 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ OAuth provider and ChatGPT identity
+## Historical OD-AUTH-01 - not a current gate unless re-established under ZM-015 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ OAuth provider and ChatGPT identity
 
-**Status: OPEN Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ protocol research updated; eligibility and identity-only scope unresolved.**
+**Status: HISTORICAL / NOT A CURRENT GATE unless re-established under ZM-015.**
 - ZM-013 covers ChatGPT-to-MCP Resource Server access-token validation; ZM-014 covers local Sign in with ChatGPT account pairing. These are separate OAuth/OIDC flows with distinct audiences and purposes.
 - OpenAI's documented open-source/local Sign in with ChatGPT flow uses dynamic client registration, PKCE S256, state/nonce, a stable host ID, and an HTTP loopback callback bound to `127.0.0.1`.
 - No static public IP, public DNS, public HTTPS callback, router port forwarding or inbound Home-PC port is required by that documented local callback flow. The app needs outbound HTTPS to OpenAI endpoints. Secure MCP Tunnel separately needs outbound HTTPS to `api.openai.com:443` and local reachability to the MCP endpoint.

@@ -8,14 +8,14 @@
 | ZM-004 | TypeScript + Node.js | OWNER APPROVED |
 | ZM-005 | Official MCP TypeScript SDK v2 packages: server + client | OWNER APPROVED |
 | ZM-006 | Allowlist security model; deny by default | OWNER APPROVED |
-| ZM-007 | OpenAI Secure MCP Tunnel (original product transport choice; superseded by Zone MCP Remote Device / relay target) | SUPERSEDED 2026-12-05 |
+| ZM-007 | OpenAI Secure MCP Tunnel as external transport for direct-local ChatGPT integration | OWNER_APPROVED 2026-12-05 (reaffirmed by ZM-015) |
 | ZM-008 | Background tasks and batch operations | OWNER APPROVED |
 | ZM-009 | System-secret access only after separate user agreement and explicit permission | OWNER APPROVED |
 | ZM-010 | Modular architecture, least privilege, audit, testing gates and separate repository | OWNER APPROVED |
 | ZM-011 | Trusted approval cannot be inferred from tool arguments/model text; separate owner-verifiable channel required | SECURITY REQUIREMENT |
 | ZM-012 | Three local owner-consent modes fully cancelled; capability categories are configured only in ChatGPT plugin settings; local process runs under launching Windows account privileges with ordinary application safeguards | SUPERSEDED / OWNER DECISION 2026-12-05 |
-| ZM-013 | OAuth 2.1 Authorization Code + PKCE S256 for ChatGPT-to-MCP request authentication; Zone MCP is a Resource Server | OWNER APPROVED (PROTOCOL; PROVIDER OPEN) |
-| ZM-014 | Local pairing UI must verify and display the actual ChatGPT account using an official OpenAI Sign in with ChatGPT mechanism; generic third-party identities are not substitutes | OWNER APPROVED (REQUIREMENT; ELIGIBILITY OPEN) |
+| ZM-013 | Former OAuth 2.1 Resource Server direction for ChatGPT-to-MCP authentication | HISTORICAL / AUTH FLOW REASSESSMENT REQUIRED (ZM-015) |
+| ZM-014 | Former local Sign in with ChatGPT account-pairing requirement | HISTORICAL / NOT A CURRENT REQUIREMENT UNLESS RE-ESTABLISHED (ZM-015) |
 
 ## ZM-012 Р Р†Р вЂљРІР‚Сњ approved authorization model
 
@@ -25,7 +25,7 @@
 - Full authorization remains limited to configured allowlists and enabled capabilities. It does not authorize secrets or capabilities that have not passed their release gates.
 - See `docs/security/OWNER_AUTHORIZATION_MODES.md`. This decision approves the model and design work, not capability activation or production approval-channel code.
 
-## ZM-013 Р Р†Р вЂљРІР‚Сњ OAuth protocol direction
+## HISTORICAL - ZM-013 Р Р†Р вЂљРІР‚Сњ OAuth protocol direction
 
 - The owner approved OAuth 2.1 Authorization Code with PKCE S256 as the standard user-authentication direction for the ChatGPT custom MCP connection.
 - Zone MCP acts only as the OAuth Resource Server: it publishes resource metadata, challenges unauthenticated requests and validates access tokens. It does not issue authorization codes, access tokens or refresh tokens.
@@ -38,7 +38,7 @@
 - Decision records: `docs/security/OAUTH_AUTHORIZATION.md` and `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
 - No OAuth provider, callback, authorization/token endpoint, browser page or token verifier is implemented yet.
 
-## ZM-014 Р Р†Р вЂљРІР‚Сњ verified ChatGPT account for local pairing
+## HISTORICAL - ZM-014 Р Р†Р вЂљРІР‚Сњ verified ChatGPT account for local pairing
 
 - The owner requires the pairing page to show and confirm the actual ChatGPT account, not an arbitrary third-party identity-provider account.
 - The preferred official mechanism is Sign in with ChatGPT. The local app must validate the OpenAI-issued ID token before displaying an account as verified.
@@ -117,7 +117,7 @@ Owner-approved decisions may be changed only by explicit owner instruction. Prop
 - Full feasibility findings, supported sequence and blockers: `docs/architecture/USER_DISTRIBUTION_AND_SETUP.md`.
 - Research only. No package publication, tunnel creation, key creation, OAuth, ChatGPT app/UI, Launcher/IPC or OS capability implementation authorized or performed.
 
-## OD-AUTH-01 Р Р†Р вЂљРІР‚Сњ OAuth provider and ChatGPT identity
+## HISTORICAL - OD-AUTH-01 Р Р†Р вЂљРІР‚Сњ OAuth provider and ChatGPT identity
 
 - **Status: OPEN.** ZM-013 MCP Resource Server token issuer/provider selection and ZM-014 Sign in with ChatGPT eligibility remain separate questions.
 - For ZM-014, OpenAI documents an open-source/local Sign in with ChatGPT flow using dynamic client registration and a loopback callback. See `docs/security/CHATGPT_IDENTITY_AND_NETWORK_REQUIREMENTS.md`.
@@ -483,3 +483,33 @@ The historical D1-D3 records are append-only and are not deleted or rewritten. T
 **Unaffected constraints:** all three local ZM-012 owner-consent modes, local category selector and former Activation Broker/Named Pipe owner handoff remain cancelled. Local Security Engine safeguards remain mandatory. No production implementation, tunnel credential creation, live ChatGPT connection, capability activation, npm publication or deployment is authorized by this documentation correction.
 
 Current contract: `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. Historical Relay documents: `docs/architecture/REMOTE_DEVICE_AND_RELAY_ARCHITECTURE.md` and `docs/architecture/REMOTE_DEVICE_ARCHITECTURE_CONTRACT_V1.md`.
+
+## ZM-015 — Direct local ChatGPT integration via OpenAI Secure MCP Tunnel — 2026-12-05
+
+**Status: OWNER_APPROVED.** The owner explicitly accepts OpenAI Secure MCP Tunnel as OpenAI-operated external transport. The approved path is ChatGPT Custom MCP Server / Plugin → OpenAI Secure MCP Tunnel → local Windows tunnel-client → local Zone MCP Host → local Security Engine and Windows resources. Zone MCP itself operates no cloud service. See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md` for the binding decision, technical evidence, scope boundaries and test gates.
+
+### Supersession and reconciliation
+
+- ZM-007 is current again as the accepted OpenAI external transport; its former Relay-era supersession wording is corrected.
+- ZM-013 is **not** a blanket requirement to introduce a Zone MCP OAuth broker or external identity-provider product. Its former OAuth Resource Server assumptions are historical pending a fresh review of the authentication mode actually required by the ChatGPT Tunnel connection. Do not silently remove authentication; determine the supported flow from current OpenAI documentation and controlled evidence.
+- ZM-014 actual-ChatGPT-account pairing is **not a current product requirement** for the approved direct-local tunnel path unless a concrete supported authentication requirement demonstrates that it is needed. No substitute IdP or Zone MCP identity service is authorized.
+- OD-ACT-01's former mandatory long-lived HTTP Host + PowerShell Launcher + Activation Broker/Named Pipe topology is superseded. The owner cancelled the local activation/consent ceremony. STDIO is the first local compatibility candidate because the official tunnel-client supports a supervised stdio child and the repository already has a stdio entry point. Production transport remains subject to G2/G3 evidence in ZM-015.
+- The existing loopback HTTP endpoint remains a development candidate only; it is unauthenticated and must not be exposed through a tunnel.
+- The three ZM-012 local owner-consent modes, local Allow/Deny UI and former activation handoff remain cancelled. Ordinary local security/stability safeguards remain mandatory.
+- D4 capability-category settings exclusively in ChatGPT remain OWNER_APPROVED.
+- Historical Relay/Remote Device/OAuth/Activation Broker documents are retained for audit but do not override ZM-015.
+
+### Current ChatGPT availability gate
+
+The OpenAI Help Center article `Connecting custom MCP servers in ChatGPT` currently lists Business and Enterprise/Edu for full custom MCP support, and Pro for read/fetch-only custom MCP connections. Free is not listed. Project context currently indicates a Free plan, so actual ChatGPT custom-server eligibility is OPEN and must be checked in the account/workspace UI before any claim of integration readiness. Do not change plan, workspace or billing as part of this decision.
+
+### Scope
+
+This decision authorizes documentation reconciliation and controlled local verification using only the existing harmless `system_info` tool. It does not authorize tunnel creation, runtime-key generation, external account changes, npm publication, production deployment or activation of additional Windows capabilities.
+### ZM-015 verification status - 2026-12-05
+
+- G1 repository/local Host baseline: PASS (`npm run check`; 67 tests; build; real stdio MCP smoke with `system_info`).
+- G2 official Windows tunnel-client v0.0.22: PASS (x64 archive SHA-256 matched GitHub release digest and SHA256SUMS; quickstart/run help and official stdio sample inspected).
+- G3 actual tunnel-client child forwarding: PARTIAL / NOT RUN because no Platform tunnel ID or runtime key exists. No credentials/resources were created.
+- G4 ChatGPT custom MCP eligibility: OPEN; Free is not listed by the current Help Center; actual UI/workspace access not inspected.
+- Detailed evidence: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.

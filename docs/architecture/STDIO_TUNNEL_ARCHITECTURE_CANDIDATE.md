@@ -111,3 +111,9 @@ Zone MCP does not introduce its own proprietary cloud service to meter operation
 ## Reassessment notice - 2026-12-05
 
 The Relay architecture described in the former supersession notice has itself been superseded. The current direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated Relay or cloud backend. The old comparison is historical evidence only; its transport conclusion must be revalidated against `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. The local ZM-012 consent and Activation Broker/Named Pipe handoff were separately cancelled and must not be reintroduced.
+
+## Supersession notice — ZM-015 (2026-12-05)
+
+This document is a historical evaluation under the former OAuth Resource Principal, local owner-consent and Activation Broker assumptions. Those assumptions are not automatically current requirements. The owner has now approved OpenAI Secure MCP Tunnel as external transport and cancelled the local owner-consent/activation ceremony. The old conclusion that stdio is blocked by the former principal contract must be reassessed against the actual ChatGPT custom MCP authentication configuration; neither identity nor authentication may be invented or silently waived.
+
+The first controlled local candidate is stdio because `src/index.ts` already exposes the MCP Host over stdio and the official tunnel-client supports `--mcp.command`. Only the existing harmless `system_info` tool may be used. No tunnel-client binary, Platform tunnel, runtime key or live ChatGPT connection has yet been verified. See `OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.

@@ -47,3 +47,9 @@ Ordinary safeguards include strict schemas, default-deny policy, application all
 The former three ZM-012 local consent modes and their local selection/approval UI are cancelled. Do not implement persistent/current-session/per-operation consent or the former Named Pipe owner-activation flow. Historical D3 experiments and the former Activation Broker are not current architecture.
 
 This repository is not a production-ready public plugin or published npm package. Do not publish it. Direct tunnel transport/authentication, local Host lifecycle, local data retention/deletion and protected OS capability execution require separate design and implementation gates. No production ChatGPT connection or OS capability activation is authorized by this documentation correction.
+
+## Binding owner decision ZM-015 — 2026-12-05
+
+The owner has explicitly approved OpenAI Secure MCP Tunnel as OpenAI-operated external transport for the direct-local topology. Zone MCP remains a local Windows product and will not operate its own cloud infrastructure. The first controlled compatibility test is the existing stdio Host and `system_info` only. This does not mean a live tunnel or ChatGPT connection has been established.
+
+**Account eligibility is an open blocker:** current OpenAI Help Center documentation lists full custom MCP for Business and Enterprise/Edu, and read/fetch-only custom MCP for Pro; Free is not listed. Confirm the actual account/workspace UI before planning an end-to-end ChatGPT test. See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
