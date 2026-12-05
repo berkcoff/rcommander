@@ -44,6 +44,8 @@ The project has an existing loopback Streamable HTTP adapter and a separately ev
 
 R1 documentation/research must compare the currently supported Secure MCP Tunnel HTTP and stdio modes, determine the actual authentication/context available to the local MCP server, and select the simplest safe direct topology. Do not silently weaken authentication or invent a principal propagation mechanism.
 
+Current OpenAI documentation now confirms that OAuth discovery can pass through Secure MCP Tunnel while the MCP server remains private. It also states that the authorization server is not automatically tunneled and must remain reachable by the OAuth flow. This updates the earlier assumption that private MCP reachability alone prevents OAuth; it does not prove that stdio forwards a per-request Bearer header. See docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md for the supported auth contract and decision boundary.
+
 ## 4. Local execution and trust boundary
 
 - The local MCP process executes under the Windows account/token of the user who launched it.

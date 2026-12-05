@@ -33,15 +33,15 @@ Zone MCP is a **direct local Windows MCP/plugin integration**. ChatGPT connects 
 ## Current execution snapshot - 2026-12-05 (G5 diagnostic tunnel proof)
 
 - **Product boundary:** local Windows execution under the launching user's account, protected by ordinary application safeguards. No Zone MCP cloud service or Relay.
-- **Direct transport:** OpenAI Secure MCP Tunnel is OWNER_APPROVED and the stdio path is now VERIFIED for the diagnostic `system_info` tool only. Production authentication, identity propagation, Host lifecycle, tunnel-client supervision and disconnect/restart recovery remain OPEN. The unauthenticated development HTTP endpoint remains NOT tunnel-ready and was not used.
+- **Direct transport:** OpenAI Secure MCP Tunnel is OWNER_APPROVED and stdio is VERIFIED for diagnostic `system_info`. Local D6-C Host shutdown is IMPLEMENTED/VERIFIED. The currently running tunnel-client v0.0.22 reports stdio child recovery policy `restart` by default; live ChatGPT reinitialization after child replacement remains NOT VERIFIED and is deferred unless a release depends on it. The development HTTP adapter remains loopback-only and unauthenticated; it is NOT tunnel-ready.
 - **Capability settings:** categories are enabled/disabled only in ChatGPT plugin settings. No local category picker or `setup-preferences.json`; D4 remains OWNER_APPROVED.
 - **Local consent:** all three ZM-012 modes and OD-ACT-05 local consent UI are cancelled. No local activation ceremony, persistent-consent storage or per-operation Allow/Deny.
 - **D1-D3 correction:** Zone MCP account linking, managed Identity Provider/OAuth broker and multi-Remote-Device account decisions belonged to the superseded Relay architecture. They are no longer applicable and must not drive implementation.
-- **D5:** local Windows data lifecycle and deletion policy. OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated.
-- **D6:** direct local MCP call lifecycle, deadlines, cancellation, shutdown and unknown-outcome semantics. OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated.
+- **D5:** local Windows data lifecycle and deletion policy. OWNER_APPROVED / ARCHITECTURE CLOSED; D5-A/B/C/D implemented and published.
+- **D6:** direct local MCP call lifecycle, deadlines, cancellation, shutdown and unknown-outcome semantics. OWNER_APPROVED / ARCHITECTURE CLOSED; D6-A/B/C implemented and published. Live tunnel-client child-recovery through a fresh ChatGPT initialization remains unverified.
 - **G5 evidence:** tunnel-client v0.0.22; `/healthz` 200 `live`; `/readyz` 200 `ready`; ChatGPT `mcp_zone` connected; `system_info` returned `status=ok`, `zone-mcp` v0.1.0, all six capability flags false. The initial `All` key was revoked by owner confirmation; the replacement `Read` + `Use` key was validated on the diagnostic path.
-- **G6 status:** key replacement/revocation and controlled diagnostic restart/recovery are recorded as complete by owner confirmation and local verification. Production authentication/identity remains open. D5/D6 architecture decisions are OWNER_APPROVED; D5-D and D6-A/B/C were subsequently separately authorized and implemented as recorded below. Other implementation gates remain separate. No production capability activation or npm publication.
-The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Older Relay, account, provider, Remote Device and cloud-retention entries are superseded where they conflict with this corrected direct-local direction; they are not current implementation gates.
+- **G6 status:** least-privilege key replacement/revocation and controlled diagnostic tunnel-client stop/start are complete. D5-A/B/C/D and D6-A/B/C are implemented and published. Production authentication policy remains OPEN: the tunnel Runtime API key authenticates tunnel-client to OpenAI, not the human user; see `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`. No production capability activation or npm publication.
+The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Relay-era sections are explicitly marked below as HISTORICAL / SUPERSEDED; they are not current architecture or implementation gates. The current direct-local authentication and D6-C findings are summarized in `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`.
 
 ## Stage 0 Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р Р‹Р РЋРІвЂћСћ Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  
@@ -384,29 +384,29 @@ Home-PC Windows 10 Pro: typecheck PASS; Vitest **61/61** PASS (7 files); build P
 - Configure capability categories exclusively in the connected ChatGPT plugin settings. Do not add a duplicate local Windows category-selection UI.
 - The local MCP process runs under the launching Windows account privileges. Keep ordinary application safeguards (schemas, path/command checks, application guardrails, resource/output bounds, timeouts, audit/redaction and fail-closed behavior); do not treat them as human-consent ceremonies or an OS sandbox.
 - ZM-012 and dependent OD-ACT-05 mode-selection/approval UI are superseded. Reassess OD-ACT-06/08 rather than implementing their former consent persistence/revocation model.
-- Stop D3 Named Pipe owner-handoff testing; do not start D4 or implement the former Activation Broker. The old protected T3 rendezvous is no longer a prerequisite. Any future Host lifecycle/supervisor work must be redesigned for the simplified local-agent/relay topology.
-- Keep remote device OAuth, relay authentication and credential protection as separate design requirements. No relay, credential, capability or publication implementation is authorized by this clarification alone.
+- Historical disposition: stop D3 Named Pipe owner-handoff testing and do not implement the former Activation Broker. The old protected T3 rendezvous is not a prerequisite. D4 ChatGPT-native capability settings were later OWNER_APPROVED and remain current; the Relay wording in this dated note is superseded by the direct-local ZM-015 decision.
+- The Remote Device / Relay OAuth and credential requirements in this dated note were later superseded by the direct-local ZM-015 architecture; they are not current implementation requirements.
 
-## Current owner direction - simplified local-agent trust model and next stage - 2026-12-05
+## Historical owner direction - simplified local-agent trust model and Relay next stage - 2026-12-05
 
-**Status: OWNER-APPROVED DIRECTION / NEXT STAGE PLANNED, DESIGN ONLY.**
+**Status: HISTORICAL / PARTIALLY SUPERSEDED.** The local execution-under-launching-user and ordinary-guardrail principles remain consistent with the current direct-local model. The Relay/Remote Device topology and its next-stage plan below were superseded by ZM-015 and must not be used as current gates.
 
 - The local MCP process executes under the Windows account of the user who launched it. The connected AI client is trusted within application guardrails; Zone MCP does not attempt to prove personal human initiation of each request or distinguish prompt injection/compromised-client requests.
 - Capability categories are configured only in the connected ChatGPT plugin settings. The local wizard stores no category preferences and does not offer a duplicate selector.
 - All three local ZM-012 modes are cancelled: persistent, current-session and per-operation Allow/Deny. Do not implement local consent UI, persistent consent storage, owner activation or the former Named Pipe challenge flow.
 - Ordinary local safeguards remain: schemas, deny-by-default policy, allowlists/guardrails, path and command validation, safe process execution, bounded I/O/output, timeouts, audit/redaction and fail-closed behavior. These are not a sandbox or human-consent modes.
-- D3 is superseded as a production gate; its experiment remains historical. D4 must not start. The former T3 protected rendezvous/owner-activation architecture is superseded. Do not ship the current T3 supervisor as the final lifecycle design without a fresh review under the simplified topology.
+- D3 is superseded as a production gate; its experiment remains historical. D4 ChatGPT-native capability settings are OWNER_APPROVED and remain current. The former T3 protected rendezvous/owner-activation architecture is superseded.
 - Intended remote architecture: a Zone MCP Remote Device authenticates outbound to a Zone MCP relay/service using OAuth; the relay forwards requests to the running local process. ChatGPT-to-relay authentication, device enrollment, relay API/service, credential storage, lifecycle and deployment are not implemented.
 - No Zone MCP proprietary cloud usage metering or arbitrary operation-count quotas. External platform limits remain external; local reliability/resource bounds remain safeguards.
 
-### Next stage: Remote Device and relay architecture contract
+### [HISTORICAL / SUPERSEDED] Next stage: Remote Device and relay architecture contract
 
 **Status: PLANNED / DESIGN ONLY.** First produce a complete architecture package before implementation: local agent lifecycle and singleton/restart policy; device OAuth enrollment/token lifecycle/revocation; relay protocol and ChatGPT-to-relay authentication; credential storage/rotation; ChatGPT plugin integration and category-setting boundary; threat model and residual trusted-client risk; reconnect/backpressure/resource safeguards; operational/hosting model; test and release gates. Include sequence diagrams and a dependency map. No relay deployment, credentials, production OAuth, ChatGPT connection, Host capability activation or npm publication in this stage. A separate owner authorization is required before implementation.
 
 ### CLI-3 category-settings reconciliation result
 
 The current CLI-3 setup code contains no local category picker and no `setup-preferences.json`. It writes only a protected deny-by-default HTTP bootstrap config with empty capability profiles/path rules/command profiles. Stale local ZM-012 consent wording was removed from the wizard and CLI help/output. This bootstrap config is not yet consumed by the production Host; the HTTP endpoint remains unauthenticated and must not be exposed remotely.
-## Remote Device and relay architecture design - owner-authorized next stage - 2026-12-05
+## [HISTORICAL / SUPERSEDED] Remote Device and relay architecture design - 2026-12-05
 
 **Status: DESIGN IN PROGRESS / PROPOSED BASELINE; IMPLEMENTATION NOT AUTHORIZED.** The owner authorized the Remote Device/relay architecture design and the full audit of remaining uncommitted fixes/artifacts.
 
@@ -425,7 +425,7 @@ Audit outcome:
 Important design findings: OpenAI's current plugin auth guide documents ChatGPT as an OAuth Authorization Code + PKCE client, MCP protected-resource metadata, per-request token validation, CIMD/DCR options and OpenAI-managed mTLS client certificates. The certificate identifies the ChatGPT transport, not the human user's ChatGPT account. ChatGPT app settings currently document individual tool on/off controls; no generic category-group toggle API was established. Map product categories to tool groups and verify the actual UI before claiming a single category switch exists.
 
 Next step: owner review/ratification of the detailed architecture and resolution of open choices (identity/account model, OAuth issuers/grants, device cardinality, category settings UX, relay hosting/data retention, synchronous vs asynchronous tool completion). Only after ratification should a separate implementation scope be authorized.
-## Remote Device architecture contract v1 - documentation execution - 2026-12-05
+## [HISTORICAL / SUPERSEDED] Remote Device architecture contract v1 - documentation execution - 2026-12-05
 
 **Status: DOCUMENTATION DELIVERABLE CREATED / PROPOSED CONTRACT; OWNER RATIFICATION STILL REQUIRED FOR SIX OPEN DECISIONS. IMPLEMENTATION NOT AUTHORIZED.**
 
@@ -443,22 +443,22 @@ Recommended dispositions are explicitly marked PROPOSED, not OWNER_APPROVED:
 The contract preserves the approved simplified trust model, cancelled ZM-012 modes and exclusion of D3/D4/Activation Broker. It retains stdio child execution as preferred local topology. No production code, OAuth, credentials, relay, ChatGPT connection, Windows capabilities, package publication, commit or push was performed.
 
 Next gate: owner ratification of the explicit blocker list in section 7 of the contract. Only then finalize R1-R6 scope; each capability family and eventual release remain separately authorized.
-## Owner decision D1 - account linking model - 2026-12-05
+## [HISTORICAL / SUPERSEDED] Owner decision D1 - account linking model - 2026-12-05
 
 **Status: OWNER_APPROVED / OPTION A.** The owner approved a Desktop Commander-style Zone MCP account model: Remote Device and ChatGPT Connector authenticate independently and are linked to one Zone MCP account. The Relay authorizes routing based on common account ownership and active Device status. Actual ChatGPT human-account identity is not required and must not be claimed by the UI. This supersedes the previous actual-ChatGPT-identity verification requirement. Separate OAuth credentials/audiences and independent revocation remain required. D1 is closed; D2-D6 and local topology remain open. No implementation authorization.
-## Owner decision D2 - identity and OAuth architecture - 2026-12-05
+## [HISTORICAL / SUPERSEDED] Owner decision D2 - identity and OAuth architecture - 2026-12-05
 
 **Status: OWNER_APPROVED / OPTION A.** Use a managed Identity Provider for Zone MCP account authentication and foundational sessions, with a thin Zone MCP OAuth broker as the policy/protocol boundary. Zone MCP remains responsible for ChatGPT OAuth compatibility, account binding of Connector and Remote Device, distinct audiences/scopes, Relay authorization, Device lifecycle and independent revocation. No vendor selected until interoperability tests pass. No implementation authorization.
-## Owner decision D3 - multi-Device account model - 2026-12-05
+## [HISTORICAL / SUPERSEDED] Owner decision D3 - multi-Device account model - 2026-12-05
 
 **Status: OWNER_APPROVED / OPTION A.** One Zone MCP account may have multiple active enrolled Remote Devices from the first release. Each Device has its own immutable device ID, credential family, lifecycle/status and independent revocation. Revoking one Device must not disconnect other Devices or the ChatGPT Connector. Every operation is routed to exactly one explicitly authorized target Device; Relay must never broadcast to all Devices or select a target randomly, and the model cannot override target authorization by supplying an arbitrary device ID. Multi-Device support does not imply simultaneous execution of one operation on several machines and does not create a device-count or usage quota. Historical Relay-era decision; superseded for the current direct-local architecture by ZM-015.
 
 **Current architecture decision state:** D1-D4 OWNER_APPROVED. D4 follows the Desktop Commander-style model: logical MCP tool categories, native ChatGPT app permission controls, no custom category switches and no local category selector. Personal ChatGPT permissions are app-level modes; Enterprise/Edu administrators may configure individual actions where supported. Historical Relay-era state. D5/D6 are redefined by the current direct-local architecture and closed at the architecture-decision level by the ZM-015 owner decision; the Relay hosting/provider questions are superseded and not current gates.
-## Owner decision D4 - ChatGPT settings UX and capability categories - 2026-12-05
+## [HISTORICAL DECISION; D4 SETTINGS PRINCIPLE RETAINED, RELAY ENFORCEMENT SUPERSEDED] Owner decision D4 - ChatGPT settings UX and capability categories - 2026-12-05
 
 **Status: OWNER_APPROVED / OPTION A.** Group related MCP tools into stable logical categories and use ChatGPT's native app permission controls, following the Desktop Commander-style model. Do not build custom category-level switches in Zone MCP MCP Apps and do not add a duplicate local category selector. Personal ChatGPT permissions are app-level modes; Enterprise/Edu administrators may configure individual actions where supported. Category grouping is organizational, not a security boundary; Relay policy and the local Security Engine validate every invocation. Historical Relay-era status; D5/D6 current direct-local decisions are recorded in the ZM-015 owner decision.
 
-## D5 research - Relay hosting, data storage and deletion - 2026-12-05
+## [HISTORICAL / SUPERSEDED] D5 research - Relay hosting, data storage and deletion - 2026-12-05
 
 **Status: RESEARCH COMPLETE / OWNER DECISION OPEN / DESIGN ONLY.**
 
@@ -603,4 +603,4 @@ The target separates the reusable core from Windows platform adapters, MCP Host/
 
 ## D6-C implementation - 2026-12-05
 
-**Status: LOCAL STDIO IMPLEMENTATION VERIFIED; external tunnel E2E NOT VERIFIED.** The stdio Host now rejects new calls during drain, aborts active contexts, waits/forces close within 10 seconds, handles SIGINT/SIGTERM/stdin EOF idempotently and keeps stdout protocol-clean. A disposable child-process SIGTERM check is included in smoke. The live external tunnel-client was not restarted; its child-exit/reconnect behavior remains unverified.
+**Status: LOCAL STDIO IMPLEMENTATION VERIFIED; tunnel-client recovery contract inspected; live ChatGPT reinitialization NOT VERIFIED.** The stdio Host rejects new calls during drain, aborts active contexts, waits/forces close within 10 seconds, handles SIGINT/SIGTERM/stdin EOF idempotently and keeps stdout protocol-clean. A disposable child-process SIGTERM check is included in smoke. The exact running tunnel-client v0.0.22 reports `stdio-failure-policy=restart` by default. Official tunnel-client documentation says replacement child startup does not replay in-flight calls and requires fresh MCP initialization. A live ChatGPT post-replacement call was not tested because it would interrupt the active connection; schedule only when an upcoming release depends on this guarantee. See `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`.
