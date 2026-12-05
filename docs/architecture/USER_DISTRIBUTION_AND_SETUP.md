@@ -166,10 +166,6 @@ This product requirement does not remove technical safety controls. Bounded mess
 The selected ChatGPT transport uses OpenAI Secure MCP Tunnel. OpenAI/ChatGPT/Tunnel service-side limits, plan/workspace eligibility and external rate/queue/deadline limits remain outside Zone MCP's control. Zone MCP cannot remove those external limits and must not bypass them by multiplying tunnel clients. See docs/architecture/TRANSPORT_AND_TUNNEL.md.
 
 
-## Supersession notice - 2026-12-05
+## Current architecture correction — 2026-12-05
 
-The owner subsequently selected the Desktop Commander-style Remote Device / relay architecture as the Zone MCP remote-transport target. OpenAI Secure MCP Tunnel is no longer the intended product transport (it may remain a development/evaluation option). The detailed Zone MCP device OAuth, relay protocol, ChatGPT-to-relay authentication, lifecycle and deployment design are still required before implementation. See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`.
-
-## Current owner decision supersession - 2026-12-05
-
-The owner cancelled all three local ZM-012 consent modes and the associated local approval/activation ceremony. Capability categories are configured only in ChatGPT plugin settings. The local process runs under the launching Windows account with ordinary application safeguards. The intended remote topology is a Zone MCP Remote Device authenticated to a Zone MCP relay/service; device OAuth/enrollment, relay API, ChatGPT-to-relay authentication, credential storage and deployment remain design-only. See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md` and the current next-stage plan in `docs/ROADMAP.md`.
+The former Remote Device/Relay target described in the earlier supersession notice is superseded. Current direction: direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel; no Zone MCP-operated Relay, hosted backend, account service or cloud data store. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff remain cancelled. The historical distribution/setup material above must be read with `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`; Host lifecycle and HTTP-versus-stdio binding require a new direct-local review.

@@ -55,3 +55,7 @@ zone-mcp/
 ```
 
 Directories for future source code are placeholders only. No implementation files or active permissions are present yet.
+
+## Current architecture pointer
+
+- `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` — current direct local ChatGPT/OpenAI Secure MCP Tunnel architecture; no Zone MCP cloud Relay; D5 local retention and D6 direct call semantics.

@@ -1,6 +1,8 @@
+> **HISTORICAL / REASSESSMENT REQUIRED (2026-12-05).** This document records the former ZM-013/ZM-014 OAuth and Zone MCP account-pairing design. The Relay/account architecture that motivated its managed Identity Provider and broker has been superseded by direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel. No Zone MCP account service, hosted identity provider or OAuth broker is currently part of the product. Reassess only the authentication/context actually required by the direct local tunnel transport; do not implement this document as current authorization architecture. See `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+
 # OAuth Authorization for ChatGPT MCP
 
-Status: **ZM-013 MCP Resource Server OAuth direction approved; ZM-014 requires verified ChatGPT-account identity for local pairing. OpenAI's open-source/local Sign in with ChatGPT flow and loopback callback are documented; Zone MCP eligibility and identity-only scope availability remain OPEN. No OAuth routes or token verification are implemented.**
+Status: **HISTORICAL RESEARCH / NOT CURRENTLY APPROVED FOR IMPLEMENTATION. Direct-local transport authentication remains OPEN.**
 
 ## 1. Owner-approved direction
 

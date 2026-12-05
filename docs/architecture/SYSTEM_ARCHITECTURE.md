@@ -1,3 +1,5 @@
+> **CURRENT ARCHITECTURE NOTICE (2026-12-05).** The active product direction is a local Windows Zone MCP Host connected directly to ChatGPT through OpenAI Secure MCP Tunnel. Zone MCP does not operate a cloud Relay or hosted backend. This file contains older design material, including superseded consent/Activation Broker and Remote Device/Relay assumptions; use `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` and `TRANSPORT_AND_TUNNEL.md` for current transport boundaries. HTTP versus stdio and transport-specific authentication remain open; the existing unauthenticated HTTP endpoint is not tunnel-ready.
+
 # System Architecture
 
 ## 1. Логическая схема
@@ -114,6 +116,6 @@ Writes append-only structured events with redaction, bounded retention and tampe
 
 Target deployment uses one long-lived Zone MCP Host with a loopback-only Streamable HTTP MCP endpoint. Secure MCP Tunnel client runs separately and forwards to that endpoint. The installed npm module/CLI is the local owner-control entry point and attaches to the exact Host through a local Activation Broker; it starts the canonical Host only if none exists. Host authorization is established either by verified persistent-consent recovery under OD-ACT-02/07 or by a fresh local ZM-012 owner-consent handoff. ChatGPT connectivity, tunnel reconnect and MCP discovery do not themselves activate or restore authorization. Stdio remains for local development/tests; direct stdio Tunnel was evaluated but not accepted because the documented path does not forward the per-request Authorization header needed for verified principal binding. Full topology and fail-closed rules: `LONG_LIVED_HOST_TOPOLOGY.md`; evaluation: `STDIO_TUNNEL_ARCHITECTURE_CANDIDATE.md`.
 
-## Current architecture supersession - 2026-12-05
+## Current architecture correction — 2026-12-05
 
-The owner subsequently selected the Desktop Commander-style local-agent trust model and Remote Device / relay transport. The former local owner-activation/three-mode consent model and OpenAI Secure MCP Tunnel as the intended product transport are superseded. Current target and next design stage are defined in `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`, `docs/ROADMAP.md` and `docs/DECISION_LOG.md`. This document's earlier long-lived Host/Activation Broker topology is historical pending a new local-agent/relay lifecycle design.
+The Remote Device/Relay target described in the former supersession notice is itself superseded. The owner has confirmed the direct local product model: ChatGPT connects to the local Windows Zone MCP installation through OpenAI Secure MCP Tunnel. No Zone MCP cloud Relay, hosted identity provider, account service, remote Device registry, cloud queue or cloud database is part of the target. D1-D3 from the Relay contract are no longer applicable; D4 remains valid. See `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.

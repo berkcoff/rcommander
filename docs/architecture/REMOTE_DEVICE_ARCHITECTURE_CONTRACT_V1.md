@@ -1,3 +1,5 @@
+> **SUPERSEDED — HISTORICAL RESEARCH ONLY (2026-12-05).** Zone MCP does not use a Zone-operated cloud Relay, hosted backend, Remote Device enrollment service, Zone MCP account namespace or cloud job queue. The current baseline is `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`: ChatGPT connects directly to the local Windows Zone MCP installation through the OpenAI Secure MCP Tunnel transport. The D1-D3 account/identity-provider/multi-Device decisions in this document are no longer applicable. D4 remains independently valid. Do not use this document as an implementation specification or current product direction.
+
 # Zone MCP Remote Device Architecture Contract v1
 
 Date: 2026-12-05

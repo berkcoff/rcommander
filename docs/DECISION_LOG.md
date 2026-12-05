@@ -457,3 +457,29 @@ The current public `desktop-commander/remote-desktop-commander` repository ident
 The hosted service Terms of Service (2026-08-01) say general Content may be retained up to 30 days after account closure (section 1.2), while Remote tool arguments/results are deleted immediately after completion (section 1.7). The Device README describes a technical sweeper with terminal-row deletion eligibility after one minute and a one-hour creation-time backstop. These are different layers/statements and are not perfectly aligned. The actual deletion latency, backups/replicas expiry and verified erasure remain undisclosed. The linked Remote Privacy Policy could not be retrieved in this review. The open-source MCP `PRIVACY.md` concerns local-client Google Analytics telemetry (14 months), not the hosted Remote service.
 
 No D5 choice is approved. Keep the existing Zone MCP retention values as proposals only; do not describe them as copied from Desktop Commander or as verified deletion guarantees.
+
+
+## Owner correction — direct local Zone MCP architecture; supersede Relay D1-D3 and redefine D5 — 2026-12-05
+
+**Status: OWNER_CONFIRMED PRODUCT CONSTRAINT / DOCUMENTATION CORRECTION AUTHORIZED.** The owner explicitly corrected the architecture: the Zone MCP plugin being developed connects directly to the local Zone MCP installation. Zone MCP is not a cloud product and must not be designed around a Zone-operated cloud Relay.
+
+**Current direct topology:** ChatGPT → OpenAI Secure MCP Tunnel (external OpenAI transport) → local tunnel-client on the user's Windows PC → local Zone MCP Host → local Security Engine and Windows resources. The tunnel is not a Zone MCP-operated Relay. No Zone MCP hosted backend, public MCP service, account namespace, managed identity provider, OAuth broker, Remote Device enrollment service, device registry, distributed cloud queue, cloud database, cloud backup or hosted telemetry service is part of the current product architecture.
+
+**Decision supersession:**
+
+- D1 (Zone MCP account linking between ChatGPT Connector and Remote Devices) is **SUPERSEDED / NOT APPLICABLE** because neither the Relay account namespace nor separate Connector/Device grants exist in the direct-local topology.
+- D2 (managed Identity Provider plus Zone MCP OAuth broker) is **SUPERSEDED / NOT APPLICABLE** as a Relay/account-service decision. Do not select or integrate an identity-provider vendor for that obsolete architecture.
+- D3 (multiple Remote Devices per Zone MCP account) is **SUPERSEDED / NOT APPLICABLE** because the Remote Device registry and account-to-device routing model are removed.
+- D4 (logical capability categories with native ChatGPT plugin settings and no duplicate local category selector) remains **OWNER_APPROVED**; it is independent of the Relay architecture. The former reference to Relay policy as an enforcement layer is inapplicable; the local Security Engine and ordinary application safeguards validate every invocation.
+
+The historical D1-D3 records are append-only and are not deleted or rewritten. Their status is changed by this later owner correction. The former Remote Device/Relay architecture and contract are retained only as historical research, each marked superseded at the top.
+
+**D5 is redefined:** it is a local Windows data storage and deletion decision, not a cloud hosting/provider/region/backup decision. Inventory local configuration/policy, OS-protected credentials, security/audit logs, transient MCP request arguments/results, task state and temporary files. Define separate minimization, rotation, retention, deletion and uninstall behavior. Keep data local by default; do not introduce Zone MCP cloud persistence or hosted telemetry. No numeric retention period is approved until the local runtime storage inventory is verified and the owner reviews the retention matrix.
+
+**D6 is re-scoped:** direct local MCP operation semantics only. There is no distributed Relay queue, remote Device claim/lease protocol or cloud job state machine. Synchronous short operations are the default proposal; official MCP Tasks may be considered for long-running work only after support is verified for the actual ChatGPT/tunnel path. Timeout, cancellation, shutdown and crash/unknown-outcome behavior remain OPEN.
+
+**Transport caveat:** OpenAI Secure MCP Tunnel remains the direct transport direction. Production binding (loopback Streamable HTTP versus stdio), local Host lifecycle, tunnel-client supervision and exact authentication/context propagation remain OPEN for technical review. The current loopback HTTP endpoint is unauthenticated and is not tunnel-ready. The prior stdio candidate's conclusion was based on the superseded identity/account model and must be reassessed; neither transport is declared production-ready by this correction. Never infer ChatGPT identity from tunnel ID, runtime key, process identity or arbitrary MCP metadata.
+
+**Unaffected constraints:** all three local ZM-012 owner-consent modes, local category selector and former Activation Broker/Named Pipe owner handoff remain cancelled. Local Security Engine safeguards remain mandatory. No production implementation, tunnel credential creation, live ChatGPT connection, capability activation, npm publication or deployment is authorized by this documentation correction.
+
+Current contract: `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. Historical Relay documents: `docs/architecture/REMOTE_DEVICE_AND_RELAY_ARCHITECTURE.md` and `docs/architecture/REMOTE_DEVICE_ARCHITECTURE_CONTRACT_V1.md`.

@@ -1,3 +1,5 @@
+> **CURRENT-DIRECTION NOTICE (2026-12-05).** This document contains design material from an earlier local Activation Broker and/or Remote Device/Relay proposal. Those parts are historical and superseded. Current product direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated cloud Relay or hosted backend. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff are cancelled. Do not implement old Relay, account, identity-provider, device-enrollment or consent requirements from this document. Use `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` for current boundaries; local Host lifecycle and HTTP-versus-stdio binding remain open.
+
 # T3 Host Supervisor and Protected Rendezvous — Implementation Review
 
 **Status: TECHNICAL IMPLEMENTATION REVIEW / PROPOSED CONTRACT.** The owner has authorized the D3-D6 and local integration implementation scope. This review does not authorize tunnel exposure, OAuth, owner-consent persistence, or OS capabilities.

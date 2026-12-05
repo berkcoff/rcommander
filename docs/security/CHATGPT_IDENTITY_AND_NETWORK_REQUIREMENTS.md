@@ -1,3 +1,5 @@
+> **HISTORICAL RESEARCH — NOT A CURRENT PRODUCT REQUIREMENT (2026-12-05).** This document records the earlier ZM-014 request for separate ChatGPT-account identity pairing. The later Relay/account design that superseded that request is now itself superseded by the direct local architecture. No separate Zone MCP account-pairing feature is currently approved. Do not implement this flow unless a new direct-local requirement is explicitly approved. See `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+
 # ChatGPT Identity Pairing and Network Requirements
 
 Status: **Owner-approved requirement to verify the actual ChatGPT account; official local Sign in with ChatGPT flow documented. OpenAI documents identity scopes separately from optional ChatGPT plan-usage scopes, including retaining identity when plan usage is not granted. Zone MCP's eligibility for the local/open-source route remains to be verified. Documentation/research only.**

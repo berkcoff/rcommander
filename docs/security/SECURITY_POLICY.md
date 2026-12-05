@@ -1,3 +1,5 @@
+> **CURRENT SECURITY MODEL NOTICE (2026-12-05).** The three local ZM-012 owner-consent modes, local capability selector and former Activation Broker/Named Pipe owner handoff are cancelled. The active product direction is a local Windows MCP process connected directly through OpenAI Secure MCP Tunnel; no Zone MCP cloud Relay or hosted identity service exists. Ordinary application safeguards, default-deny policy, allowlists, validation, audit/redaction and resource bounds remain mandatory. Older consent/activation sections below are historical and superseded. See `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+
 # Security Policy and Authorization Model
 
 ## 1. Default posture

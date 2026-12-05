@@ -1,3 +1,5 @@
+> **SUPERSEDED DESIGN (2026-12-05).** This Host/Activation Broker topology belongs to the former local owner-consent architecture. ZM-012 consent modes and the Activation Broker/Named Pipe owner handoff were cancelled. The current product direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP cloud Relay. Host lifecycle and HTTP-versus-stdio binding require a new direct-local review; do not implement this document as current architecture.
+
 # OD-ACT-01 — Long-Lived MCP Host and Exact-Instance Activation Topology
 
 Status: **OWNER-AUTHORIZED ARCHITECTURE DESIGN; DOCUMENTATION ONLY**
@@ -272,12 +274,6 @@ The isolated D3 experiment now prototypes a protected rendezvous record containi
 
 The D3 positive handshake uses a separate PowerShell client process. The server verifies a distinct OS-observed client PID and impersonation token; the client independently verifies the pipe server PID against the protected rendezvous record and live process creation FILETIME/image path. The expanded harness later added impersonation/token-query/revert failure injections and passed three consecutive complete Windows 10 runs. This validates the isolated D3/T3 process-identity prototype only; actual second-user/logon-session/remote-machine checks, live Host/Broker restart/crash, audit failure, production T3 supervisor/singleton/rendezvous lifecycle and endpoint authentication remain unimplemented or untested. D3 remains OPEN / NOT ACCEPTED; D4 has not started.
 
-## Supersession notice - 2026-12-05
+## Current architecture correction — 2026-12-05
 
-The owner subsequently selected the Desktop Commander-style Remote Device / relay architecture as the Zone MCP remote-transport target. OpenAI Secure MCP Tunnel is no longer the intended product transport (it may remain a development/evaluation option). The detailed Zone MCP device OAuth, relay protocol, ChatGPT-to-relay authentication, lifecycle and deployment design are still required before implementation. See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`.
-
-## Owner decision supersession - local consent and D3/T3 dependencies - 2026-12-05
-
-The owner cancelled all three ZM-012 local consent modes and selected the Desktop Commander-style local-agent trust model. The former local owner-activation handoff, OD-ACT-04 Named Pipe challenge, OD-ACT-05 local mode UI, and protected T3 rendezvous as a prerequisite for that handoff are superseded. Do not continue D3/D4 or the former Activation Broker integration.
-
-A local Host supervisor may still be useful to manage one local MCP process and its relay connection, but it must be redesigned around the selected local-agent/relay architecture rather than the cancelled owner-consent state machine. Existing T3 implementation artifacts are uncommitted and must be treated as experimental pending a new architecture review. Remote device OAuth, relay authentication and credential protection remain separate requirements.
+The former Remote Device/Relay transport and this long-lived Host/Activation Broker design are superseded. Current direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated Relay. The local ZM-012 consent modes and Activation Broker/Named Pipe owner handoff are cancelled. Host lifecycle and transport binding must be redesigned/reviewed for the direct-local topology; do not treat the old supervisor/rendezvous design as current. See `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.

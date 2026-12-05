@@ -1,19 +1,19 @@
 # STDIO + Secure MCP Tunnel — Architecture Candidate Evaluation
 
-Status: **EVALUATED / NOT ACCEPTED AS THE PRODUCTION TRANSPORT**
+Status: **HISTORICAL EVALUATION / REOPENED FOR DIRECT-LOCAL REVIEW; NOT A PRODUCTION DECISION**
 Date: 2026-12-05
-Scope: compare a direct stdio child-process deployment with the already owner-approved loopback Streamable HTTP topology.
-Decision authority: this review does not amend or supersede OD-ACT-01.
+Scope: historical comparison of direct stdio and loopback Streamable HTTP under an earlier identity/authorization model. Reassess both against `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+Decision authority: this historical review does not select the current production transport. The former OD-ACT-01/Relay-era assumptions require reconciliation.
 
 ## 1. Executive result
 
 The direct stdio topology is technically supported by OpenAI Secure MCP Tunnel and is attractive because it removes the local HTTP listener and its HTTP-specific endpoint-authentication surface.
 
-However, the current Zone MCP authorization model requires every protected MCP request to be bound to a cryptographically verified OAuth Resource principal (issuer + subject). Current official tunnel-client documentation states that connector-forwarded Authorization is applied to an HTTP MCP origin, while stdio has no HTTP-header hop. The documentation does not define an equivalent per-request authenticated-principal channel for stdio.
+However, the earlier Zone MCP authorization model required every protected MCP request to be bound to a cryptographically verified OAuth Resource principal (issuer + subject). That requirement was framed around the superseded Zone MCP account/Relay model and is not automatically a current direct-local requirement. Current official tunnel-client documentation states that connector-forwarded Authorization is applied to an HTTP MCP origin, while stdio has no HTTP-header hop. The documentation does not define an equivalent per-request authenticated-principal channel for stdio.
 
-Therefore, the direct stdio candidate cannot currently satisfy the approved identity and authorization-session contract. Do not select it for production, do not infer a ChatGPT identity from tunnel ID, process environment, MCP arguments, tool metadata, or the fact that tunnel-client launched the child.
+The earlier review therefore did not accept stdio under that contract. Its result is not a final rejection under the current direct-local architecture. Reassess the real authentication/context available to both HTTP and stdio. Never infer a ChatGPT identity from tunnel ID, runtime key, process environment, MCP arguments, tool metadata, or the fact that tunnel-client launched the child.
 
-**Recommendation:** retain OD-ACT-01's loopback Streamable HTTP MCP endpoint for the private ChatGPT/Tunnel path; retain stdio for local development, tests and standalone local MCP clients. Reconsider stdio only if OpenAI documents and supports a verifiable per-request principal channel for stdio and a prototype proves the full authorization binding without weakening existing requirements.
+**Current disposition:** no transport selected by this historical evaluation. Compare HTTP and stdio again under the direct-local architecture and verify the current tunnel-client contract before making a production decision.
 
 ## 2. Candidate topology
 
@@ -97,8 +97,8 @@ Zone MCP does not introduce its own proprietary cloud service to meter operation
 - No Owner Decision is silently changed.
 - No implementation is authorized by this evaluation.
 - Existing stdio support remains for local development/tests.
-- D3 remains OPEN / NOT ACCEPTED; D4 has not started.
-- OAuth Resource Server, local HTTP endpoint authentication, Host supervisor, production rendezvous lifecycle, Activation Broker integration, OD-ACT-06, OD-ACT-08 and identity-provider eligibility remain separate gates.
+- This D3/D4 status is historical and superseded: Relay-specific D1-D3 are no longer applicable; D4 remains OWNER_APPROVED.
+- The former identity-provider, Activation Broker, owner-consent and rendezvous gates are not current direct-local requirements. Transport-specific authentication and a safe local Host lifecycle remain OPEN for reassessment.
 
 ## 10. Official references checked 2026-12-05
 
@@ -108,6 +108,6 @@ Zone MCP does not introduce its own proprietary cloud service to meter operation
 - tunnel-client connector behavior: https://github.com/openai/tunnel-client/blob/master/docs/connectors.md
 - MCP stdio transport: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports
 
-## Supersession notice - 2026-12-05
+## Reassessment notice - 2026-12-05
 
-The owner subsequently selected the Desktop Commander-style Remote Device / relay architecture as the Zone MCP remote-transport target. OpenAI Secure MCP Tunnel is no longer the intended product transport (it may remain a development/evaluation option). The detailed Zone MCP device OAuth, relay protocol, ChatGPT-to-relay authentication, lifecycle and deployment design are still required before implementation. See `docs/security/DESKTOP_COMMANDER_STYLE_TRUST_MODEL.md`.
+The Relay architecture described in the former supersession notice has itself been superseded. The current direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated Relay or cloud backend. The old comparison is historical evidence only; its transport conclusion must be revalidated against `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. The local ZM-012 consent and Activation Broker/Named Pipe handoff were separately cancelled and must not be reintroduced.

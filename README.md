@@ -1,21 +1,28 @@
 # Zone MCP
 
-Zone MCP is a local Windows MCP agent and ChatGPT plugin integration project. The repository and npm package are private, unpublished, and under staged development.
+Zone MCP is a local Windows MCP server and ChatGPT plugin integration project. The repository and npm package are private, unpublished, and under staged development.
 
 ## Current product direction
 
-- Local MCP process runs with the Windows account privileges of the user who launched it, subject to ordinary application safeguards.
-- Capability categories are enabled or disabled exclusively in the connected Zone MCP plugin settings in ChatGPT. The local setup wizard does not duplicate that selector or persist category preferences.
-- The connected AI client is trusted within the configured application guardrails. Zone MCP does not attempt to prove that each request was personally initiated by the human owner or distinguish normal requests from prompt injection or a compromised client.
-- The proposed Remote Device/Relay topology and detailed contract are documented in `docs/architecture/REMOTE_DEVICE_AND_RELAY_ARCHITECTURE.md` and `docs/architecture/REMOTE_DEVICE_ARCHITECTURE_CONTRACT_V1.md`. D1-D4 are OWNER_APPROVED: Zone MCP account linking (not ChatGPT human-account identity proof), managed Identity Provider plus Zone MCP OAuth broker, multiple Devices per account, and logical tool categories using native ChatGPT permission controls without custom category switches. D5-D6, identity-provider vendor and local process topology remain open. No Device enrollment, relay, OAuth or credential storage is implemented.
-- No Zone MCP proprietary cloud usage metering, per-user/device/session quotas or arbitrary operation-count limits. External ChatGPT/platform limits remain outside Zone MCP control. Local size, timeout, concurrency and resource bounds remain security/reliability safeguards, not usage quotas.
+- **Direct local connection:** ChatGPT connects directly to the Zone MCP installation on the user's Windows PC through OpenAI Secure MCP Tunnel. The local tunnel-client connects outbound to the local Zone MCP Host.
+- **No Zone MCP cloud:** Zone MCP does not operate a hosted Relay, public MCP backend, remote Device enrollment service, account service, cloud database, cloud job queue or cloud telemetry service. OpenAI Secure MCP Tunnel is an external transport, not Zone MCP infrastructure.
+- **Local execution:** the MCP process runs with the Windows account privileges of the user who launched it, subject to ordinary application safeguards.
+- **Capability settings:** categories are enabled or disabled exclusively in the connected Zone MCP plugin settings in ChatGPT. The local setup wizard does not duplicate that selector or persist category preferences.
+- **Trust model:** the connected AI client is trusted within configured application guardrails. Zone MCP does not prove that each request was personally initiated by the human owner or distinguish normal requests from prompt injection or a compromised client.
+- **D1-D3 correction:** the former Zone MCP account linking, managed Identity Provider/OAuth broker and multiple Remote Devices per account decisions were specific to the now-superseded Relay architecture. They are no longer applicable. D4 (ChatGPT-native capability settings) remains OWNER_APPROVED.
+- **D5/D6:** D5 now concerns local Windows data storage and deletion only. D6 concerns direct local MCP call completion/cancellation semantics. Both remain OPEN.
+- **Usage model:** no Zone MCP proprietary cloud metering, per-user/device/session quotas or arbitrary operation-count limits. External ChatGPT/OpenAI platform limits remain outside Zone MCP control. Local size, timeout, concurrency and resource bounds are security/reliability safeguards, not usage quotas.
+
+Current architecture contract: `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+Historical Relay documents are retained with explicit supersession notices and are not current implementation specifications.
 
 ## Current development baseline
 
 - Windows 10 local PC is the only validated target.
 - Node.js/npm manage the local package and runtime.
-- The current MCP server registers only the diagnostic `system_info` tool; all operating-system capabilities remain disabled. The current CLI Host supervisor path is a diagnostic prototype and is not approved as the final Remote Device lifecycle design.
-- The development HTTP endpoint is loopback-only at `http://127.0.0.1:32145/mcp`. It is not authenticated and must not be exposed through any relay or tunnel. Host start/status/stop commands are diagnostic only; their current supervisor implementation and rendezvous lifecycle must be reviewed/replaced for the simplified Remote Device architecture.
+- The current MCP server registers only the diagnostic `system_info` tool; all operating-system capabilities remain disabled.
+- The development HTTP endpoint is loopback-only at `http://127.0.0.1:32145/mcp`. It is not authenticated and is **not tunnel-ready**. Do not connect it to a live ChatGPT tunnel until transport-specific authentication and local process trust gates are implemented and verified.
+- HTTP versus stdio production binding, local Host lifecycle and tunnel-client supervision remain OPEN for technical review. The previous stdio evaluation must be reassessed against the direct-local architecture.
 - The CLI provides help/version, read-only diagnostics, protected per-user storage inspection/initialization and a first-run wizard that writes only a deny-by-default HTTP Host bootstrap configuration. That bootstrap configuration is not yet consumed by a production Host.
 
 ## CLI
@@ -37,6 +44,6 @@ Setup creates no capability-category preferences and grants no OS access. ChatGP
 
 Ordinary safeguards include strict schemas, default-deny policy, application allowlists/guardrails, path and command validation, safe process spawning, bounded I/O/output, timeouts, audit/redaction and fail-closed behavior. These are not a Windows sandbox and do not prove human intent.
 
-The former three ZM-012 local consent modes and their local selection/approval UI are cancelled. Do not implement persistent/current-session/per-operation consent or the former Named Pipe owner-activation flow. D3 experiments are historical only; D4 must not start for that design. Any future process supervisor must be redesigned for the simplified local-agent/relay topology.
+The former three ZM-012 local consent modes and their local selection/approval UI are cancelled. Do not implement persistent/current-session/per-operation consent or the former Named Pipe owner-activation flow. Historical D3 experiments and the former Activation Broker are not current architecture.
 
-This repository is not a production-ready public plugin or published npm package. Do not publish it. Remote Device OAuth/enrollment, ChatGPT-to-relay authentication, relay API/service deployment, protected credential storage, local HTTP endpoint authentication, Host lifecycle and protected OS capability execution require separate design and implementation gates.
+This repository is not a production-ready public plugin or published npm package. Do not publish it. Direct tunnel transport/authentication, local Host lifecycle, local data retention/deletion and protected OS capability execution require separate design and implementation gates. No production ChatGPT connection or OS capability activation is authorized by this documentation correction.

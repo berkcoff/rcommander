@@ -1,19 +1,22 @@
-# Zone MCP Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Roadmap and Delivery Gates
+# Zone MCP Roadmap and Delivery Gates
 
-Status: Stage 0 and Stage 1 are complete. Stage 2 Security Engine foundations and local CLI-0..3 foundations are implemented locally. T2 loopback Streamable HTTP adapter and a diagnostic-only Host supervisor path exist; neither is approved for remote exposure or as the final Remote Device lifecycle. Only `system_info` is registered; all OS capabilities remain disabled.
+**Current architecture correction — 2026-12-05**
 
-## Current execution snapshot - 2026-12-05 (latest owner direction)
+Zone MCP is a **direct local Windows MCP/plugin integration**. ChatGPT connects to the local Zone MCP Host through OpenAI Secure MCP Tunnel; the local tunnel-client makes the outbound connection. Zone MCP does not operate a cloud Relay, hosted backend, account service, Remote Device registry, cloud queue/database, cloud backups or cloud telemetry service. The OpenAI tunnel is an external transport, not a Zone MCP cloud product.
 
-- **Product trust model:** local MCP process executes under the Windows account of the user who launched it. The connected AI client is trusted within ordinary application guardrails; Zone MCP does not prove human initiation of each request or detect prompt injection/compromised clients.
-- **Capability settings:** categories are enabled/disabled only in ChatGPT plugin settings. CLI-3 has no local category picker or `setup-preferences.json`; the wizard writes only a deny-by-default HTTP bootstrap config.
-- **Local consent:** all three ZM-012 modes and the OD-ACT-05 local consent UI are cancelled. No local activation ceremony, persistent-consent storage or per-operation Allow/Deny is required for ordinary supported operations.
-- **Remote target:** Zone MCP Remote Device authenticates outbound to a Zone MCP relay/service using OAuth; the relay forwards requests to the running local process. Device enrollment, relay protocol/API, ChatGPT-to-relay authentication, credential storage and deployment remain unimplemented.
-- **Superseded work:** D3/D4 and the former Activation Broker/Named Pipe owner-handoff are historical only. The current T3 supervisor/rendezvous implementation is diagnostic/experimental and must be redesigned for the simplified agent/relay lifecycle. The unauthenticated loopback HTTP endpoint must not be exposed remotely.
-- **Usage model:** no Zone MCP proprietary cloud metering or arbitrary operation-count quotas. External platform limits remain external; local resource/time/output bounds remain safeguards.
-- **Validation:** Home-PC Windows 10 Pro, typecheck PASS, 67/67 tests PASS, build PASS, MCP stdio smoke handshake PASS; only `system_info` exposed; all OS capabilities disabled; staged `git diff --check` PASS.
-- **Next stage:** design-only Remote Device and relay architecture contract. No relay, production OAuth, credentials, ChatGPT connection, capability activation or npm publication before a separate implementation authorization.
+## Current execution snapshot — 2026-12-05 (corrected owner direction)
 
-The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Older decisions and snapshots are superseded where they conflict with this latest owner direction.
+- **Product boundary:** local Windows execution under the launching user's account, protected by ordinary application safeguards. No Zone MCP cloud service or Relay.
+- **Direct transport:** OpenAI Secure MCP Tunnel is the direct ChatGPT transport direction. HTTP versus stdio binding, transport-specific authentication/context propagation, local Host lifecycle and tunnel-client supervision remain OPEN; the existing unauthenticated HTTP endpoint is NOT tunnel-ready.
+- **Capability settings:** categories are enabled/disabled only in ChatGPT plugin settings. No local category picker or `setup-preferences.json`; D4 remains OWNER_APPROVED.
+- **Local consent:** all three ZM-012 modes and OD-ACT-05 local consent UI are cancelled. No local activation ceremony, persistent-consent storage or per-operation Allow/Deny.
+- **D1-D3 correction:** Zone MCP account linking, managed Identity Provider/OAuth broker and multi-Remote-Device account decisions belonged to the superseded Relay architecture. They are no longer applicable and must not drive implementation. Historical decision entries are retained for audit only.
+- **D5:** local Windows data inventory, storage locations, log/audit rotation, transient request/result retention, secret handling and deletion/uninstall behavior. OPEN; no numeric schedule approved.
+- **D6:** direct local MCP call lifecycle, synchronous response, long-running operations, timeout, cancellation, shutdown and crash/unknown-outcome semantics. OPEN.
+- **Validation baseline:** Home-PC Windows 10 Pro, typecheck PASS, 67/67 tests PASS, build PASS, MCP stdio smoke handshake PASS; only `system_info` exposed; all OS capabilities disabled. These are prior recorded results, not tests rerun by this documentation correction.
+- **Next stage:** direct-local transport/authentication review and D5/D6 documentation. No production tunnel credentials, live ChatGPT connection, capability activation or npm publication before separate authorization.
+
+The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Older Relay, account, provider, Remote Device and cloud-retention entries are superseded where they conflict with this corrected direct-local direction; they are not current implementation gates.
 
 ## Stage 0 Р В Р вЂ Р В РІР‚С™Р Р†Р вЂљРЎСљ Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  

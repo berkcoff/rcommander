@@ -1,0 +1,141 @@
+# Zone MCP Direct Local Tunnel Architecture
+
+Date: 2026-12-05
+Status: **OWNER-CONFIRMED PRODUCT CONSTRAINT / DIRECT LOCAL ARCHITECTURE; TRANSPORT DETAILS OPEN; NO IMPLEMENTATION AUTHORIZATION**
+
+## 1. Governing correction
+
+Zone MCP is a local Windows MCP server/plugin integration. The Zone MCP product does **not** operate a cloud backend, hosted Relay, account service, device registry, remote job queue, or cloud database. The ChatGPT plugin connects directly to the user's local Zone MCP installation through the OpenAI Secure MCP Tunnel transport. The tunnel is an external OpenAI transport; it is not a Zone MCP-operated Relay and does not create a Zone MCP cloud architecture.
+
+This document is the current architecture baseline. It supersedes the proposed Zone MCP Remote Device + Relay architecture and its D1-D3 account/device decisions. Those documents remain in the repository as historical records only; their account, identity-provider, broker, multi-Device, relay, cloud-storage and deployment proposals are not current requirements.
+
+The following distinction is mandatory:
+
+- **Zone MCP local application:** runs on the user's Windows PC and performs all supported local operations under the launching Windows user's security context.
+- **OpenAI Secure MCP Tunnel:** external transport used for the ChatGPT connection; it forwards traffic to the local MCP endpoint/process. Zone MCP does not operate or own this transport service.
+- **No Zone MCP cloud:** no Zone-operated Relay, public MCP service, hosted identity provider, account namespace, remote Device enrollment service, cloud queue/database, cloud backups or cloud telemetry service.
+
+## 2. Direct connection topology
+
+```text
+User
+  |
+ChatGPT / Zone MCP plugin connection
+  |
+OpenAI Secure MCP Tunnel (external transport)
+  |
+local tunnel-client on the user's Windows PC
+  |
+local Zone MCP Host / MCP server
+  |
+local Security Engine and application safeguards
+  |
+Windows APIs and local resources, under the launching user's account
+```
+
+No Zone MCP Relay or remote Device hop exists between ChatGPT and the local Host. No inbound router port forwarding, public Home-PC listener, public DNS name or static public IP is part of the target design. The local machine makes the required outbound tunnel connection.
+
+## 3. Transport binding remains an explicit open item
+
+The project has an existing loopback Streamable HTTP adapter and a separately evaluated stdio + Secure MCP Tunnel candidate. Neither is currently approved as production-ready:
+
+- **HTTP:** `src/http.ts` is loopback-only and currently unauthenticated. It lacks a complete tunnel-client-to-Host trust/authentication contract and must not be connected to a live ChatGPT tunnel until that gate is closed.
+- **STDIO:** the prior candidate review identified a missing documented per-request authenticated-principal channel for stdio under the then-current OAuth principal model. That review must be reassessed against the direct local architecture; its old Zone-account/Relay assumptions are obsolete. Do not infer identity from a tunnel ID, runtime key, process identity, MCP arguments or arbitrary metadata.
+
+R1 documentation/research must compare the currently supported Secure MCP Tunnel HTTP and stdio modes, determine the actual authentication/context available to the local MCP server, and select the simplest safe direct topology. Do not silently weaken authentication or invent a principal propagation mechanism.
+
+## 4. Local execution and trust boundary
+
+- The local MCP process executes under the Windows account/token of the user who launched it.
+- The connected AI/MCP client is trusted within ordinary application safeguards. Zone MCP does not prove that a human personally initiated each individual request or distinguish prompt injection from a compromised client.
+- The three local ZM-012 owner-consent modes are cancelled. Do not reintroduce persistent, current-session or per-operation Allow/Deny flows, a local category selector, or the former Activation Broker/Named Pipe owner handoff.
+- Local Security Engine safeguards remain mandatory: strict schemas, default-deny where applicable, allowlists, path/command validation, safe process execution, bounded I/O/output, timeouts, audit/redaction, resource limits and fail-closed behavior.
+- These safeguards are not an OS sandbox and do not protect against malicious software running as the same Windows user.
+- Capability categories/settings remain exclusively in the ChatGPT plugin settings. D4 remains OWNER_APPROVED and is independent of the obsolete Relay design.
+
+## 5. Account, identity and OAuth boundary
+
+The former Relay-specific Zone MCP account namespace, managed Identity Provider, Zone MCP OAuth broker, separate ChatGPT Connector and Remote Device grants, Device registry and per-Device revocation model are not part of the direct local architecture. D1-D3 are superseded/inapplicable as a group.
+
+This does not authorize an assumption that the tunnel API key, tunnel ID, process identity or arbitrary MCP metadata proves the human ChatGPT identity. The direct transport's actual authentication and any required identity propagation must be verified against current OpenAI documentation and a controlled local prototype. Do not add a Zone MCP-hosted identity service or account system as a workaround.
+
+The earlier actual-ChatGPT-account pairing research is historical until a direct-architecture requirement establishes whether a separate local identity-pairing feature is needed. No identity provider or OAuth vendor is selected by this document.
+
+## 6. D5 — local data storage and deletion
+
+D5 is redefined. It is **not** a cloud-hosting or Relay-retention decision. It concerns data that Zone MCP itself stores on the user's Windows PC.
+
+Inventory and specify separate retention/deletion rules for:
+
+1. Local configuration and policy state.
+2. Local credentials and tunnel-client secrets (OS-protected storage; never plaintext repository/config/log storage).
+3. Security/audit events and redacted diagnostic logs.
+4. Transient MCP request arguments and tool results/output.
+5. Long-running task state, checkpoints and temporary files, if such features are later implemented.
+6. Crash reports and optional diagnostics, if any.
+
+Required principles:
+
+- Keep data local by default. No Zone MCP cloud persistence, cloud backups, hosted telemetry or remote call-history database.
+- Do not log file contents, full command output, secrets, access tokens or unnecessary raw tool arguments.
+- Define bounded local log/audit growth, rotation, deletion, uninstall behavior and the effect of deleting local state.
+- Distinguish security audit records from transient request/result payloads; they need not share one retention period.
+- Keep only the minimum state required for recovery and diagnostics. Do not invent retention periods before auditing the actual data inventory and product needs.
+- Any data sent through the OpenAI Secure MCP Tunnel is part of the external transport/ChatGPT service data flow, not a Zone MCP cloud database. Its handling is governed by OpenAI's applicable product terms and controls, not by a Zone MCP-selected cloud provider.
+
+**D5 status: OPEN / INITIAL DOCUMENTATION INVENTORY RECORDED; RUNTIME VERIFICATION AND OWNER REVIEW PENDING.** No numeric retention schedule is approved yet.
+
+### 6.1 Current local-data evidence and unresolved retention controls
+
+The existing repository documents the following local-data design; these are not all implemented production guarantees:
+
+| Data class | Current documented location/handling | D5 finding |
+|---|---|---|
+| Machine-specific non-secret configuration | `config/local.json` is proposed and Git-ignored; schema validation is specified. CLI setup also has a protected per-user LocalAppData storage/journal design. | Keep non-secret config local; reconcile the two configuration paths before release. |
+| Credentials and tunnel secrets | Windows Credential Manager / DPAPI CurrentUser or protected environment injection are specified; no literal secrets in JSON, Git or logs. | No plaintext persistence. Exact credential inventory and rotation/deletion lifecycle remain open. |
+| Security audit | Structured JSONL events; redaction and SHA-256 hash chaining exist in the Stage 2 foundation. | Cross-process locking, Windows ACL enforcement, rotation, retention and signed/keyed integrity are not yet release-ready. |
+| Diagnostic logs | Sanitized diagnostics only; separate from audit records. | Actual log directory, fields, size bounds, rotation and retention need to be fixed. |
+| MCP request arguments and tool results | No cloud queue exists. The data/config contract prohibits raw file contents, secrets and unredacted process output in logs. | Keep request/result payloads transient unless a concrete local task feature requires persistence. Define deletion at request completion/crash. |
+| Task state and temporary files | The design describes durable task metadata and safe output, but the current server exposes only `system_info`; no production task executor is present. | Do not create persistent task storage until D6 and task recovery semantics are approved. |
+| Backups and uninstall | The runbook mentions owner-selected local backups of non-secret configuration/audit data; no retention or uninstall policy is approved. | Decide whether local backups are supported, where they live, how they are protected and how uninstall/deletion treats them. Never back up secret values in project archives. |
+
+Evidence sources: `docs/architecture/DATA_CONFIG_AUDIT.md`, `docs/architecture/CLI_AND_SETUP_IMPLEMENTATION_DESIGN.md`, `docs/operations/OPERATIONS_RUNBOOK.md`, and `docs/security/STAGE2_IMPLEMENTATION.md`. The data inventory is a documentation audit, not a claim that every proposed storage feature exists in the current runtime.
+
+## 7. D6 — direct call completion semantics
+
+D6 is re-scoped to local MCP execution. There is no distributed Relay queue, remote Device claim/lease protocol or cloud job state machine.
+
+Proposed direction for review:
+
+- Return short operations synchronously through the originating MCP request.
+- For genuinely long-running operations, use official MCP Tasks only after verifying that the intended ChatGPT client and tunnel path support the required behavior.
+- Do not invent hidden polling, a second remote queue or a Zone MCP-hosted job service.
+- Define local cancellation, timeout, shutdown and crash semantics. Do not promise exactly-once OS side effects; if a process crashes after an external side effect but before recording completion, report an ambiguous/unknown outcome where appropriate.
+
+**D6 status: OPEN / DIRECT-TRANSPORT COMPATIBILITY REQUIRED.**
+
+## 8. Current decision status
+
+| Item | Current status |
+|---|---|
+| Direct local Windows execution | OWNER-CONFIRMED PRODUCT CONSTRAINT |
+| OpenAI Secure MCP Tunnel as external ChatGPT transport | Existing project direction; direct integration remains subject to transport/authentication verification |
+| Zone MCP-owned cloud / Relay / hosted backend | EXCLUDED |
+| D1 Zone MCP account linking | SUPERSEDED / NOT APPLICABLE |
+| D2 managed Identity Provider + Zone MCP OAuth broker | SUPERSEDED / NOT APPLICABLE |
+| D3 multiple Remote Devices per account | SUPERSEDED / NOT APPLICABLE |
+| D4 ChatGPT-native capability settings | OWNER_APPROVED / REMAINS VALID |
+| D5 local storage and deletion | OPEN |
+| D6 synchronous/asynchronous local calls | OPEN |
+| HTTP vs stdio production transport | OPEN / TECHNICAL REVIEW REQUIRED |
+| Production connection, OS capabilities and npm publication | NOT AUTHORIZED |
+
+## 9. Next documentation/research gates
+
+1. Reconcile official Secure MCP Tunnel behavior for HTTP and stdio against the current local server and authentication requirements.
+2. Define one local Host lifecycle and tunnel-client supervision model; do not revive the cancelled Activation Broker/owner-consent design.
+3. Audit actual local storage, credentials, logs, task state and temporary files; produce D5 retention/deletion matrix.
+4. Define D6 direct request lifecycle, timeout, cancellation, crash and result semantics.
+5. Update README, architecture index and roadmap so no Relay/cloud proposal is presented as current.
+
+This is a documentation and architecture correction only. It does not authorize production tunnel credentials, a production ChatGPT connection, OAuth implementation, credential creation, OS capability activation, npm publication or deployment.
