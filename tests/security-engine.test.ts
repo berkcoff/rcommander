@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -95,7 +95,7 @@ describe('central security engine', () => {
     });
 
     expect(result.decision).toMatchObject({ decision: 'allow' });
-    expect(result.canonicalPath).toBe(path.join(root, 'readme.txt'));
+    expect(result.canonicalPath).toBe(path.join(await realpath(root), 'readme.txt'));
     expect(result.resourceFingerprint).toMatch(/^[a-f0-9]{64}$/);
     const auditText = await (await import('node:fs/promises')).readFile(auditPath, 'utf8');
     const auditRecord = JSON.parse(auditText.trim()) as Record<string, unknown>;
