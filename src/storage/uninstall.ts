@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
-import { lstat, readdir, rm, rmdir } from 'node:fs/promises';
+import { lstat, readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { StorageError, type UserDataLocation } from './contracts.js';
+import { MANAGED_STORAGE_DIRECTORIES, StorageError, type UserDataLocation } from './contracts.js';
 import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from './windows.js';
 
 export const RUNTIME_CREDENTIAL_TARGET = 'ZoneMCP-OpenAI-Tunnel-RuntimeKey';
@@ -11,6 +11,7 @@ const OWNED_FILES = new Set([
   'security-audit.jsonl', 'security-audit.1.jsonl', 'security-audit.2.jsonl',
   'security-audit.3.jsonl', 'security-audit.4.jsonl', 'security-audit.manifest.json'
 ]);
+const OWNED_DIRECTORIES = new Set<string>(MANAGED_STORAGE_DIRECTORIES);
 const OWNED_LOCKS = new Set(['setup-journal.lock', 'security-config.lock', 'security-audit.jsonl.lock']);
 const HOST_STATE_FILES = new Set(['host-rendezvous.json', 'host-stop.request']);
 const TEMP_PATTERNS = [/^setup-journal\.[0-9a-f-]{36}\.tmp$/i, /^security-config\.json\.[0-9a-f-]{36}\.tmp$/i, /^security-audit\.manifest\.[0-9a-f-]{36}\.tmp$/i];
@@ -18,7 +19,7 @@ const TEMP_PATTERNS = [/^setup-journal\.[0-9a-f-]{36}\.tmp$/i, /^security-config
 export interface UninstallItem {
   readonly name: string;
   readonly path: string;
-  readonly kind: 'owned-file' | 'owned-lock' | 'host-state' | 'known-temp' | 'launcher-profile' | 'unknown' | 'unsafe';
+  readonly kind: 'owned-file' | 'owned-directory' | 'owned-lock' | 'host-state' | 'known-temp' | 'launcher-profile' | 'unknown' | 'unsafe';
   readonly state: 'PRESENT' | 'BLOCKED' | 'MISSING';
   readonly requiresAclProtection?: boolean;
 }
@@ -36,10 +37,12 @@ export interface UninstallInventory {
 export interface UninstallPlatform {
   verifyRoot(location: UserDataLocation): Promise<void>;
   verifyFile(filePath: string, location: UserDataLocation): Promise<void>;
+  verifyDirectory(directoryPath: string, location: UserDataLocation): Promise<void>;
   verifyExternalFile(filePath: string, location: UserDataLocation): Promise<void>;
   protectExternalFile(filePath: string, location: UserDataLocation): Promise<void>;
   tunnelClientRunning(): Promise<boolean>;
   removeFile(filePath: string): Promise<void>;
+  removeDirectory(directoryPath: string): Promise<void>;
   removeRoot(root: string): Promise<void>;
   credentialPresent(target: string): Promise<boolean>;
   deleteCredential(target: string): Promise<void>;
@@ -49,12 +52,38 @@ function launcherProfilePaths(location: UserDataLocation): readonly { name: stri
   if (location.userProfile === undefined) throw new StorageError('UNINSTALL_PROFILE_UNAVAILABLE', 'The canonical Windows user profile was not resolved.');
   const directory = path.win32.join(location.userProfile, '.config', 'tunnel-client');
   return [
+    { name: 'Start-ZoneMCP.ps1', path: path.win32.join(location.userProfile, 'ZoneMCP', 'Start-ZoneMCP.ps1') },
     { name: 'Start-ZoneMcpTunnel.ps1', path: path.win32.join(directory, 'Start-ZoneMcpTunnel.ps1') },
     { name: 'zone-mcp-local.yaml', path: path.win32.join(directory, 'zone-mcp-local.yaml') }
   ];
 }
 
 const run = promisify(execFile);
+export async function verifyManagedLauncherContent(filePath: string): Promise<void> {
+  const expected = [
+    '# ZoneMCP-Managed-Launcher: v1',
+    '[CmdletBinding()]',
+    'param(',
+    '    [Parameter(ValueFromRemainingArguments = $true)]',
+    '    [string[]]$Arguments',
+    ')',
+    '',
+    "$ErrorActionPreference = 'Stop'",
+    "$cli = Get-Command -Name 'zone-mcp' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+    'if ($null -eq $cli) {',
+    "    Write-Error 'Zone MCP CLI was not found on PATH. Open a new PowerShell window or repair the global npm installation.'",
+    '    exit 1',
+    '}',
+    '& $cli.Source start @Arguments',
+    'exit $LASTEXITCODE',
+    ''
+  ].join('\r\n');
+  const actual = await readFile(filePath, 'utf8');
+  if (actual !== expected) {
+    throw new StorageError('UNINSTALL_EXTERNAL_FILE_MODIFIED', 'The per-user Zone MCP launcher was modified; it is preserved during product uninstall.');
+  }
+}
+
 const windowsPlatform: UninstallPlatform = {
   async verifyRoot(location) {
     const expected = path.win32.join(location.localAppData, 'ZoneMCP');
@@ -72,12 +101,32 @@ const windowsPlatform: UninstallPlatform = {
     if (!info.isFile() || info.isSymbolicLink()) throw new StorageError('UNINSTALL_FILE_UNSAFE', 'A product data entry is not a regular file.');
     await verifyAcl(filePath, 'file', location.userSid);
   },
+  async verifyDirectory(directoryPath, location) {
+    await assertNoReparsePoints(directoryPath);
+    const rootInfo = await lstat(directoryPath);
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new StorageError('UNINSTALL_DIRECTORY_UNSAFE', 'A managed product entry is not a regular directory.');
+    await verifyAcl(directoryPath, 'directory', location.userSid);
+    const pending = [directoryPath];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      for (const name of await readdir(current)) {
+        const child = path.win32.join(current, name);
+        await assertNoReparsePoints(child);
+        const info = await lstat(child);
+        if (info.isSymbolicLink()) throw new StorageError('UNINSTALL_DIRECTORY_UNSAFE', 'A reparse point exists inside a managed product directory.');
+        if (info.isDirectory()) pending.push(child);
+        else if (!info.isFile()) throw new StorageError('UNINSTALL_DIRECTORY_UNSAFE', 'A managed product directory contains an unsupported filesystem entry.');
+      }
+    }
+  },
   async verifyExternalFile(filePath, location) {
     const expected = launcherProfilePaths(location).some((item) => path.win32.normalize(item.path).toLowerCase() === path.win32.normalize(filePath).toLowerCase());
     if (!expected) throw new StorageError('UNINSTALL_EXTERNAL_PATH_INVALID', 'The external launcher/profile path is not on the exact product-owned allowlist.');
     await assertNoReparsePoints(filePath);
     const info = await lstat(filePath);
     if (!info.isFile() || info.isSymbolicLink()) throw new StorageError('UNINSTALL_EXTERNAL_FILE_UNSAFE', 'A launcher/profile entry is not a regular file.');
+    const managedLauncher = path.win32.normalize(filePath).toLowerCase() === path.win32.normalize(path.win32.join(location.userProfile!, 'ZoneMCP', 'Start-ZoneMCP.ps1')).toLowerCase();
+    if (managedLauncher) await verifyManagedLauncherContent(filePath);
   },
   async protectExternalFile(filePath, location) {
     await this.verifyExternalFile(filePath, location);
@@ -92,6 +141,7 @@ const windowsPlatform: UninstallPlatform = {
     return result.stdout.split(/\r?\n/).some((line) => line.toLowerCase().startsWith('"tunnel-client.exe"'));
   },
   removeFile: async (filePath) => { await rm(filePath, { force: false, recursive: false }); },
+  removeDirectory: async (directoryPath) => { await rm(directoryPath, { force: false, recursive: true }); },
   removeRoot: async (root) => { await rmdir(root); },
   async credentialPresent(target) {
     if (process.platform !== 'win32' || target !== RUNTIME_CREDENTIAL_TARGET) throw new StorageError('UNINSTALL_CREDENTIAL_UNAVAILABLE', 'Only the exact ZoneMCP generic credential target can be inspected on Windows.');
@@ -122,9 +172,14 @@ if (-not [ZoneMcpCredentialApi]::CredDelete($target, 1, 0)) { $code = [Runtime.I
   }
 };
 
+export async function isRuntimeCredentialPresent(): Promise<boolean> {
+  return windowsPlatform.credentialPresent(RUNTIME_CREDENTIAL_TARGET);
+}
+
 async function assertNoBlockingProductEntries(location: UserDataLocation): Promise<void> {
   for (const name of await readdir(location.root)) {
-    if (classify(name) !== 'owned-file') {
+    const kind = classify(name);
+    if (kind !== 'owned-file' && kind !== 'owned-directory') {
       throw new StorageError('UNINSTALL_CONCURRENT_ENTRY', 'A lock, Host marker, temporary file or unknown entry appeared during uninstall.');
     }
   }
@@ -132,6 +187,7 @@ async function assertNoBlockingProductEntries(location: UserDataLocation): Promi
 
 function classify(name: string): UninstallItem['kind'] {
   if (OWNED_FILES.has(name)) return 'owned-file';
+  if (OWNED_DIRECTORIES.has(name)) return 'owned-directory';
   if (OWNED_LOCKS.has(name)) return 'owned-lock';
   if (HOST_STATE_FILES.has(name)) return 'host-state';
   if (TEMP_PATTERNS.some((pattern) => pattern.test(name))) return 'known-temp';
@@ -176,7 +232,8 @@ export async function inspectUninstallAt(
           continue;
         }
         try {
-          await platform.verifyFile(target, location);
+          if (kind === 'owned-directory') await platform.verifyDirectory(target, location);
+          else await platform.verifyFile(target, location);
           items.push({ name, path: target, kind, state: 'PRESENT' });
         } catch {
           items.push({ name, path: target, kind: 'unsafe', state: 'BLOCKED' });
@@ -266,6 +323,14 @@ export async function uninstallProductDataAt(
         await platform.protectExternalFile(item.path, location);
         await platform.verifyFile(item.path, location);
         if (await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active before launcher/profile deletion.');
+      } else if (item.kind === 'owned-directory') {
+        if (hasLauncherProfile && await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active during uninstall.');
+        await platform.verifyRoot(location);
+        await assertNoBlockingProductEntries(location);
+        await platform.verifyDirectory(item.path, location);
+        await platform.removeDirectory(item.path);
+        deleted.push(item.name);
+        continue;
       } else {
         if (hasLauncherProfile && await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active during uninstall.');
         await platform.verifyRoot(location);

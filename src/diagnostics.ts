@@ -1,11 +1,15 @@
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { lstat, readFile } from 'node:fs/promises';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getBootstrapStatus, ZONE_MCP_VERSION } from './health.js';
 import type { DiagnosticCheck, DiagnosticReport, ReadinessState } from './cli-contracts.js';
-import { inspectUserStorage } from './storage/index.js';
-import { inspectSetupConfig } from './setup/inspect.js';
+import { inspectUserStorage, isRuntimeCredentialPresent } from './storage/index.js';
 
 interface PackageMetadata { name?: unknown; version?: unknown; private?: unknown; bin?: unknown; engines?: unknown; }
+interface TunnelPointer { schemaVersion?: unknown; version?: unknown; platform?: unknown; executable?: unknown; }
+interface TunnelInstallManifest { schemaVersion?: unknown; version?: unknown; platform?: unknown; archiveSha256?: unknown; provenance?: unknown; provenanceVerified?: unknown; binarySha256?: unknown; cloudflaredSha256?: unknown; }
+type LocalInspection = { state: 'READY'; evidence: string; version?: string } | { state: 'NOT_CONFIGURED'; evidence: string } | { state: 'BLOCKED'; evidence: string };
 
 function check(id: string, state: ReadinessState, summary: string, evidence: string, remediation?: string): DiagnosticCheck {
   return remediation === undefined ? { id, state, summary, evidence } : { id, state, summary, evidence, remediation };
@@ -13,6 +17,18 @@ function check(id: string, state: ReadinessState, summary: string, evidence: str
 function npmVersionFromUserAgent(userAgent: string | undefined): string | undefined {
   if (userAgent === undefined) return undefined;
   return /^npm\/(\d+\.\d+\.\d+)(?:\s|$)/.exec(userAgent)?.[1];
+}
+async function isRegularFile(filePath: string): Promise<boolean> {
+  try {
+    const info = await lstat(filePath);
+    return info.isFile() && !info.isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+async function readJson(filePath: string): Promise<unknown> {
+  const contents = (await readFile(filePath, 'utf8')).replace(/^\uFEFF/, '');
+  return JSON.parse(contents) as unknown;
 }
 async function readPackageMetadata(): Promise<PackageMetadata | undefined> {
   try {
@@ -23,7 +39,61 @@ async function readPackageMetadata(): Promise<PackageMetadata | undefined> {
   }
 }
 
-/** Read-only storage/ACL inspection; no network probes, process-list scans or file writes. */
+async function inspectManagedTunnelClient(root: string): Promise<LocalInspection> {
+  const componentRoot = path.join(root, 'components', 'tunnel-client');
+  const pointerPath = path.join(componentRoot, 'current.json');
+  if (!(await isRegularFile(pointerPath))) return { state: 'NOT_CONFIGURED', evidence: 'components/tunnel-client/current.json is absent.' };
+  try {
+    const pointer = await readJson(pointerPath) as TunnelPointer;
+    if (pointer.schemaVersion !== 1 || typeof pointer.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(pointer.version) ||
+      pointer.platform !== 'windows-amd64' || pointer.executable !== pointer.version + '/windows-amd64/tunnel-client.exe') {
+      return { state: 'BLOCKED', evidence: 'Tunnel Client current pointer failed strict schema or path validation.' };
+    }
+    const installDirectory = path.join(componentRoot, pointer.version, 'windows-amd64');
+    const executablePath = path.join(installDirectory, 'tunnel-client.exe');
+    const manifestPath = path.join(installDirectory, 'zone-mcp-install-manifest.json');
+    if (!(await isRegularFile(executablePath)) || !(await isRegularFile(manifestPath))) {
+      return { state: 'BLOCKED', evidence: 'Current Tunnel Client executable or install manifest is missing or unsafe.' };
+    }
+    const manifest = await readJson(manifestPath) as TunnelInstallManifest;
+    if (manifest.schemaVersion !== 1 || manifest.version !== pointer.version || manifest.platform !== pointer.platform ||
+      typeof manifest.archiveSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(manifest.archiveSha256) ||
+      typeof manifest.provenance !== 'string' || !manifest.provenance.includes('verified') || manifest.provenanceVerified !== true ||
+      typeof manifest.binarySha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(manifest.binarySha256) ||
+      typeof manifest.cloudflaredSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(manifest.cloudflaredSha256)) {
+      return { state: 'BLOCKED', evidence: 'Tunnel Client install manifest failed strict provenance or binary-hash metadata checks.' };
+    }
+    const cloudflaredPath = path.join(installDirectory, 'cloudflared.exe');
+    if (!(await isRegularFile(cloudflaredPath))) return { state: 'BLOCKED', evidence: 'Managed cloudflared.exe is missing or unsafe.' };
+    const binaryHash = createHash('sha256').update(await readFile(executablePath)).digest('hex');
+    const cloudflaredHash = createHash('sha256').update(await readFile(cloudflaredPath)).digest('hex');
+    if (binaryHash !== manifest.binarySha256 || cloudflaredHash !== manifest.cloudflaredSha256) {
+      return { state: 'BLOCKED', evidence: 'Managed Tunnel Client executable hash does not match the protected installation manifest.' };
+    }
+    return { state: 'READY', version: pointer.version, evidence: 'Managed Tunnel Client ' + pointer.version + ' passed provenance metadata and executable SHA-256 verification.' };
+  } catch {
+    return { state: 'BLOCKED', evidence: 'Managed Tunnel Client pointer or manifest could not be read safely.' };
+  }
+}
+
+async function inspectManagedTunnelProfile(root: string): Promise<LocalInspection> {
+  const profilePath = path.join(root, 'config', 'tunnel-client', 'zone-mcp-local.yaml');
+  if (!(await isRegularFile(profilePath))) return { state: 'NOT_CONFIGURED', evidence: 'config/tunnel-client/zone-mcp-local.yaml is absent.' };
+  try {
+    const contents = (await readFile(profilePath, 'utf8')).replace(/^\uFEFF/, '');
+    const apiKeyLines = contents.split(/\r?\n/).filter((line) => /^\s*api_key\s*:/.test(line));
+    const commandLines = contents.split(/\r?\n/).filter((line) => /^\s*command\s*:/.test(line));
+    const safeCredentialReference = apiKeyLines.length === 1 && /^\s*api_key\s*:\s*["']?env:CONTROL_PLANE_API_KEY["']?\s*$/.test(apiKeyLines[0]!);
+    const stdioCommand = commandLines.length === 1 && /^\s*command\s*:\s*"node [^"]*dist\/index\.js"\s*$/.test(commandLines[0]!);
+    if (!safeCredentialReference) return { state: 'BLOCKED', evidence: 'Tunnel profile must reference CONTROL_PLANE_API_KEY; literal or ambiguous credentials are rejected.' };
+    if (!stdioCommand) return { state: 'BLOCKED', evidence: 'Tunnel profile must launch the packaged Zone MCP stdio entrypoint.' };
+    return { state: 'READY', evidence: 'Managed stdio profile is present and references the protected Credential Manager secret through CONTROL_PLANE_API_KEY.' };
+  } catch {
+    return { state: 'BLOCKED', evidence: 'Managed Tunnel Client profile could not be read safely.' };
+  }
+}
+
+/** Read-only local storage, package and Tunnel Client inspection; no network probes, process-list scans or file writes. */
 export async function collectDiagnostics(environment: NodeJS.ProcessEnv = process.env): Promise<DiagnosticReport> {
   const packageMetadata = await readPackageMetadata();
   const platform = process.platform;
@@ -65,28 +135,61 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
     storage.state === 'READY' ? 'Windows Known Folder, local path components and exact user/SYSTEM/Administrators ACL were verified.' : storage.detail,
     storage.state === 'NOT_CONFIGURED' ? 'Run "zone-mcp storage init" to create the protected data root and initial setup journal.' : undefined));
   checks.push(check('storage.setup_journal', storageState,
-    storage.state === 'READY' ? 'Version 1 setup journal is valid and protected.' : storage.state === 'NOT_CONFIGURED' ? 'No initialized setup journal is available.' : 'Setup journal state is blocked by a storage verification failure.',
-    storage.state === 'READY' ? 'Strict schema, bounded size and file ACL were verified.' : storage.detail,
-    storage.state === 'NOT_CONFIGURED' ? 'Run "zone-mcp storage init"; malformed or unknown journal versions are never overwritten.' : undefined));
-  const config = await inspectSetupConfig();
-  checks.push(check('config.parse', config.state,
-    config.state === 'READY' ? 'Protected deny-by-default configuration is valid.' : config.state === 'NOT_CONFIGURED' ? 'Protected configuration has not been initialized.' : 'Protected configuration is blocked by validation.',
-    config.detail,
-    config.state === 'NOT_CONFIGURED' ? 'Run the interactive zone-mcp setup wizard.' : undefined));
-  checks.push(check('security.policy', 'NOT_VERIFIED', 'No effective runtime policy has been loaded by the CLI.', 'The existing Security Engine is not started or configured by doctor.', 'Do not interpret this diagnostic as an authorization grant.'));
+    storage.state === 'READY' ? 'Version 1 setup journal and managed directory ACLs are valid.' : storage.state === 'NOT_CONFIGURED' ? 'No initialized setup journal is available.' : 'Setup journal or managed directory state is blocked by storage verification.',
+    storage.state === 'READY' ? 'Strict schema, bounded size, managed directory tree and protected ACLs were verified.' : storage.detail,
+    storage.state === 'NOT_CONFIGURED' ? 'Run "zone-mcp storage init"; malformed or unknown entries are never overwritten.' : undefined));
+
+  const stdioEntry = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './index.ts' : './index.js', import.meta.url));
+  checks.push(await isRegularFile(stdioEntry)
+    ? check('host.process', 'READY', 'Production MCP stdio entrypoint is packaged; Tunnel Client owns the child process lifecycle.', 'entry=' + path.basename(stdioEntry) + '; transport=stdio')
+    : check('host.process', 'BLOCKED', 'Production MCP stdio entrypoint is missing or unsafe.', 'Expected the packaged Zone MCP stdio entrypoint beside diagnostics.', 'Rebuild and reinstall the Zone MCP npm package.'));
+
+  checks.push(check('security.trust_model', 'READY', 'Owner-approved local trust model uses the launching Windows account and OS ACL/UAC boundaries.', 'No separate local consent broker, Security Engine authorization layer or OAuth Resource Server gate is required for the approved stdio tunnel path.'));
   const capabilities = getBootstrapStatus().capabilities;
   const localAccessAvailable = capabilities.filesystem && capabilities.commands && capabilities.processes && capabilities.git;
   checks.push(localAccessAvailable
-    ? check('security.capabilities', 'READY', 'Local filesystem, PowerShell command, process and Git capabilities are registered under the Host process account.', 'Windows account permissions remain the effective privilege boundary; no local consent or path-grant layer is used.')
+    ? check('security.capabilities', 'READY', 'Local filesystem, PowerShell command, process and Git capabilities are registered under the Host process account.', 'Windows account permissions remain the effective privilege boundary; capability categories are controlled in ChatGPT plugin settings.')
     : check('security.capabilities', 'BLOCKED', 'Expected local-PC capabilities are not registered.', 'The current MCP bootstrap capability invariant failed.'));
-  checks.push(check('host.process', 'NOT_CONFIGURED', 'Managed Host supervisor is not implemented.', 'No canonical Host supervisor or authenticated lifecycle query exists.', 'Host lifecycle remains gated by OD-ACT decisions and the local activation design.'));
-  checks.push(check('host.endpoint', 'BLOCKED', 'The development HTTP endpoint is not approved for tunnel exposure.', 'OAuth Resource Server verification and local endpoint authentication are not implemented.', 'Keep the endpoint loopback-only until both authentication gates are implemented and reviewed.'));
-  checks.push(check('tunnel.binary', 'NOT_CONFIGURED', 'No verified tunnel-client installation is managed by Zone MCP.', 'CLI-1 does not search for or execute arbitrary tunnel-client binaries.', 'Tunnel-client acquisition is deferred until the transport security gates close.'));
-  checks.push(check('tunnel.profile', 'NOT_CONFIGURED', 'No protected tunnel profile is configured.', 'The protected user data root and credential storage are not implemented.', 'Do not create or store tunnel credentials in the current CLI.'));
-  checks.push(check('tunnel.transport', 'BLOCKED', 'Secure MCP Tunnel forwarding is disabled.', 'The local endpoint lacks OAuth Resource Server verification and local endpoint authentication.', 'Do not start tunnel forwarding before the endpoint and Host trust gates close.'));
-  checks.push(check('oauth.resource', 'BLOCKED', 'MCP Resource Server authentication is not implemented.', 'OD-AUTH-01 remains open; no access-token verifier is configured.', 'Resolve the approved OAuth provider and implement independent Resource Server token validation.'));
-  checks.push(check('chatgpt.identity', 'NOT_VERIFIED', 'ChatGPT account pairing is not available in this build.', 'Official Sign in with ChatGPT eligibility remains unresolved; no verified pairing record exists.', 'Do not substitute a third-party identity provider.'));
-  checks.push(check('owner.activation', 'BLOCKED', 'Local owner activation is not implemented.', 'No PowerShell Launcher, Activation Broker or Host-bound IPC exists.', 'ChatGPT and tunnel connectivity must never activate local Windows access.'));
+
+  const root = typeof storage.root === 'string' ? storage.root : undefined;
+  const tunnelInstall = root === undefined ? { state: 'NOT_CONFIGURED', evidence: 'Protected ZoneMCP data root is unavailable.' } as const : await inspectManagedTunnelClient(root);
+  checks.push(check('tunnel.binary', tunnelInstall.state,
+    tunnelInstall.state === 'READY' ? 'Verified Tunnel Client is installed in the managed ZoneMCP components directory.' : tunnelInstall.state === 'NOT_CONFIGURED' ? 'No managed Tunnel Client installation is selected.' : 'Managed Tunnel Client installation failed verification.',
+    tunnelInstall.evidence,
+    tunnelInstall.state === 'NOT_CONFIGURED' ? 'Run "zone-mcp tunnel install" to download and verify the official release.' : undefined));
+
+  const tunnelProfile = root === undefined ? { state: 'NOT_CONFIGURED', evidence: 'Protected ZoneMCP data root is unavailable.' } as const : await inspectManagedTunnelProfile(root);
+  checks.push(check('tunnel.profile', tunnelProfile.state,
+    tunnelProfile.state === 'READY' ? 'Managed Tunnel Client stdio profile is valid.' : tunnelProfile.state === 'NOT_CONFIGURED' ? 'No managed Tunnel Client profile is configured.' : 'Managed Tunnel Client profile failed safety validation.',
+    tunnelProfile.evidence,
+    tunnelProfile.state === 'NOT_CONFIGURED' ? 'Configure config/tunnel-client/zone-mcp-local.yaml using the protected Credential Manager reference.' : undefined));
+
+  let credentialState: ReadinessState = 'NOT_CONFIGURED';
+  let credentialEvidence = 'The exact ZoneMCP runtime credential target has not been checked because no valid managed profile is present.';
+  if (tunnelProfile.state === 'READY') {
+    try {
+      const present = await isRuntimeCredentialPresent();
+      credentialState = present ? 'READY' : 'NOT_CONFIGURED';
+      credentialEvidence = present ? 'The exact generic Credential Manager target exists; secret bytes were not read or exposed.' : 'The exact ZoneMCP runtime credential target is absent from Windows Credential Manager.';
+    } catch {
+      credentialState = 'NOT_VERIFIED';
+      credentialEvidence = 'Windows Credential Manager could not verify the exact runtime credential target.';
+    }
+  }
+  checks.push(check('tunnel.credential', credentialState,
+    credentialState === 'READY' ? 'Zone MCP runtime credential is present in Windows Credential Manager.' : credentialState === 'NOT_CONFIGURED' ? 'Zone MCP runtime credential is not configured.' : 'Zone MCP runtime credential presence could not be verified.',
+    credentialEvidence,
+    credentialState === 'NOT_CONFIGURED' ? 'Create or restore the exact ZoneMCP runtime credential through the approved setup flow.' : undefined));
+
+  const tunnelTransportState: ReadinessState = tunnelInstall.state === 'BLOCKED' || tunnelProfile.state === 'BLOCKED'
+    ? 'BLOCKED'
+    : tunnelInstall.state !== 'READY' || tunnelProfile.state !== 'READY' || credentialState !== 'READY'
+      ? 'NOT_CONFIGURED'
+      : 'NOT_VERIFIED';
+  checks.push(check('tunnel.transport', tunnelTransportState,
+    tunnelTransportState === 'NOT_VERIFIED' ? 'Managed stdio tunnel configuration is ready; live tunnel connectivity has not been verified by this read-only diagnostic.' : tunnelTransportState === 'BLOCKED' ? 'Tunnel forwarding is blocked by an invalid binary or unsafe profile.' : 'Managed stdio tunnel is not fully configured.',
+    'Transport=stdio; no HTTP endpoint, OAuth Resource Server or separate local activation broker is used.',
+    tunnelTransportState === 'NOT_CONFIGURED' ? 'Complete the missing Tunnel Client installation, profile or Credential Manager setup.' : tunnelTransportState === 'NOT_VERIFIED' ? 'Run "zone-mcp tunnel doctor" and then "zone-mcp start" when lifecycle commands are available.' : undefined));
 
   const byState: Record<ReadinessState, number> = {
     READY: 0, NOT_CONFIGURED: 0, NEEDS_USER_ACTION: 0, BLOCKED: 0,

@@ -113,7 +113,30 @@ $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
 $admins = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $expected = @($user.Value, $system.Value, $admins.Value)
 $full = [int][System.Security.AccessControl.FileSystemRights]::FullControl
+$operation = $env:ZONE_MCP_ACL_OPERATION
 foreach ($item in $targets) {
+  if ($operation -eq 'set') {
+    if ($item.kind -eq 'directory') {
+      $acl = [System.Security.AccessControl.DirectorySecurity]::new()
+      $inherit = [System.Security.AccessControl.InheritanceFlags]::ContainerInherit -bor [System.Security.AccessControl.InheritanceFlags]::ObjectInherit
+      $acl.SetAccessRuleProtection($true, $false)
+      $acl.SetOwner($user)
+      foreach ($sid in @($user, $system, $admins)) {
+        $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, $full, $inherit, [System.Security.AccessControl.PropagationFlags]::None, [System.Security.AccessControl.AccessControlType]::Allow)
+        $acl.AddAccessRule($rule)
+      }
+      [System.IO.Directory]::SetAccessControl($item.path, $acl)
+    } elseif ($item.kind -eq 'file') {
+      $acl = [System.Security.AccessControl.FileSecurity]::new()
+      $acl.SetAccessRuleProtection($true, $false)
+      $acl.SetOwner($user)
+      foreach ($sid in @($user, $system, $admins)) {
+        $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, $full, [System.Security.AccessControl.AccessControlType]::Allow)
+        $acl.AddAccessRule($rule)
+      }
+      [System.IO.File]::SetAccessControl($item.path, $acl)
+    } else { throw 'ACL object kind invalid' }
+  }
   if ($item.kind -eq 'directory') { $acl = [System.IO.Directory]::GetAccessControl($item.path); $expectedInheritance = 3 }
   elseif ($item.kind -eq 'file') { $acl = [System.IO.File]::GetAccessControl($item.path); $expectedInheritance = 0 }
   else { throw 'ACL object kind invalid' }
@@ -253,6 +276,25 @@ export async function verifyAcl(targetPath: string, kind: 'directory' | 'file', 
   catch { throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'Windows ACL verification returned an invalid result.'); }
   if (result.valid !== true) throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'The user-data ACL does not match the required restricted access list.');
 }
+export async function applyAndVerifyAcls(
+  targets: readonly { path: string; kind: 'directory' | 'file' }[],
+  userSid: string
+): Promise<void> {
+  if (targets.length === 0) return;
+  for (const target of targets) await assertNoReparsePoints(target.path);
+  const output = await runPowerShell(BATCH_ACL_SCRIPT, {
+    ZONE_MCP_ACL_TARGETS: JSON.stringify(targets),
+    ZONE_MCP_ACL_USER_SID: userSid,
+    ZONE_MCP_ACL_OPERATION: 'set'
+  });
+  let result: { valid?: unknown; count?: unknown };
+  try { result = JSON.parse(output) as { valid?: unknown; count?: unknown }; }
+  catch { throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'Windows batch ACL application returned an invalid result.'); }
+  if (result.valid !== true || result.count !== targets.length) {
+    throw new StorageError('STORAGE_ACL_VERIFY_FAILED', 'One or more user-data ACLs could not be applied and verified.');
+  }
+}
+
 export async function verifyAcls(
   targets: readonly { path: string; kind: 'directory' | 'file' }[],
   userSid: string

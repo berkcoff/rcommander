@@ -1,6 +1,6 @@
 # ZM-017 Stage 4 acceptance and Stage 5 implementation - 2026-12-06
 
-**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: LIVE ACCEPTED / SERVICE TRANSITION EDGE PENDING. Stage 5 Git and development workflows: BASE ACCEPTED / INSTALLED TOOLS DISCOVERY EXTENSION DEFERRED. Package & Module Management: INITIAL IMPLEMENTATION LOCAL / LIVE ACCEPTANCE PENDING. Stage 7 Desktop Adapter: PLANNED. Stage 6 Windows Launcher: PLANNED.**
+**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: LIVE ACCEPTED / SERVICE TRANSITION EDGE PENDING. Stage 5 Git and development workflows: BASE ACCEPTED. Package & Module Management: ACCEPTED. Stage 7 Desktop Adapter: LIVE ACCEPTED. Stage 6 Windows Launcher: LIVE ACCEPTED / GLOBAL NPM PACKAGE, MANAGED TUNNEL LIFECYCLE, VERIFIED INSTALL/ROLLBACK, USER DATA PRESERVATION, FULL REGRESSION AND LIVE TUNNEL ACCEPTANCE PASSED. MCP Server Manager: OWNER-APPROVED / QUEUED. Global Prompts & Skills: OWNER-APPROVED / QUEUED.**
 
 - Added five dedicated tools: `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`.
 - Process identity uses PID plus Windows creation time. Inventory is bounded to 200 entries and omits command lines. Details expose executable path, working-set memory and CPU time.
@@ -704,3 +704,83 @@ The target separates the reusable core from Windows platform adapters, MCP Host/
 # OWNER EXECUTION ORDER UPDATE - 2026-12-06
 
 The owner revised the remaining delivery order. Active sequence: (1) Package & Module Management; (2) Stage 5 extension - Installed Tools Discovery; (3) Stage 7 - Desktop Adapter; (4) Stage 6 - Windows Launcher. Existing Stage 5 Git/development workflows remain accepted. Installed Tools Discovery is deliberately scheduled after Package & Module Management and before Stage 7; it does not include package installation/update/removal. Package & Module Management initial implementation is recorded in docs/specifications/PACKAGE_MODULE_MANAGEMENT.md. No Stage 5 discovery extension, Stage 7 desktop automation or Stage 6 launcher work should start before preceding stages are accepted.
+
+
+---
+
+# OWNER-APPROVED DELIVERY UPDATE — 2026-12-06
+
+**OWNER_APPROVED:** Three consecutive stages are now approved. This section supersedes earlier roadmap entries that listed Stage 6 as merely planned or Stage 7 as future work. Stage 7 Desktop Adapter is LIVE ACCEPTED (see `docs/specifications/STAGE7_DESKTOP_ADAPTER.md`); Package & Module Management is accepted. Stage 6 is active; the two new stages follow it sequentially.
+
+## Stage 6 — Windows Launcher: installation and unified lifecycle
+
+Approved scope and acceptance contract: `docs/specifications/STAGE6_WINDOWS_LAUNCHER.md`.
+
+- Private npm package; npm owns package-code installation/update/removal.
+- Canonical per-user data root: `%LOCALAPPDATA%\ZoneMCP`. Configuration, state, logs, managed Tunnel Client, Prompts and Skills remain outside the npm package and survive package updates.
+- Explicit install and integrity/provenance verification of the official Windows Tunnel Client; stable versioned EXE location under `%LOCALAPPDATA%\ZoneMCP\components\tunnel-client\`. The active runtime must not depend on a dated `%TEMP%` extraction directory.
+- Unified CLI lifecycle: `start`, `stop`, `restart`, `status`, `doctor`; explicit Tunnel Client install/verify actions.
+- During per-user install/setup, create `%USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1`. This is a PowerShell launcher script, not a `.lnk` shortcut; it resolves the installed CLI, invokes `zone-mcp start`, contains no secrets, and is preserved if user-modified. It is not a second settings directory.
+- No npm postinstall download/launch, self-update, service, scheduled task, registry startup entry, elevation or automatic startup persistence.
+- Ordinary npm uninstall removes package files only; product data and credentials require separate explicit product-uninstall choices.
+
+## New Stage — MCP Server Manager: third-party MCP servers
+
+Approved scope and acceptance contract: `docs/specifications/MCP_SERVER_MANAGER.md`.
+
+- One global `%LOCALAPPDATA%\ZoneMCP\config\mcp.json`, with a familiar `mcpServers` structure.
+- Local stdio and remote Streamable HTTP transports; strict config validation, secret references, enable/disable, process/connection lifecycle and bounded diagnostics.
+- MCP tool aggregation through Zone MCP, namespaced tool names, isolated upstream failures and live call forwarding.
+- Initial compatibility targets: Sequential Thinking, Serena and Context7.
+- Third-party servers execute with the Host account's Windows permissions; process separation is not a security sandbox.
+- Cursor configuration import/export is explicitly excluded.
+
+## New Stage — Global Prompts & Skills
+
+Approved scope and acceptance contract: `docs/specifications/GLOBAL_PROMPTS_SKILLS.md`.
+
+- Global Prompts under `%LOCALAPPDATA%\ZoneMCP\prompts\`.
+- Global Skills under `%LOCALAPPDATA%\ZoneMCP\skills\`, each skill with `SKILL.md` and optional references/scripts/assets.
+- Explicit enable/disable, validated metadata, stable IDs and persistence across npm updates.
+- MCP Prompts/Resources and management tools, plus adapters for AI clients whose support can be verified.
+- No claim that MCP can rewrite a client's hidden system prompt or guarantee automatic application of skills. Skill scripts are never executed merely by discovery or reading.
+- Cursor configuration import/export is explicitly excluded.
+
+## Active execution order
+
+1. Package & Module Management — ACCEPTED.
+2. Stage 7 — Desktop Adapter — LIVE ACCEPTED.
+3. Stage 6 — Windows Launcher — ACTIVE; managed data root, stable Tunnel Client 0.0.22, start/stop/restart/status/doctor and explicit official-release tunnel install/rollback are implemented. Global npm launcher and data-preservation tests passed; final package containing install/rollback commands still needs global reinstall and final regression/live verification.
+4. MCP Server Manager — APPROVED, queued after Stage 6 acceptance.
+5. Global Prompts & Skills — APPROVED, queued after MCP Server Manager acceptance.
+
+Do not begin a later stage before the preceding stage's acceptance gates pass. Preserve the current uncommitted Stage 6/Stage 7 files and all untracked `experiments/**` and `references/**` artifacts; this documentation update does not authorize staging, committing or pushing unrelated work.
+
+
+### Stage 6 implementation progress — 2026-12-06
+
+**PARTIAL IMPLEMENTATION / NOT ACCEPTED.**
+
+- %LOCALAPPDATA%\ZoneMCP initialized; managed config, components, state, logs, cache, prompts and skills directories created and Windows ACLs verified.
+- Tunnel Client 0.0.22 is installed at the stable components/tunnel-client/0.0.22/windows-amd64/ path. Official archive SHA-256 and Sigstore provenance were verified. The protected manifest records SHA-256 for tunnel-client.exe and cloudflared.exe; lifecycle commands verify both.
+- Explicit tunnel install/rollback commands are included in the final global npm package. The installer uses GitHub CLI to download the latest official Windows AMD64 release, verify attestations for archive/SBOM/licenses/checksum manifest, verify archive SHA-256 and embedded SPDX, and atomically select a version. The final global CLI install command downloaded and verified v0.0.22 and correctly reported it already installed/current.
+- Rollback switches current.json to previous.json while retaining version directories. A successful rollback has not yet been live-tested because only one verified version is installed.
+- start/stop/restart/status/doctor are implemented. PID, creation time, executable path and profile identity are checked; lifecycle operations are serialized by a per-user mutex. Stop sends targeted Ctrl+Break and uses only a bounded, identity-revalidated force fallback.
+- Final global npm package installation succeeded. It created/preserved %USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1. The launcher was invoked successfully from %TEMP%, resolving the global CLI rather than the repository.
+- npm uninstall preserved the launcher, data root, Tunnel Client profile, binary and Credential Manager entry. Reinstall was idempotent. A user-modified launcher was preserved across another uninstall/reinstall.
+- Four user-data hashes (profile, current pointer, install manifest and setup journal) remained unchanged across npm uninstall/install.
+- Product uninstall dry-run includes the generated launcher. Exact generated content is recognized; a modified launcher is marked BLOCKED and preserved.
+- Live Remote Commander tests: managed start/status/stop/restart PASS; final global tunnel install and doctor PASS. Live ChatGPT system_info and powershell_execute succeeded; 58 tools registered. CONTROL_PLANE_API_KEY was verified ABSENT from the Host and its child process environment.
+- npm postinstall creates the user PowerShell launcher only for global installs and only when CLI help exposes start. Local installs are no-ops; unmanaged and user-modified files are preserved. No network access or Tunnel Client launch/download occurs in postinstall.
+- Full regression before the final uninstall-integrity helper: 25 files passed, 2 skipped; 162 tests passed, 3 skipped. After the helper change: typecheck/build PASS and focused uninstall tests 13/13 PASS. MCP SDK smoke passed in the full regression.
+
+**Remaining acceptance gates:** successful rollback after a second verified release version exists; a final full regression after the last small uninstall-integrity change. npm package self-update, services and startup persistence remain explicit non-goals. No commit or push has been made; user artifacts remain unstaged.
+
+
+## Stage 6 final acceptance — 2026-12-06
+
+**LIVE ACCEPTED.** The final Windows regression passed (163 passed, 3 skipped); typecheck, build and 58-tool SDK smoke passed. Official Tunnel Client v0.0.21 provenance and SHA-256 were verified; live rollback 0.0.22 → 0.0.21 → 0.0.22 passed, and the managed service was restarted on 0.0.22. The global npm package launcher, uninstall/reinstall data preservation, and live ChatGPT system_info call passed. See docs/specifications/STAGE6_WINDOWS_LAUNCHER.md for detailed evidence.
+
+## GitHub security automation — 2026-12-06
+
+**IMPLEMENTED / FIRST RUN PENDING PUSH.** Windows CI (Node 20/22/24), CodeQL, pull-request dependency review, weekly Dependabot updates, npm audit, secret scanning and push protection are configured. Workflow run results are acceptance evidence and must be checked after push.

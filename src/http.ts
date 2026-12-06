@@ -1,4 +1,5 @@
-﻿import { createMcpHandler } from '@modelcontextprotocol/server';
+﻿import './security/sanitize-runtime-env.js';
+import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   localhostHostValidation,
   localhostOriginValidation,

@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promis
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { JOURNAL_VERSION, SetupJournalSchema, StorageError, type SetupJournal, type UserDataLocation } from '../src/storage/contracts.js';
+import { JOURNAL_VERSION, MANAGED_STORAGE_DIRECTORIES, SetupJournalSchema, StorageError, type SetupJournal, type UserDataLocation } from '../src/storage/contracts.js';
 import { initializeUserStorageAt, inspectUserStorageAt, loadSetupJournalAt, persistSetupJournalAt } from '../src/storage/journal.js';
 import { assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from '../src/storage/windows.js';
 
@@ -58,12 +58,13 @@ describe.runIf(process.platform === 'win32')('protected Windows storage integrat
     await verifyAcl(location.root, 'directory', location.userSid);
     await expect(verifyAcl(location.root, 'directory', 'S-1-5-21-1-2-3-1000')).rejects.toMatchObject({ code: 'STORAGE_ACL_VERIFY_FAILED' });
     await verifyAcl(path.join(location.root, 'setup-journal.json'), 'file', location.userSid);
+    for (const name of MANAGED_STORAGE_DIRECTORIES) await verifyAcl(path.join(location.root, name), 'directory', location.userSid);
     const status = await inspectUserStorageAt(location);
     expect(status.state).toBe('READY');
     const second = await initializeUserStorageAt(location);
     expect(second.created).toBe(false);
     expect(second.journal.installationId).toBe(first.journal.installationId);
-  }, 20000);
+  }, 60000);
 
   it('atomically replaces a journal while preserving installation identity', async () => {
     const location = await createLocation();

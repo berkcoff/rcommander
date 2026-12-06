@@ -1,9 +1,10 @@
 import { parseArgs } from 'node:util';
 import { CliError, type CliInvocation } from './cli-contracts.js';
 
-const COMMANDS = new Set(['help', 'version', 'doctor', 'status', 'setup', 'uninstall', 'reset']);
+const COMMANDS = new Set(['help', 'version', 'doctor', 'status', 'start', 'stop', 'restart', 'setup', 'uninstall', 'reset']);
 const STORAGE_COMMANDS = new Set(['init', 'status']);
 const HOST_COMMANDS = new Set(['start', 'status', 'stop']);
+const TUNNEL_COMMANDS = new Set(['doctor', 'status', 'install', 'rollback']);
 
 export function parseCliArguments(argv: string[]): CliInvocation {
   const parsed = (() => {
@@ -46,6 +47,11 @@ export function parseCliArguments(argv: string[]): CliInvocation {
       throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "zone-mcp host start", "zone-mcp host status" or "zone-mcp host stop".');
     }
     command = ('host-' + second) as CliInvocation['command'];
+  } else if (first === 'tunnel') {
+    if (second === undefined || !TUNNEL_COMMANDS.has(second)) {
+      throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "zone-mcp tunnel install", "zone-mcp tunnel doctor", "zone-mcp tunnel status" or "zone-mcp tunnel rollback".');
+    }
+    command = ('tunnel-' + second) as CliInvocation['command'];
   } else {
     if (second !== undefined || (first !== undefined && !COMMANDS.has(first))) {
       throw new CliError('CLI_UNKNOWN_COMMAND', 'Unknown command. Run "zone-mcp --help" to see supported commands.');

@@ -1,3 +1,4 @@
+import './security/sanitize-runtime-env.js';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
 import { createZoneMcpServer } from './mcp-server.js';
 import { HostLifecycle } from './operations/host-lifecycle.js';

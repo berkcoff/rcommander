@@ -7,6 +7,8 @@ import type { UserDataLocation } from '../src/storage/contracts.js';
 vi.mock('../src/storage/windows.js', () => ({
   assertNoReparsePoints: vi.fn(async () => undefined),
   verifyAcl: vi.fn(async () => undefined),
+  verifyAcls: vi.fn(async () => undefined),
+  applyAndVerifyAcls: vi.fn(async () => undefined),
   applyAndVerifyAcl: vi.fn(async (target: string) => {
     if (target.endsWith('.tmp')) throw new Error('simulated ACL application failure');
   }),

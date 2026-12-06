@@ -2,6 +2,7 @@ import * as z from 'zod/v4';
 
 export const JOURNAL_VERSION = 1 as const;
 export const JOURNAL_MAX_BYTES = 64 * 1024;
+export const MANAGED_STORAGE_DIRECTORIES = ['config', 'components', 'state', 'logs', 'cache', 'prompts', 'skills'] as const;
 
 const StepIdSchema = z.enum([
   'PREFLIGHT',

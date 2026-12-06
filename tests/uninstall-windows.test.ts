@@ -3,6 +3,38 @@ import path from 'node:path';
 import os from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from '../src/storage/windows.js';
+import { verifyManagedLauncherContent } from '../src/storage/uninstall.js';
+
+describe('per-user launcher uninstall ownership', () => {
+  it('accepts only the exact generated launcher and preserves modified content', async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-launcher-integrity-'));
+    roots.push(directory);
+    const file = path.join(directory, 'Start-ZoneMCP.ps1');
+    const generated = [
+      '# ZoneMCP-Managed-Launcher: v1',
+      '[CmdletBinding()]',
+      'param(',
+      '    [Parameter(ValueFromRemainingArguments = $true)]',
+      '    [string[]]$Arguments',
+      ')',
+      '',
+      "$ErrorActionPreference = 'Stop'",
+      "$cli = Get-Command -Name 'zone-mcp' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+      'if ($null -eq $cli) {',
+      "    Write-Error 'Zone MCP CLI was not found on PATH. Open a new PowerShell window or repair the global npm installation.'",
+      '    exit 1',
+      '}',
+      '& $cli.Source start @Arguments',
+      'exit $LASTEXITCODE',
+      ''
+    ].join('\r\n');
+    await writeFile(file, generated, 'utf8');
+    await expect(verifyManagedLauncherContent(file)).resolves.toBeUndefined();
+
+    await writeFile(file, generated + '# user customization\\r\\n', 'utf8');
+    await expect(verifyManagedLauncherContent(file)).rejects.toMatchObject({ code: 'UNINSTALL_EXTERNAL_FILE_MODIFIED' });
+  });
+});
 
 const roots: string[] = [];
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });

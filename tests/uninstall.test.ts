@@ -16,10 +16,12 @@ async function fixture(): Promise<{ location: UserDataLocation; platform: Uninst
   const platform: UninstallPlatform = {
     verifyRoot: async (candidate) => { if (candidate.root !== root) throw new Error('root mismatch'); },
     verifyFile: async (file) => { const stat = await import('node:fs/promises').then((fs) => fs.lstat(file)); if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('unsafe'); },
+    verifyDirectory: async (directory) => { const stat = await import('node:fs/promises').then((fs) => fs.lstat(directory)); if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('unsafe directory'); },
     verifyExternalFile: async (file) => { const stat = await import('node:fs/promises').then((fs) => fs.lstat(file)); if (!stat.isFile() || stat.isSymbolicLink()) throw new Error('unsafe external file'); },
     protectExternalFile: async () => undefined,
     tunnelClientRunning: async () => false,
     removeFile: async (file) => { await rm(file); },
+    removeDirectory: async (directory) => { await rm(directory, { recursive: true }); },
     removeRoot: async (directory) => { await rmdir(directory); },
     credentialPresent: async (target) => { expect(target).toBe(RUNTIME_CREDENTIAL_TARGET); return credential; },
     deleteCredential: async (target) => { expect(target).toBe(RUNTIME_CREDENTIAL_TARGET); credential = false; }
@@ -38,6 +40,20 @@ describe('D5-D uninstall inventory and deletion', () => {
     expect(inventory.items.map((item) => item.name)).toEqual(['setup-journal.json']);
     expect(inventory.credentialPresent).toBe('PRESENT');
     expect(await readdir(location.root)).toEqual(before);
+  });
+
+  it('recognizes and deletes only known managed directories after explicit confirmation', async () => {
+    const { location, platform } = await fixture();
+    const directory = path.join(location.root, 'components');
+    await mkdir(path.join(directory, 'tunnel-client'), { recursive: true });
+    await writeFile(path.join(directory, 'tunnel-client', 'runtime.exe'), 'fixture');
+    const inventory = await inspectUninstallAt(location, { platform });
+    expect(inventory.canDeleteProductData).toBe(true);
+    expect(inventory.items).toContainEqual(expect.objectContaining({ name: 'components', kind: 'owned-directory', state: 'PRESENT' }));
+    const result = await uninstallProductDataAt(location, { confirmed: true, platform });
+    expect(result.deleted).toContain('components');
+    expect(result.remaining).toEqual([]);
+    await expect(readdir(directory)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
   it('blocks deletion on unknown entries, writer locks and orphaned temporary files', async () => {

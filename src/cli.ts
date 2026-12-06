@@ -1,6 +1,8 @@
 #!/usr/bin/env node
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ZONE_MCP_VERSION } from './health.js';
 import { CLI_EXIT_CODES, CliError, type CliExitCode } from './cli-contracts.js';
 import { parseCliArguments } from './cli-parser.js';
@@ -16,6 +18,8 @@ import { parseZoneConfig } from './security/config.js';
 import { HostSupervisorError, LocalHostSupervisor, type HostSupervisorContext, type HostSupervisorPort } from './host/supervisor.js';
 
 export interface CliIO { stdout(message: string): void; stderr(message: string): void; }
+export type TunnelScriptMode = 'start' | 'stop' | 'restart' | 'status' | 'doctor' | 'install' | 'rollback';
+export interface TunnelScriptResult { stdout: string; stderr: string; exitCode: number; }
 const defaultIO: CliIO = {
   stdout: (message) => console.log(message),
   stderr: (message) => console.error(message)
@@ -62,11 +66,44 @@ async function loadHostContext(
   return { location, installationId: journal.journal.installationId, port };
 }
 export interface CliDependencies {
+  tunnelScript?: (mode: TunnelScriptMode) => Promise<TunnelScriptResult>;
   setupPrompts?: SetupPromptPort;
   setupLocation?: UserDataLocation;
   hostLocation?: UserDataLocation;
   hostSupervisor?: HostSupervisorPort;
 }
+const execFileAsync = promisify(execFile);
+
+async function invokeTunnelScript(mode: TunnelScriptMode): Promise<TunnelScriptResult> {
+  const scriptPath = fileURLToPath(new URL('../scripts/zone-mcp-tunnel.ps1', import.meta.url));
+  try {
+    const result = await execFileAsync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', scriptPath, '-Mode', mode], {
+      encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 64 * 1024
+    });
+    return { stdout: result.stdout, stderr: result.stderr, exitCode: 0 };
+  } catch (error) {
+    const failure = error as { code?: unknown; stdout?: string; stderr?: string; killed?: boolean };
+    return {
+      stdout: typeof failure.stdout === 'string' ? failure.stdout : '',
+      stderr: typeof failure.stderr === 'string' ? failure.stderr : '',
+      exitCode: typeof failure.code === 'number' ? failure.code : failure.killed === true ? CLI_EXIT_CODES.diagnosticsIncomplete : CLI_EXIT_CODES.blocked
+    };
+  }
+}
+
+async function runTunnelCommand(mode: TunnelScriptMode, io: CliIO, dependencies: CliDependencies): Promise<CliExitCode> {
+  if (dependencies.tunnelScript === undefined) {
+    const storage = await inspectUserStorage();
+    if (storage.state !== 'READY') throw new StorageError('TUNNEL_STORAGE_NOT_READY', storage.detail);
+  }
+  const result = dependencies.tunnelScript === undefined
+    ? await invokeTunnelScript(mode)
+    : await dependencies.tunnelScript(mode);
+  if (result.stdout.trim().length > 0) io.stdout(result.stdout.trimEnd());
+  if (result.stderr.trim().length > 0) io.stderr(result.stderr.trimEnd());
+  return result.exitCode === 0 ? CLI_EXIT_CODES.success : result.exitCode === CLI_EXIT_CODES.diagnosticsIncomplete ? CLI_EXIT_CODES.diagnosticsIncomplete : CLI_EXIT_CODES.blocked;
+}
+
 export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies: CliDependencies = {}): Promise<CliExitCode> {
   try {
     const invocation = parseCliArguments(argv);
@@ -87,11 +124,25 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
         const result = await inspectUserStorage();
         io.stdout('Protected user storage: ' + result.state + '.');
         if (result.state === 'READY') {
-          io.stdout('Setup journal version 1 verified; updated at ' + result.updatedAt + '.');
+          io.stdout('Setup journal version 1 verified; managed directories and ACLs are valid; updated at ' + result.updatedAt + '.');
           return CLI_EXIT_CODES.success;
         }
         io.stdout(result.detail);
         return result.state === 'BLOCKED' ? CLI_EXIT_CODES.blocked : CLI_EXIT_CODES.diagnosticsIncomplete;
+      }
+      case 'start':
+      case 'stop':
+      case 'restart':
+      case 'tunnel-doctor':
+      case 'tunnel-status':
+      case 'tunnel-install':
+      case 'tunnel-rollback': {
+        const mode = invocation.command === 'tunnel-doctor' ? 'doctor'
+          : invocation.command === 'tunnel-status' ? 'status'
+          : invocation.command === 'tunnel-install' ? 'install'
+          : invocation.command === 'tunnel-rollback' ? 'rollback'
+          : invocation.command;
+        return await runTunnelCommand(mode, io, dependencies);
       }
       case 'setup': {
         let prompts = dependencies.setupPrompts;
@@ -110,8 +161,8 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
             return CLI_EXIT_CODES.diagnosticsIncomplete;
           }
           io.stdout(result.state === 'ALREADY_CONFIGURED' ? 'Zone MCP local setup is already configured.' : 'Zone MCP local setup completed.');
-          io.stdout('The protected configuration is deny-by-default. Capability categories are configured only in the connected ChatGPT plugin settings.');
-          io.stdout('No separate local owner-consent mode is used; application safeguards remain enforced by the local Security Engine.');
+          io.stdout('Capability categories are controlled only in the connected ChatGPT plugin settings.');
+          io.stdout('Local access runs under the launching Windows account and is bounded by Windows ACL/UAC plus application-level validation and stability safeguards; no separate local consent broker or Security Engine authorization layer is used.');
           io.stdout('The diagnostic HTTP Host can be started separately with "zone-mcp host start". Remote Device enrollment, relay authentication and protected capabilities remain disabled.');
           return CLI_EXIT_CODES.success;
         } finally { closePrompts?.(); }

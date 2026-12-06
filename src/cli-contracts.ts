@@ -28,7 +28,7 @@ export interface DiagnosticReport {
   };
   checks: DiagnosticCheck[];
 }
-export type CliCommand = 'help' | 'version' | 'doctor' | 'status' | 'storage-init' | 'storage-status' | 'setup' | 'host-start' | 'host-status' | 'host-stop' | 'uninstall' | 'reset';
+export type CliCommand = 'help' | 'version' | 'doctor' | 'status' | 'start' | 'stop' | 'restart' | 'storage-init' | 'storage-status' | 'setup' | 'host-start' | 'host-status' | 'host-stop' | 'tunnel-doctor' | 'tunnel-status' | 'tunnel-install' | 'tunnel-rollback' | 'uninstall' | 'reset';
 export interface CliInvocation { command: CliCommand; json: boolean; confirm?: boolean; deleteRuntimeCredential?: boolean; }
 export type CliErrorCode = 'CLI_INVALID_ARGUMENTS' | 'CLI_UNKNOWN_COMMAND' | 'CLI_UNEXPECTED_ERROR' | 'CLI_INTERACTIVE_REQUIRED';
 export class CliError extends Error {

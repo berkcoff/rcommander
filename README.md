@@ -1,65 +1,184 @@
 # Zone MCP
 
-## Current implementation validation - 2026-12-06
+Local, policy-governed Model Context Protocol (MCP) server for Windows. Zone MCP runs under the Windows account that launches it and exposes only the capabilities registered and enabled by the connected ChatGPT plugin settings, subject to local validation and safety limits.
 
-The connected ChatGPT tunnel was live-verified for the ten filesystem/command tools. Stage 3 now adds five process-management tools locally: `process_list`, `process_details`, `process_start`, `process_wait`, and `process_terminate`. The updated Host binary passed local MCP SDK stdio smoke with all 15 tools, including a disposable child-process launch/termination/wait test. The new five process tool schemas still require live tunnel exposure verification after restarting the local Host and refreshing the ChatGPT connection if needed. Production authentication/identity remains a separate open gate.
+> **Development status:** public GitHub repository; private, unpublished npm package. Version 0.2.0. Windows 10/11 and Node.js 20+ are the intended runtime baseline. Stage 6 implementation is in progress; the current live validation was performed on the project owner's Windows environment.
 
-**Credential caution:** the initial broad Runtime API key created with `All` permissions was subsequently revoked. A replacement runtime key was created and stored only in Windows Credential Manager under the exact target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`. Never put key material in this repository, chat, screenshots or logs.
+## Install model
 
-Zone MCP is a local Windows MCP server and ChatGPT plugin integration project. The repository and npm package are private, unpublished, and under staged development.
+Zone MCP is distributed as a Node.js package. During this private development phase, install it from a local checkout or a private package source when one is configured. It is not published to the public npm registry.
 
-## Current product direction
+From a local checkout:
 
-- **Direct local connection:** ChatGPT connects directly to the Zone MCP installation on the user's Windows PC through OpenAI Secure MCP Tunnel. The local tunnel-client connects outbound to the local Zone MCP Host.
-- **No Zone MCP cloud:** Zone MCP does not operate a hosted Relay, public MCP backend, remote Device enrollment service, account service, cloud database, cloud job queue or cloud telemetry service. OpenAI Secure MCP Tunnel is an external transport, not Zone MCP infrastructure.
-- **Local execution:** the MCP process runs with the Windows account privileges of the user who launched it, subject to ordinary application safeguards.
-- **Capability settings:** categories are enabled or disabled exclusively in the connected Zone MCP plugin settings in ChatGPT. The local setup wizard does not duplicate that selector or persist category preferences.
-- **Trust model:** the connected AI client is trusted within configured application guardrails. Zone MCP does not prove that each request was personally initiated by the human owner or distinguish normal requests from prompt injection or a compromised client.
-- **D1-D3 correction:** the former Zone MCP account linking, managed Identity Provider/OAuth broker and multiple Remote Devices per account decisions were specific to the now-superseded Relay architecture. They are no longer applicable. D4 (ChatGPT-native capability settings) remains OWNER_APPROVED.
-- **D5/D6:** D5-A/B/C/D local audit, storage, retention and guarded uninstall/reset controls are implemented and Windows-tested. D6-A/B deadlines and unknown-outcome semantics are implemented; D6-C stdio shutdown is locally implemented and smoke-tested. External tunnel-client exit/reconnect behavior remains unverified.
-- **Usage model:** no Zone MCP proprietary cloud metering, per-user/device/session quotas or arbitrary operation-count limits. External ChatGPT/OpenAI platform limits remain outside Zone MCP control. Local size, timeout, concurrency and resource bounds are security/reliability safeguards, not usage quotas.
+```powershell
+npm install
+npm run build
+npm pack --pack-destination $env:TEMP
+$package = Join-Path $env:TEMP 'zone-mcp-0.2.0.tgz'
+npm install --global --allow-scripts=file:$package $package
+zone-mcp.cmd --help
+zone-mcp.cmd tunnel doctor
+```
 
-Current architecture contract: `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
-Historical Relay documents are retained with explicit supersession notices and are not current implementation specifications.
+To remove the globally linked local package:
 
-## Current development baseline
+```powershell
+npm uninstall --global zone-mcp
+```
 
-- Windows 10 local PC is the only validated target.
-- Node.js/npm manage the local package and runtime.
-- The MCP server registers 15 tools: system diagnostics, eight filesystem tools, PowerShell execution, and five process-management tools. Dedicated Windows resource and Git tools remain future stages.
-- The development HTTP endpoint is loopback-only at `http://127.0.0.1:32145/mcp`. It is not authenticated and is **not tunnel-ready**. Do not connect it to a live ChatGPT tunnel until transport-specific authentication and local process trust gates are implemented and verified.
-- Local stdio smoke verifies all 15 registered tools, including process listing/details/start/wait/termination and bounded shutdown. Production authentication/identity and external tunnel-client supervision/reconnect behavior remain OPEN. The unauthenticated development HTTP endpoint remains a separate, unapproved candidate and is not tunnel-ready.
-- The CLI provides help/version, read-only diagnostics, protected per-user storage inspection/initialization and a first-run wizard that writes only a deny-by-default HTTP Host bootstrap configuration. That bootstrap configuration is not yet consumed by a production Host.
+The global package command is registered by the `bin` entry in `package.json`. A global install runs a bounded `postinstall` step that creates `%USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1`; local installs do not create user files. The launcher is created only when the installed CLI exposes the production `start` command, and existing or user-modified files are never overwritten. The hook performs no network access and does not download Tunnel Client. On npm versions that gate lifecycle scripts, explicitly allow only this package's install script (for a local tarball, use `--allow-scripts=file:<exact-tarball-path>`). Node.js 20 or newer is required. The package is Windows-specific and depends on Windows APIs for desktop and system operations.
 
-## CLI
+The package metadata deliberately retains `"private": true`. Do not run `npm publish`; public or private-registry publication is not currently authorized. The local package can still be installed from a directory using npm.
 
-- `zone-mcp --help`
-- `zone-mcp --version`
-- `zone-mcp doctor`
-- `zone-mcp status`
-- `zone-mcp storage init`
-- `zone-mcp storage status`
-- `zone-mcp setup`
-- `zone-mcp host start` (diagnostic-only; local loopback endpoint)
-- `zone-mcp host status` (diagnostic supervisor status)
-- `zone-mcp host stop` (diagnostic Host shutdown)
-- `zone-mcp uninstall` (dry-run inventory; `--confirm` required for product-data deletion)
-- `zone-mcp reset` (same guarded data cleanup; retains installed package files)
-- Uninstall/reset includes only the exact ZoneMCP launcher and `zone-mcp-local.yaml` profile files; it blocks while `tunnel-client.exe` is running and preserves all other tunnel-client files
-- `--delete-runtime-credential` is a separate opt-in and requires `--confirm`; it targets only the exact ZoneMCP runtime credential
+## Quick start
 
-Setup creates no capability-category preferences and grants no OS access. ChatGPT plugin settings are the only category selector; local Security Engine safeguards independently validate operations.
+```powershell
+zone-mcp.cmd --help
+zone-mcp.cmd --version
+zone-mcp.cmd storage status
+zone-mcp.cmd tunnel install
+zone-mcp.cmd tunnel doctor
+zone-mcp.cmd start
+zone-mcp.cmd tunnel status
+```
 
-## Security and release boundary
+- In PowerShell, use the `zone-mcp.cmd` shim for CLI commands; the generated npm `zone-mcp.ps1` shim may exit the current PowerShell session. The user launcher calls the `.cmd` shim safely.
+- `doctor` performs read-only environment and readiness diagnostics.
+- `storage init` creates the protected per-user data root and managed directories. `storage status` verifies them.
+- `tunnel doctor` validates the managed Tunnel Client binary, profile and Credential Manager reference.
+- `start`, `stop` and `restart` control the production stdio Host through the managed Tunnel Client.
+- `tunnel status` verifies the managed process identity; top-level `status` shows overall readiness.
+- `setup` remains an optional wizard for the separate diagnostic HTTP Host; it is not required for the production stdio tunnel.
+- Capability categories are configured only in the connected ChatGPT plugin settings. Local setup does not duplicate that selector or grant Windows permissions.
 
-Ordinary safeguards include strict schemas, default-deny policy, application allowlists/guardrails, path and command validation, safe process spawning, bounded I/O/output, timeouts, audit/redaction and fail-closed behavior. These are not a Windows sandbox and do not prove human intent.
+## Complete CLI reference
 
-The former three ZM-012 local consent modes and their local selection/approval UI are cancelled. Do not implement persistent/current-session/per-operation consent or the former Named Pipe owner-activation flow. Historical D3 experiments and the former Activation Broker are not current architecture.
+### General
 
-This repository is not a production-ready public plugin or published npm package. Do not publish it. Production authentication/identity, external tunnel-client lifecycle/recovery and protected OS capability execution remain separate design and implementation gates. The D5/D6 local lifecycle work does not authorize exposing Windows resources or activating OS capabilities.
+| Command | Purpose | Changes state |
+|---|---|---|
+| `zone-mcp --help` or `zone-mcp help` | Print complete command reference | No |
+| `zone-mcp --version` or `zone-mcp version` | Print package version | No |
+| `zone-mcp doctor` | Full readiness diagnostics | No |
+| `zone-mcp doctor --json` | Versioned JSON diagnostics | No |
+| `zone-mcp status` | Concise readiness summary | No |
+| `zone-mcp status --json` | Versioned JSON status | No |
+| `zone-mcp start` | Start the production stdio tunnel and MCP Host | Yes |
+| `zone-mcp stop` | Gracefully stop the managed Tunnel Client and MCP Host | Yes |
+| `zone-mcp restart` | Restart the production stdio tunnel | Yes |
+| `zone-mcp tunnel install` | Download and verify the latest official Tunnel Client release | Yes; requires GitHub CLI and a stopped Tunnel Client |
+| `zone-mcp tunnel doctor` | Validate Tunnel Client binary, profile and protected credential | No |
+| `zone-mcp tunnel status` | Verify managed Tunnel Client PID and process identity | No |
+| `zone-mcp tunnel rollback` | Switch to the previous verified Tunnel Client version | Yes; requires a stopped Tunnel Client |
+| `zone-mcp setup` | Configure the separate diagnostic HTTP Host | Yes, diagnostic setup data |
 
-## Binding owner decision ZM-015 — 2026-12-05
+### Protected storage
 
-The owner has explicitly approved OpenAI Secure MCP Tunnel as OpenAI-operated external transport for the direct-local topology. Zone MCP remains a local Windows product and will not operate its own cloud infrastructure. The first controlled compatibility test was the existing stdio Host and `system_info` only. A later controlled connection proof is recorded at the top of this README; production authentication/identity remain unresolved.
+| Command | Purpose | Changes state |
+|---|---|---|
+| `zone-mcp storage init` | Initialize protected per-user data root and setup journal | Yes |
+| `zone-mcp storage status` | Verify storage, ACL and setup journal | No |
 
-**Account eligibility is an open blocker:** current OpenAI Help Center documentation lists full custom MCP for Business and Enterprise/Edu, and read/fetch-only custom MCP for Pro; Free is not listed. Confirm the actual account/workspace UI before planning an end-to-end ChatGPT test. See `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
+### Diagnostic HTTP Host
+
+| Command | Purpose | Changes state |
+|---|---|---|
+| `zone-mcp host start` | Start the separate diagnostic-only loopback HTTP Host | Yes |
+| `zone-mcp host status` | Inspect its supervisor and rendezvous state | No |
+| `zone-mcp host stop` | Request its protected shutdown | Yes |
+
+**Important:** these `host` commands manage only the separate diagnostic HTTP Host, which exposes `system_info` only. Production lifecycle is managed by the top-level `start`, `stop` and `restart` commands through the installed Tunnel Client. The diagnostic HTTP endpoint is unauthenticated and must not be exposed through a tunnel or relay.
+
+### Reset and uninstall
+
+| Command | Purpose |
+|---|---|
+| `zone-mcp uninstall` | Dry-run inventory of Zone MCP-owned data; no deletion |
+| `zone-mcp uninstall --confirm` | Delete only verified Zone MCP-owned product data, if all safety checks pass |
+| `zone-mcp reset` | Dry-run inventory for reset; no deletion |
+| `zone-mcp reset --confirm` | Remove verified Zone MCP-owned data while retaining installed npm package files |
+| `zone-mcp uninstall --confirm --delete-runtime-credential` | Additionally delete only the exact Zone MCP runtime credential target |
+| `zone-mcp reset --confirm --delete-runtime-credential` | Same separate credential opt-in for reset |
+
+Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no product data or credential is deleted. Credential deletion is a separate explicit opt-in and targets only the Zone MCP credential entry; the credential value is never displayed. Operations are blocked if ownership cannot be verified or the external Tunnel Client is running.
+
+### Options and exit codes
+
+- `-h`, `--help`: print help without initializing user state.
+- `--version`: print version.
+- `--json`: supported only by `doctor` and `status`.
+- `--confirm`: explicit deletion confirmation for `uninstall` and `reset` only.
+- `--delete-runtime-credential`: separate credential deletion opt-in; requires `--confirm`.
+
+| Exit code | Meaning |
+|---:|---|
+| `0` | Success |
+| `1` | Diagnostics incomplete or user action required |
+| `2` | Operation blocked |
+| `64` | Invalid command or arguments |
+| `70` | Unexpected internal error |
+
+## MCP tool surface
+
+The current Host registers 58 tools across these areas:
+
+- System diagnostics and health.
+- Filesystem listing, search, read, write, stat, move, delete and hashing.
+- Bounded PowerShell command execution.
+- Process listing, details, start, wait and termination.
+- Windows CPU, memory, storage, network, service, environment and system-resource inspection/control.
+- Git status, diff, log, branch operations, explicit staging/unstaging, commits and project script workflows.
+- npm and Chocolatey package/module discovery and guarded package operations.
+- Desktop monitor/window inspection, screenshots, foreground focus, bounded window control, mouse and keyboard actions.
+
+The authoritative tool schemas and safety contracts are maintained in `docs/specifications/MCP_TOOL_CATALOG.md` and the linked stage specifications.
+
+## Runtime architecture and data ownership
+
+- The npm package contains the CLI, MCP Host entrypoint, compiled runtime and bundled PowerShell scripts; the Tunnel Client binary is installed separately and is not embedded in the npm package.
+- All Zone MCP configuration, managed components, process state, cache and logs live under `%LOCALAPPDATA%\ZoneMCP`.
+- The active Tunnel Client profile is `%LOCALAPPDATA%\ZoneMCP\config\tunnel-client\zone-mcp-local.yaml`; its API key is a reference to the exact Windows Credential Manager target, never a literal secret.
+- The verified Tunnel Client executable is stored under `%LOCALAPPDATA%\ZoneMCP\components\tunnel-client\<version>\windows-amd64\` and selected through `current.json`.
+- The per-user launcher is `%USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1`. Global npm installation creates it idempotently; local project installation does nothing. Existing or user-modified files are preserved.
+- npm `postinstall` performs no network access and does not download Tunnel Client. Explicit `zone-mcp tunnel install` uses GitHub CLI to download the latest official Windows AMD64 release, verify Sigstore provenance for the archive/SBOM/licenses/checksum manifest, verify archive SHA-256 and embedded SPDX, then install into the stable versioned directory with per-file hashes. `zone-mcp tunnel rollback` switches to the previous verified version. GitHub CLI is required; the active Tunnel Client must be stopped before install or rollback.
+- Updating/reinstalling npm package files must not delete or overwrite the data root, Tunnel Client profile, current version pointer or Windows Credential Manager entry.
+- Runtime credentials are read from Windows Credential Manager and passed to the Tunnel Client process environment. The MCP Host immediately removes `CONTROL_PLANE_API_KEY` from its own environment before tools initialize, preventing tool-launched child processes from inheriting it.
+- No Zone MCP cloud service or hosted relay is part of the current direct-local architecture.
+
+## Security and operational boundaries
+
+- No Windows service, scheduled task, startup persistence or automatic background launch is installed.
+- No privilege elevation or ACL bypass.
+- No local owner-consent prompt system; capability category settings belong to ChatGPT plugin settings.
+- Strict argument and path validation, allowlists/guardrails, bounded I/O, timeouts, audit minimization and fail-closed behavior are ordinary application safeguards, not a Windows sandbox.
+- Screenshots and desktop input are explicit, bounded operations. Keyboard input must target a foreground window whose identity has been verified.
+- Never expose the unauthenticated diagnostic HTTP endpoint through the tunnel.
+- Do not publish this package. The package is private and under staged development.
+
+## Development
+
+```powershell
+npm run typecheck
+npm test
+npm run build
+npm run smoke
+npm run check
+```
+
+`npm run check` runs typechecking, the test suite, production build and local MCP SDK stdio smoke test.
+
+## Project documentation
+
+- `docs/ROADMAP.md` — stage ordering, status and acceptance evidence.
+- `docs/specifications/MCP_TOOL_CATALOG.md` — registered MCP tools.
+- `docs/specifications/PACKAGE_MODULE_MANAGEMENT.md` — npm/Chocolatey package tools.
+- `docs/specifications/STAGE7_DESKTOP_ADAPTER.md` — Desktop Adapter contract and evidence.
+- `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` — direct-local topology.
+- `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md` — reusable Node.js module direction.
+
+## License and publication
+
+The GitHub repository is public. The npm package remains `private: true` and unpublished. Repository visibility does not itself grant a software license; no npm publication or registry distribution is authorized by this change.
+## CI and security checks
+
+The repository runs Windows CI on Node.js 20, 22 and 24, including typecheck, tests, build, MCP SDK smoke and npm audit. CodeQL scans TypeScript/JavaScript, Dependency Review checks pull requests, and Dependabot updates npm and GitHub Actions dependencies. GitHub Secret Scanning and push protection are enabled. See [SECURITY.md](SECURITY.md) and [the automation specification](docs/SECURITY_AUTOMATION.md).

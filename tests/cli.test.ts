@@ -29,6 +29,13 @@ describe('CLI argument contract', () => {
     expect(parseCliArguments(['host', 'start'])).toEqual({ command: 'host-start', json: false });
     expect(parseCliArguments(['host', 'status'])).toEqual({ command: 'host-status', json: false });
     expect(parseCliArguments(['host', 'stop'])).toEqual({ command: 'host-stop', json: false });
+    expect(parseCliArguments(['start'])).toEqual({ command: 'start', json: false });
+    expect(parseCliArguments(['stop'])).toEqual({ command: 'stop', json: false });
+    expect(parseCliArguments(['restart'])).toEqual({ command: 'restart', json: false });
+    expect(parseCliArguments(['tunnel', 'doctor'])).toEqual({ command: 'tunnel-doctor', json: false });
+    expect(parseCliArguments(['tunnel', 'status'])).toEqual({ command: 'tunnel-status', json: false });
+    expect(parseCliArguments(['tunnel', 'install'])).toEqual({ command: 'tunnel-install', json: false });
+    expect(parseCliArguments(['tunnel', 'rollback'])).toEqual({ command: 'tunnel-rollback', json: false });
   });
   it('supports guarded uninstall/reset dry-run and explicit destructive options', () => {
     expect(parseCliArguments(['uninstall'])).toEqual({ command: 'uninstall', json: false, confirm: false, deleteRuntimeCredential: false });
@@ -41,7 +48,7 @@ describe('CLI argument contract', () => {
   it('rejects unknown commands, unknown options, duplicate flags and extra positionals', () => {
     for (const args of [
       ['not-a-command'], ['doctor', '--unknown'], ['doctor', '--json', '--json'],
-      ['doctor', 'status'], ['--version', 'doctor'], ['version', '--json'], ['storage'], ['storage', 'unknown'], ['storage', 'init', 'extra'], ['setup', '--json'], ['host'], ['host', 'restart'], ['host', 'start', 'extra'], ['host', 'status', '--json']
+      ['doctor', 'status'], ['--version', 'doctor'], ['version', '--json'], ['storage'], ['storage', 'unknown'], ['storage', 'init', 'extra'], ['setup', '--json'], ['host'], ['host', 'restart'], ['host', 'start', 'extra'], ['host', 'status', '--json'], ['tunnel'], ['tunnel', 'doctor', 'extra'], ['tunnel', 'status', '--json']
     ]) expect(() => parseCliArguments(args)).toThrow(CliError);
   });
   it('does not accept secret-bearing or arbitrary flags', () => {
@@ -52,16 +59,17 @@ describe('CLI argument contract', () => {
 });
 
 describe('read-only diagnostics', () => {
-  it('reports the current package and preserves blocked security gates', async () => {
+  it('reports the current owner-approved stdio trust model without stale OAuth or local-activation blockers', async () => {
     const report = await collectDiagnostics({ npm_config_user_agent: 'npm/12.2.3 node/v26.13.1 win32 x64' });
     expect(report.schemaVersion).toBe(1);
     expect(report.service).toBe('zone-mcp');
-    expect(report.summary.overall).toBe('BLOCKED');
+    expect(report.summary.overall).toBe('INCOMPLETE');
     expect(report.checks.find((item) => item.id === 'package.cli')?.state).toBe('READY');
     expect(report.checks.find((item) => item.id === 'runtime.npm')?.state).toBe('READY');
-    expect(report.checks.find((item) => item.id === 'host.endpoint')?.state).toBe('BLOCKED');
-    expect(report.checks.find((item) => item.id === 'tunnel.transport')?.state).toBe('BLOCKED');
-    expect(report.checks.find((item) => item.id === 'owner.activation')?.state).toBe('BLOCKED');
+    expect(report.checks.find((item) => item.id === 'host.process')?.state).toBe('READY');
+    expect(report.checks.find((item) => item.id === 'security.trust_model')?.state).toBe('READY');
+    expect(report.checks.find((item) => item.id === 'tunnel.transport')?.state).not.toBe('BLOCKED');
+    expect(report.checks.some((item) => ['host.endpoint', 'oauth.resource', 'chatgpt.identity', 'owner.activation'].includes(item.id))).toBe(false);
     expect(report.checks.find((item) => item.id === 'security.capabilities')?.state).toBe('READY');
   });
   it('does not infer npm readiness when invocation metadata is absent', async () => {
@@ -92,13 +100,40 @@ describe('CLI execution', () => {
     expect(stdout).toHaveBeenCalledWith(CLI_HELP);
     expect(stderr).not.toHaveBeenCalled();
   });
-  it('returns a non-zero blocked result for incomplete readiness', async () => {
+  it('returns the diagnostics-incomplete result when readiness is not yet complete', async () => {
     const stdout = vi.fn();
     const stderr = vi.fn();
     const result = await runCli(['doctor'], { stdout, stderr });
-    expect(result).toBe(CLI_EXIT_CODES.blocked);
+    expect(result).toBe(CLI_EXIT_CODES.diagnosticsIncomplete);
     expect(stdout).toHaveBeenCalledOnce();
     expect(stderr).not.toHaveBeenCalled();
+  });
+  it('dispatches managed Tunnel Client lifecycle and diagnostic commands through the script adapter', async () => {
+    const calls: string[] = [];
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const tunnelScript = vi.fn(async (mode: 'start' | 'stop' | 'restart' | 'status' | 'doctor' | 'install' | 'rollback') => {
+      calls.push(mode);
+      return { stdout: mode + ' completed', stderr: '', exitCode: 0 };
+    });
+    for (const [args, expected] of [
+      [['start'], 'start'], [['stop'], 'stop'], [['restart'], 'restart'],
+      [['tunnel', 'status'], 'status'], [['tunnel', 'doctor'], 'doctor'],
+      [['tunnel', 'install'], 'install'], [['tunnel', 'rollback'], 'rollback']
+    ] as const) {
+      expect(await runCli([...args], { stdout, stderr }, { tunnelScript })).toBe(CLI_EXIT_CODES.success);
+      expect(stdout).toHaveBeenLastCalledWith(expected + ' completed');
+    }
+    expect(calls).toEqual(['start', 'stop', 'restart', 'status', 'doctor', 'install', 'rollback']);
+    expect(stderr).not.toHaveBeenCalled();
+  });
+  it('maps a blocked Tunnel Client lifecycle result to the blocked exit code', async () => {
+    const stderr = vi.fn();
+    const result = await runCli(['start'], { stdout: vi.fn(), stderr }, {
+      tunnelScript: async () => ({ stdout: '', stderr: 'identity mismatch', exitCode: 2 })
+    });
+    expect(result).toBe(CLI_EXIT_CODES.blocked);
+    expect(stderr).toHaveBeenCalledWith('identity mismatch');
   });
   it('does not echo an unknown positional value that may contain a secret', async () => {
     const stdout = vi.fn();
@@ -127,7 +162,7 @@ describe('CLI execution', () => {
     const stderr = vi.fn();
     const result = await runCli(['doctor', '--json'], { stdout, stderr });
     const report = JSON.parse(stdout.mock.calls[0]?.[0] ?? '{}') as { schemaVersion?: number; checks?: unknown[] };
-    expect(result).toBe(CLI_EXIT_CODES.blocked);
+    expect(result).toBe(CLI_EXIT_CODES.diagnosticsIncomplete);
     expect(report.schemaVersion).toBe(1);
     expect(Array.isArray(report.checks)).toBe(true);
     expect(stderr).not.toHaveBeenCalled();

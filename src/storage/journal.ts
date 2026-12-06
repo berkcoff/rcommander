@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import {
   JOURNAL_MAX_BYTES,
   JOURNAL_VERSION,
+  MANAGED_STORAGE_DIRECTORIES,
   SetupJournalSchema,
   StorageError,
   type JournalLoadResult,
@@ -11,7 +12,7 @@ import {
   type StorageStatus,
   type UserDataLocation
 } from './contracts.js';
-import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from './windows.js';
+import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
 
 const JOURNAL_NAME = 'setup-journal.json';
 const AUDIT_FILE_NAME = 'security-audit.jsonl';
@@ -23,6 +24,7 @@ const LOCK_NAME = 'setup-journal.lock';
 const TEMP_PREFIX = 'setup-journal.';
 const KNOWN_FILES = new Set([JOURNAL_NAME, ...AUDIT_OWNED_FILES, 'security-config.json', 'host-rendezvous.json', 'host-stop.request']);
 const KNOWN_LOCKS = new Set([LOCK_NAME, 'security-config.lock', `${AUDIT_FILE_NAME}.lock`]);
+const KNOWN_DIRECTORIES = new Set<string>(MANAGED_STORAGE_DIRECTORIES);
 
 function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT';
@@ -55,18 +57,68 @@ async function ensureRoot(location: UserDataLocation): Promise<void> {
     await applyAndVerifyAcl(location.root, 'directory', location.userSid);
   } else {
     await verifyAcl(location.root, 'directory', location.userSid);
-    const unexpected = entries.filter((entry) => !KNOWN_FILES.has(entry) && !KNOWN_LOCKS.has(entry));
-    if (unexpected.length > 0) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The existing ZoneMCP directory contains unrecognized files; they were preserved and not modified.');
+    const unexpected = entries.filter((entry) => !KNOWN_FILES.has(entry) && !KNOWN_LOCKS.has(entry) && !KNOWN_DIRECTORIES.has(entry));
+    if (unexpected.length > 0) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The existing ZoneMCP directory contains unrecognized entries; they were preserved and not modified.');
   }
+}
+
+async function assertInitializationEntries(location: UserDataLocation): Promise<void> {
+  for (const entry of await readdir(location.root)) {
+    if (KNOWN_FILES.has(entry)) continue;
+    if (KNOWN_LOCKS.has(entry)) throw new StorageError('STORAGE_WRITE_LOCKED', 'A protected storage writer lock exists. It was preserved; verify no writer is active before initialization.');
+    if (!KNOWN_DIRECTORIES.has(entry)) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The user-data directory contains an unrecognized entry; no files were changed.');
+    const directory = path.join(location.root, entry);
+    await assertNoReparsePoints(directory);
+    const info = await lstat(directory);
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed storage directory is not a regular directory.');
+  }
+}
+
+async function verifyManagedDirectoryContents(directory: string): Promise<void> {
+  await assertNoReparsePoints(directory);
+  const info = await lstat(directory);
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed ZoneMCP path is not a regular directory.');
+  for (const name of await readdir(directory)) {
+    const child = path.join(directory, name);
+    await assertNoReparsePoints(child);
+    const childInfo = await lstat(child);
+    if (childInfo.isSymbolicLink()) throw new StorageError('STORAGE_REPARSE_POINT', 'A reparse point exists inside a managed ZoneMCP directory.');
+    if (childInfo.isDirectory()) await verifyManagedDirectoryContents(child);
+    else if (!childInfo.isFile()) throw new StorageError('STORAGE_DIRECTORY_ENTRY_UNSAFE', 'A managed ZoneMCP directory contains an unsupported filesystem entry.');
+  }
+}
+
+async function ensureManagedDirectories(location: UserDataLocation): Promise<void> {
+  const targets: { path: string; kind: 'directory' }[] = [];
+  for (const name of MANAGED_STORAGE_DIRECTORIES) {
+    const directory = path.join(location.root, name);
+    try { await mkdir(directory); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw new StorageError('STORAGE_DIRECTORY_CREATE_FAILED', 'A managed ZoneMCP directory could not be created.');
+    }
+    await assertNoReparsePoints(directory);
+    const info = await lstat(directory);
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed ZoneMCP path is not a regular directory.');
+    targets.push({ path: directory, kind: 'directory' });
+  }
+  await applyAndVerifyAcls(targets, location.userSid);
 }
 
 async function assertStorageEntries(location: UserDataLocation): Promise<void> {
   const entries = await readdir(location.root);
+  const directories: { path: string; kind: 'directory' }[] = [];
   for (const entry of entries) {
     if (KNOWN_FILES.has(entry)) continue;
     if (KNOWN_LOCKS.has(entry)) throw new StorageError('STORAGE_WRITE_LOCKED', 'A protected storage writer lock exists. It was preserved; verify no writer is active before manual recovery.');
+    if (KNOWN_DIRECTORIES.has(entry)) {
+      const directory = path.join(location.root, entry);
+      await verifyManagedDirectoryContents(directory);
+      directories.push({ path: directory, kind: 'directory' });
+      continue;
+    }
     throw new StorageError('STORAGE_ROOT_RECOVERY_REQUIRED', 'The protected data root contains an orphaned temporary file or unknown entry; it was preserved for manual recovery.');
   }
+  await verifyAcls(directories, location.userSid);
 }
 async function readBoundedJournal(filePath: string): Promise<{ state: 'OK'; contents: string } | { state: 'TOO_LARGE' } | { state: 'UNREADABLE' }> {
   let handle;
@@ -202,17 +254,21 @@ export async function initializeUserStorage(): Promise<{ root: string; journal: 
 export async function initializeUserStorageAt(location: UserDataLocation): Promise<{ root: string; journal: SetupJournal; created: boolean }> {
   await ensureRoot(location);
   const existing = await loadJournalAt(location);
-  if (existing.state === 'VALID') return { root: location.root, journal: existing.journal, created: false };
   if (existing.state === 'INVALID') throw new StorageError('STORAGE_JOURNAL_INVALID', 'The existing setup journal is invalid; it was preserved and will not be overwritten.');
+  await assertInitializationEntries(location);
+  await ensureManagedDirectories(location);
+  if (existing.state === 'VALID') {
+    await assertStorageEntries(location);
+    return { root: location.root, journal: existing.journal, created: false };
+  }
 
-  const entries = await readdir(location.root);
-  if (entries.some((entry) => !AUDIT_OWNED_FILES.has(entry))) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The user-data directory contains files but no valid setup journal; no files were changed.');
   const journal = createInitialJournal();
   await writeAtomic(location, journal);
   const verified = await loadJournalAt(location);
   if (verified.state !== 'VALID' || verified.journal.installationId !== journal.installationId) {
     throw new StorageError('STORAGE_POST_WRITE_VERIFY_FAILED', 'The newly written setup journal failed its read-back verification.');
   }
+  await assertStorageEntries(location);
   return { root: location.root, journal: verified.journal, created: true };
 }
 
