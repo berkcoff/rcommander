@@ -16,6 +16,14 @@ describe('D6-C Host lifecycle', () => {
     expect(lifecycle.state).toBe('STOPPED');
   });
 
+  it('runs registered cleanup hooks before closing the transport', async () => {
+    const lifecycle = new HostLifecycle();
+    const order: string[] = [];
+    lifecycle.registerShutdownHook(async () => { await Promise.resolve(); order.push('cleanup'); });
+    await lifecycle.shutdown(async () => { order.push('transport'); }, 100);
+    expect(order).toEqual(['cleanup', 'transport']);
+  });
+
   it('forces transport closure when a handler ignores cooperative cancellation', async () => {
     const lifecycle = new HostLifecycle();
     lifecycle.beginOperation();

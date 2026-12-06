@@ -115,3 +115,38 @@ The seven typed desktop tools are implemented locally in `src/desktop.ts`: `desk
 Input is bounded to one action per call. Keyboard names are allowlisted; Windows-key and Ctrl+Alt+Delete chords are rejected; held keys are released in a finally path. Text entry uses SendInput Unicode events. Mouse coordinates are checked against the virtual desktop. Window mutations revalidate HWND, PID, process creation identity and session. Screenshots are explicit-request only, JPEG, at most 1280×720, and are returned as MCP image content without creating files. No hooks, clipboard reads, key capture, background polling, secure-desktop interaction or elevation.
 
 Local typecheck/build and desktop validation unit tests are the first acceptance layer. Live MCP acceptance remains pending until the rebuilt Host registers the seven tools and read-only discovery/screenshot plus disposable-window input tests are invoked through the Secure MCP Tunnel. Stage 7 must be fully accepted before Stage 6 begins.
+
+
+## MCP Server Manager tools
+
+| Tool | Status | Contract |
+|---|---|---|
+| mcp_server_list | Implemented locally | List configured servers, enabled state, transport and live connection state; secret values never returned. |
+| mcp_server_configure | Implemented locally | Atomic versioned mcp.json update; strict stdio/Streamable HTTP schema; new servers disabled. |
+| mcp_server_enable | Implemented locally | Enable one stopped configured server; does not launch it. |
+| mcp_server_disable | Implemented locally | Disable one stopped server; running server must be stopped first. |
+| mcp_server_remove | Implemented locally | Remove one stopped server configuration entry. |
+| mcp_server_start | Implemented locally | Explicitly launch one enabled upstream and discover its tools. |
+| mcp_server_stop | Implemented locally | Close one managed upstream and wait for exact stdio PID + creation-time identity. |
+| mcp_server_restart | Implemented locally | Controlled stop and explicit restart. |
+| mcp_server_status | Implemented locally | Transport health and process identity. |
+| mcp_server_refresh | Implemented locally | Refresh upstream tool discovery and proxy registrations. |
+| mcp_server_tools_list | Implemented locally | List upstream tools, schemas and namespaced proxy names. |
+| mcp_<serverId>__<toolName> | Dynamic / implementation present | Proxy a discovered upstream tool with per-instance active-state check. |
+
+## Global Prompts & Skills tools
+
+| Tool | Status | Contract |
+|---|---|---|
+| prompt_list / prompt_get | Implemented locally | List prompt metadata or read a prompt's Markdown body. |
+| prompt_create / prompt_update | Implemented locally | Create/update prompt metadata and bounded Markdown body. |
+| prompt_set_enabled | Implemented locally | Enable or disable one prompt; new prompts default disabled. |
+| prompt_delete | Implemented locally | Delete exact prompt record and catalog entry. |
+| skill_list / skill_get | Implemented locally | List Skill metadata or read SKILL.md body without frontmatter. |
+| skill_create / skill_update | Implemented locally | Create/update metadata and SKILL.md with generated YAML frontmatter. |
+| skill_set_enabled | Implemented locally | Enable or disable one Skill; new Skills default disabled. |
+| skill_delete | Implemented locally | Delete exact Skill manifest, SKILL.md and catalog entry. |
+| ai_context_adapter_list | Implemented locally | List OpenAI Responses, Anthropic Messages, Google Gemini and generic MCP adapters. |
+| ai_context_render | Implemented locally | Render selected enabled prompts/Skills with source/version metadata. |
+
+Manager and Prompts & Skills tool registration is covered by the expanded MCP SDK smoke. Full live acceptance requires refreshed ChatGPT registry and representative upstream tool calls for Sequential Thinking, Serena and Context7. Cursor configuration import/export remains excluded.

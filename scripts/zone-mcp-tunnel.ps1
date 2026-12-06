@@ -521,6 +521,21 @@ function Show-Status($Install) {
 
 function Invoke-TunnelDoctor($Install) {
     Assert-Profile
+    $current = Get-Status $Install
+    if ($current.State -eq 'RUNNING') {
+        $listeners = @(Get-NetTCPConnection -State Listen -LocalAddress '127.0.0.1' -LocalPort 8080 -ErrorAction SilentlyContinue)
+        if ($listeners.Count -eq 0) { throw 'Managed Tunnel Client is running but its configured health listener is not bound.' }
+        $owners = @($listeners | Select-Object -ExpandProperty OwningProcess -Unique)
+        if ($owners.Count -ne 1 -or [int]$owners[0] -ne [int]$current.Pid) {
+            throw 'The configured health listener is not owned exclusively by the identity-verified managed Tunnel Client.'
+        }
+        Write-Output ('CHECK managed_process PASS PID=' + $current.Pid)
+        Write-Output ('CHECK health_listener PASS 127.0.0.1:8080 owned by managed PID ' + $current.Pid)
+        Write-Output 'RESULT ok (live managed instance)'
+        return
+    }
+    if ($current.State -eq 'UNMANAGED') { throw ('An unmanaged Tunnel Client process exists (PID ' + $current.Pid + '); refusing to run doctor against it.') }
+    if ($current.State -eq 'STOPPED_STALE') { throw 'A stale managed Tunnel Client state exists; run zone-mcp stop to reconcile it before doctor.' }
     $credential = Get-RuntimeCredential
     try {
         $env:CONTROL_PLANE_API_KEY = $credential

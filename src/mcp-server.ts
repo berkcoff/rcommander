@@ -12,6 +12,8 @@ import { ResourceToolError, getCpuResources, getMemoryResources, getStorageResou
 import { registerDevelopmentTools } from './development-tools.js';
 import { registerPackageManagementTools } from './package-management.js';
 import { registerDesktopTools } from './desktop.js';
+import { registerMcpServerManagerTools } from './mcp-manager.js';
+import { registerGlobalPromptSkillTools } from './prompts-skills.js';
 import { DevelopmentToolError } from './development.js';
 
 function errorCode(error: unknown): string {
@@ -30,10 +32,8 @@ function localClockTime(date = new Date()): string {
 function writeToolLog(message: string): void {
   process.stderr.write('[' + localClockTime() + '] ' + message + String.fromCharCode(10));
 }
-function instrumentToolRegistration(server: McpServer): void {
-  const target = server as unknown as { registerTool: (...args: any[]) => unknown };
-  const original = target.registerTool.bind(server);
-  target.registerTool = (name: string, config: unknown, callback: (...args: any[]) => Promise<any>) => original(name, config, async (...args: any[]) => {
+function instrumentToolCallback(name: string, callback: (...args: any[]) => Promise<any>): (...args: any[]) => Promise<any> {
+  return async (...args: any[]) => {
     const started = performance.now();
     writeToolLog('AI -> ' + name + ' START');
     try {
@@ -46,7 +46,27 @@ function instrumentToolRegistration(server: McpServer): void {
       writeToolLog('AI <- ' + name + ' ERROR (' + code + '; ' + Math.round(performance.now() - started) + ' ms)');
       throw error;
     }
-  });
+  };
+}
+
+function instrumentToolRegistration(server: McpServer): void {
+  const target = server as unknown as { registerTool: (...args: any[]) => any };
+  const original = target.registerTool.bind(server);
+  target.registerTool = (name: string, config: unknown, callback: (...args: any[]) => Promise<any>) => {
+    const registered = original(name, config, instrumentToolCallback(name, callback));
+    if (registered && typeof registered.update === 'function') {
+      const update = registered.update.bind(registered);
+      registered.update = (updates: Record<string, unknown>) => {
+        const next = { ...updates };
+        if (typeof next.callback === 'function') {
+          const updatedName = typeof next.name === 'string' ? next.name : name;
+          next.callback = instrumentToolCallback(updatedName, next.callback as (...args: any[]) => Promise<any>);
+        }
+        return update(next);
+      };
+    }
+    return registered;
+  };
 }
 export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   const tracker = new OperationTracker();
@@ -249,5 +269,7 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   registerDevelopmentTools(server, lifecycle, tracker);
   registerPackageManagementTools(server, lifecycle, tracker);
   registerDesktopTools(server, lifecycle, tracker);
+  registerMcpServerManagerTools(server, lifecycle, tracker);
+  registerGlobalPromptSkillTools(server, lifecycle, tracker);
   return server;
 }

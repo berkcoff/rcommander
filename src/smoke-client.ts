@@ -4,7 +4,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -23,9 +23,18 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard'];
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard', 'mcp_server_list', 'mcp_server_configure', 'mcp_server_enable', 'mcp_server_disable', 'mcp_server_remove', 'mcp_server_start', 'mcp_server_stop', 'mcp_server_restart', 'mcp_server_status', 'mcp_server_refresh', 'mcp_server_tools_list', 'prompt_list', 'prompt_get', 'prompt_create', 'prompt_update', 'prompt_set_enabled', 'prompt_delete', 'skill_list', 'skill_get', 'skill_create', 'skill_update', 'skill_set_enabled', 'skill_delete', 'ai_context_adapter_list', 'ai_context_render'];
   if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
+  const managerList = jsonOf(await client.callTool({ name: 'mcp_server_list', arguments: {} }), 'mcp_server_list');
+  if (!Array.isArray(managerList.servers)) throw new Error('mcp_server_list response invalid.');
+  const adapters = jsonOf(await client.callTool({ name: 'ai_context_adapter_list', arguments: {} }), 'ai_context_adapter_list');
+  for (const adapter of ['openai-responses', 'anthropic-messages', 'google-gemini', 'mcp']) if (!adapters.adapters.includes(adapter)) throw new Error('Missing AI context adapter: ' + adapter);
+  const prompts = jsonOf(await client.callTool({ name: 'prompt_list', arguments: {} }), 'prompt_list');
+  const skills = jsonOf(await client.callTool({ name: 'skill_list', arguments: {} }), 'skill_list');
+  if (!Array.isArray(prompts.prompts) || !Array.isArray(skills.skills)) throw new Error('Global catalog list response invalid.');
+  console.log('[PASS] MCP Server Manager and Global Prompts & Skills tool registration/catalog read.');
+
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
   if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.2.0') throw new Error('system_info returned an invalid status.');
@@ -136,6 +145,64 @@ try {
   const protectedChocolatey = await client.callTool({ name: 'choco_package_uninstall', arguments: { packageId: 'chocolatey' } });
   if (!protectedChocolatey.isError) throw new Error('choco_package_uninstall did not protect Chocolatey.');
   console.log('[PASS] package mutation guards: reject npm flags/global path ambiguity and protect active Node/Chocolatey packages.');
+  const fixturePath = join(root, 'tests', 'fixtures', 'stdio-echo-server.mjs');
+  const managerId = 'smoke-' + randomUUID().slice(0, 8);
+  let managerConfigured = false;
+  try {
+    const configured = jsonOf(await client.callTool({ name: 'mcp_server_configure', arguments: {
+      serverId: managerId,
+      config: { transport: 'stdio', enabled: false, command: process.execPath, args: [fixturePath], cwd: root, env: {}, secretRefs: {} }
+    } }), 'mcp_server_configure');
+    if (configured.configured !== true || configured.enabled !== false) throw new Error('MCP server did not default to disabled.');
+    managerConfigured = true;
+    await client.callTool({ name: 'mcp_server_enable', arguments: { serverId: managerId } });
+    const started = jsonOf(await client.callTool({ name: 'mcp_server_start', arguments: { serverId: managerId } }), 'mcp_server_start');
+    if (started.state !== 'running' || started.toolCount !== 2 || !started.pid) throw new Error('MCP stdio fixture did not start with two tools.');
+    const discovered = jsonOf(await client.callTool({ name: 'mcp_server_tools_list', arguments: { serverId: managerId } }), 'mcp_server_tools_list');
+    if (!discovered.tools.some((tool: any) => tool.proxyName === 'mcp_' + managerId + '__echo')) throw new Error('MCP tool aggregation did not expose the namespaced echo tool.');
+    const echoed = await client.callTool({ name: 'mcp_' + managerId + '__echo', arguments: { text: 'aggregated stdio works' } });
+    if (textOf(echoed, 'aggregated stdio echo') !== 'aggregated stdio works') throw new Error('Aggregated stdio tool returned an unexpected result.');
+    const refreshed = jsonOf(await client.callTool({ name: 'mcp_server_refresh', arguments: { serverId: managerId } }), 'mcp_server_refresh');
+    if (refreshed.refreshed !== true || refreshed.toolCount !== 2) throw new Error('MCP tool refresh failed.');
+    const restarted = jsonOf(await client.callTool({ name: 'mcp_server_restart', arguments: { serverId: managerId } }), 'mcp_server_restart');
+    if (restarted.state !== 'running' || restarted.toolCount !== 2) throw new Error('MCP server restart failed.');
+    const echoedAgain = await client.callTool({ name: 'mcp_' + managerId + '__echo', arguments: { text: 'restart works' } });
+    if (textOf(echoedAgain, 'aggregated stdio echo after restart') !== 'restart works') throw new Error('Aggregated tool failed after restart.');
+    await client.callTool({ name: 'mcp_server_stop', arguments: { serverId: managerId } });
+    const stopped = jsonOf(await client.callTool({ name: 'mcp_server_status', arguments: { serverId: managerId } }), 'mcp_server_status');
+    if (stopped.state !== 'stopped') throw new Error('MCP server did not stop.');
+    await client.callTool({ name: 'mcp_server_disable', arguments: { serverId: managerId } });
+    await client.callTool({ name: 'mcp_server_remove', arguments: { serverId: managerId } });
+    managerConfigured = false;
+    console.log('[PASS] MCP Server Manager: stdio configure/enable/start/discovery/proxy/refresh/restart/stop/disable/remove.');
+  } finally {
+    if (managerConfigured) {
+      await client.callTool({ name: 'mcp_server_stop', arguments: { serverId: managerId } }).catch(() => undefined);
+      await client.callTool({ name: 'mcp_server_remove', arguments: { serverId: managerId } }).catch(() => undefined);
+    }
+  }
+
+  const promptId = 'smoke-' + randomUUID().slice(0, 8);
+  const skillId = 'smoke-' + randomUUID().slice(0, 8);
+  try {
+    await client.callTool({ name: 'prompt_create', arguments: { id: promptId, name: 'Smoke prompt', description: 'Temporary smoke prompt', content: 'Preserve factual accuracy.', tags: ['smoke'] } });
+    await client.callTool({ name: 'prompt_set_enabled', arguments: { id: promptId, enabled: true } });
+    await client.callTool({ name: 'skill_create', arguments: { id: skillId, name: 'Smoke skill', description: 'Temporary smoke skill', content: 'Check the source and report uncertainty.', tags: ['smoke'] } });
+    await client.callTool({ name: 'skill_set_enabled', arguments: { id: skillId, enabled: true } });
+    const renderedOpenAI = jsonOf(await client.callTool({ name: 'ai_context_render', arguments: { adapter: 'openai-responses', promptIds: [promptId], skillIds: [skillId] } }), 'ai_context_render(openai)');
+    if (!renderedOpenAI.instructions.includes('Preserve factual accuracy.') || !renderedOpenAI.instructions.includes('Check the source')) throw new Error('OpenAI adapter did not render enabled prompt and Skill.');
+    const renderedAnthropic = jsonOf(await client.callTool({ name: 'ai_context_render', arguments: { adapter: 'anthropic-messages', promptIds: [promptId], skillIds: [skillId] } }), 'ai_context_render(anthropic)');
+    if (!renderedAnthropic.system.includes('Preserve factual accuracy.')) throw new Error('Anthropic adapter did not render the prompt.');
+    const renderedGemini = jsonOf(await client.callTool({ name: 'ai_context_render', arguments: { adapter: 'google-gemini', promptIds: [promptId], skillIds: [skillId] } }), 'ai_context_render(gemini)');
+    if (!renderedGemini.systemInstruction.parts[0].text.includes('Check the source')) throw new Error('Gemini adapter did not render the Skill.');
+    const renderedMcp = jsonOf(await client.callTool({ name: 'ai_context_render', arguments: { adapter: 'mcp', promptIds: [promptId], skillIds: [skillId] } }), 'ai_context_render(mcp)');
+    if (!renderedMcp.resources.some((item: any) => item.uri === 'zone://prompts/' + promptId) || !renderedMcp.resources.some((item: any) => item.uri === 'zone://skills/' + skillId)) throw new Error('MCP adapter did not expose prompt/Skill resources.');
+    console.log('[PASS] Global Prompts & Skills: create/get/list/enable/render all four adapters/delete.');
+  } finally {
+    await client.callTool({ name: 'prompt_delete', arguments: { id: promptId } }).catch(() => undefined);
+    await client.callTool({ name: 'skill_delete', arguments: { id: skillId } }).catch(() => undefined);
+  }
+
 
   const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'ZoneMcpHost', action: 'stop' } });
   if (!protectedService.isError) throw new Error('service_control did not protect the Zone MCP service name.');

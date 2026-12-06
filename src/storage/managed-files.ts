@@ -1,0 +1,157 @@
+import { randomUUID } from 'node:crypto';
+import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import path from 'node:path';
+import { initializeUserStorage } from './index.js';
+import { StorageError } from './contracts.js';
+import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from './windows.js';
+
+export type ManagedArea = 'config' | 'prompts' | 'skills';
+
+let locationPromise: Promise<Awaited<ReturnType<typeof resolveUserDataLocation>>> | undefined;
+
+async function managedLocation(): Promise<Awaited<ReturnType<typeof resolveUserDataLocation>>> {
+  if (!locationPromise) {
+    locationPromise = (async () => { await initializeUserStorage(); return resolveUserDataLocation(); })();
+  }
+  try { return await locationPromise; }
+  catch (error) { locationPromise = undefined; throw error; }
+}
+
+function validateSegment(segment: string): void {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._ -]{0,127}$/.test(segment) || segment === '.' || segment === '..' || /[. ]$/.test(segment)) {
+    throw new StorageError('MANAGED_PATH_INVALID', 'Managed storage path segment is invalid.');
+  }
+  const stem = segment.split('.')[0]!.toUpperCase();
+  if (/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/.test(stem)) {
+    throw new StorageError('MANAGED_PATH_INVALID', 'Managed storage path segment uses a reserved Windows name.');
+  }
+}
+
+async function getManagedParent(area: ManagedArea, segments: readonly string[], createParents: boolean) {
+  if (segments.length === 0) throw new StorageError('MANAGED_PATH_INVALID', 'A managed file path is required.');
+  for (const segment of segments) validateSegment(segment);
+  const location = await managedLocation();
+  await assertNoReparsePoints(location.root);
+  await verifyAcl(location.root, 'directory', location.userSid);
+  let parent = path.join(location.root, area);
+  await assertNoReparsePoints(parent);
+  await verifyAcl(parent, 'directory', location.userSid);
+  for (const segment of segments.slice(0, -1)) {
+    parent = path.join(parent, segment);
+    try {
+      await lstat(parent);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || !createParents) throw error;
+      await mkdir(parent);
+      await applyAndVerifyAcl(parent, 'directory', location.userSid);
+    }
+    await assertNoReparsePoints(parent);
+    await verifyAcl(parent, 'directory', location.userSid);
+  }
+  const target = path.resolve(parent, segments.at(-1)!);
+  const relative = path.relative(path.join(location.root, area), target);
+  if (relative.startsWith('..') || path.isAbsolute(relative)) throw new StorageError('MANAGED_PATH_INVALID', 'Managed storage path escapes its approved directory.');
+  return { location, parent, target };
+}
+
+export async function readManagedText(area: ManagedArea, segments: readonly string[], maxBytes = 262_144): Promise<string | undefined> {
+  let resolved;
+  try { resolved = await getManagedParent(area, segments, false); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  const { location, target } = resolved;
+  let info;
+  try { info = await lstat(target); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  if (!info.isFile() || info.isSymbolicLink() || info.size > maxBytes) {
+    throw new StorageError('MANAGED_FILE_INVALID', 'Managed file is not a bounded regular file.');
+  }
+  await assertNoReparsePoints(target);
+  await verifyAcl(target, 'file', location.userSid);
+  const content = await readFile(target);
+  if (content.byteLength > maxBytes) throw new StorageError('MANAGED_FILE_TOO_LARGE', 'Managed file exceeds its size limit.');
+  return content.toString('utf8');
+}
+
+export async function writeManagedTextAtomic(area: ManagedArea, segments: readonly string[], content: string, maxBytes = 262_144): Promise<void> {
+  const bytes = Buffer.from(content, 'utf8');
+  if (bytes.byteLength > maxBytes) throw new StorageError('MANAGED_FILE_TOO_LARGE', 'Managed file exceeds its size limit.');
+  const { location, parent, target } = await getManagedParent(area, segments, true);
+  const lockPath = target + '.lock';
+  let lock;
+  let temporary: string | undefined;
+  try {
+    lock = await open(lockPath, 'wx', 0o600);
+    await applyAndVerifyAcl(lockPath, 'file', location.userSid);
+    try {
+      const existing = await lstat(target);
+      if (!existing.isFile() || existing.isSymbolicLink()) throw new StorageError('MANAGED_FILE_INVALID', 'Managed target is not a regular file.');
+      await assertNoReparsePoints(target);
+      await verifyAcl(target, 'file', location.userSid);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    temporary = path.join(parent, path.basename(target) + '.' + randomUUID() + '.tmp');
+    const handle = await open(temporary, 'wx', 0o600);
+    try { await handle.writeFile(bytes); await handle.sync(); }
+    finally { await handle.close(); }
+    await applyAndVerifyAcl(temporary, 'file', location.userSid);
+    await rename(temporary, target);
+    temporary = undefined;
+    await assertNoReparsePoints(target);
+    await verifyAcl(target, 'file', location.userSid);
+  } catch (error) {
+    if (error instanceof StorageError) throw error;
+    if (!lock && (error as NodeJS.ErrnoException).code === 'EEXIST') throw new StorageError('MANAGED_FILE_BUSY', 'Another operation is writing this managed file.');
+    throw new StorageError('MANAGED_FILE_WRITE_FAILED', 'Managed file write failed.');
+  } finally {
+    if (temporary) await rm(temporary, { force: true }).catch(() => undefined);
+    await lock?.close().catch(() => undefined);
+    if (lock) await rm(lockPath, { force: true }).catch(() => undefined);
+  }
+}
+
+
+export async function deleteManagedText(area: ManagedArea, segments: readonly string[]): Promise<boolean> {
+  let resolved;
+  try { resolved = await getManagedParent(area, segments, false); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+  const { location, target } = resolved;
+  let info;
+  try { info = await lstat(target); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+  if (!info.isFile() || info.isSymbolicLink()) throw new StorageError('MANAGED_FILE_INVALID', 'Managed target is not a regular file.');
+  await assertNoReparsePoints(target);
+  await verifyAcl(target, 'file', location.userSid);
+  const lockPath = target + '.lock';
+  let lock;
+  try {
+    lock = await open(lockPath, 'wx', 0o600);
+    await applyAndVerifyAcl(lockPath, 'file', location.userSid);
+    const current = await lstat(target);
+    if (!current.isFile() || current.isSymbolicLink()) throw new StorageError('MANAGED_FILE_INVALID', 'Managed target changed during deletion.');
+    await assertNoReparsePoints(target);
+    await verifyAcl(target, 'file', location.userSid);
+    await rm(target);
+    return true;
+  } catch (error) {
+    if (error instanceof StorageError) throw error;
+    if (!lock && (error as NodeJS.ErrnoException).code === 'EEXIST') throw new StorageError('MANAGED_FILE_BUSY', 'Another operation owns this managed file.');
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw new StorageError('MANAGED_FILE_DELETE_FAILED', 'Managed file deletion failed.');
+  } finally {
+    await lock?.close().catch(() => undefined);
+    if (lock) await rm(lockPath, { force: true }).catch(() => undefined);
+  }
+}

@@ -13,6 +13,12 @@ export class HostLifecycle {
   #state: HostLifecycleState = 'ACCEPTING';
   #active = 0;
   #shutdownPromise: Promise<{ forced: boolean }> | undefined;
+  readonly #shutdownHooks = new Set<() => Promise<void> | void>();
+  registerShutdownHook(hook: () => Promise<void> | void): () => void {
+    if (this.#state !== 'ACCEPTING') throw new HostShuttingDownError();
+    this.#shutdownHooks.add(hook);
+    return () => this.#shutdownHooks.delete(hook);
+  }
   get state(): HostLifecycleState { return this.#state; }
   get signal(): AbortSignal { return this.#controller.signal; }
   get activeCount(): number { return this.#active; }
@@ -51,7 +57,11 @@ export class HostLifecycle {
       const closeRemaining = Math.max(0, deadline - performance.now());
       let closeTimer: NodeJS.Timeout | undefined;
       const closeResult = await Promise.race([
-        Promise.resolve().then(closeTransport).then(() => 'closed' as const, () => 'close-error' as const),
+        Promise.resolve().then(async () => {
+          for (const hook of [...this.#shutdownHooks]) await hook();
+          this.#shutdownHooks.clear();
+          await closeTransport();
+        }).then(() => 'closed' as const, () => 'close-error' as const),
         new Promise<'timeout'>((resolve) => { closeTimer = setTimeout(() => resolve('timeout'), closeRemaining); })
       ]);
       if (timer) clearTimeout(timer);

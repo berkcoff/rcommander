@@ -685,3 +685,82 @@ Dedicated filesystem MCP tools added alongside `system_info`, `fs_list`, `fs_sea
 ## ZM-017 filesystem tranche ? Windows and live Host verification (2026-12-06)
 
 **VERIFIED:** `npm run typecheck`; full `npm test` (124 passed, 2 skipped, 0 failed); `npm run build`; and `npm run smoke`. The official SDK stdio smoke discovered all 10 tools and invoked all six new filesystem tools against a disposable temporary directory (write, read, stat, hash, move, delete), followed by clean SIGTERM shutdown. The official Windows Tunnel Launcher restarted the rebuilt Host (tunnel-client PID 19092; Host PID 20928). Live `/healthz` and `/readyz` returned HTTP 200 (`live` / `ready`), and the connected ChatGPT MCP `system_info` returned `status: ok` and confirmed the six new tools registered in the running Host. The tool binding exposed to this assistant session still lists only `system_info`, so direct ChatGPT tool-schema invocation of the six new tools was not independently available; all six were nevertheless exercised through the official MCP stdio protocol against the rebuilt binary.
+
+
+## ZM-018 - Zone Chat local AI conversation client and compaction - 2026-12-06
+
+**STATUS: OWNER_APPROVED ARCHITECTURAL DIRECTION / DOCUMENTATION ONLY. IMPLEMENTATION NOT AUTHORIZED.**
+
+The owner approves the Zone Chat direction as a future local user-facing capability in the Zone MCP ecosystem:
+
+1. Provide a PowerShell chat client (`zone chat`) and a Windows desktop chat client (`zone desktop`).
+2. Both clients share one Conversation Core, Context Manager, AI Provider Adapter, Tool Orchestrator, local conversation store and common session lifecycle. They must not become separate AI runtimes.
+3. Use documented provider APIs. OpenAI Responses API is the primary integration candidate; retain a provider abstraction for future compatible providers.
+4. Keep Zone Chat separate from the existing ChatGPT product UI integration. A ChatGPT subscription is not API billing and must not be reused through undocumented browser/session interfaces.
+5. Reuse the existing Zone MCP Host / MCP Server Manager for local-PC tool execution. Do not create a parallel local tool execution or authorization system. API-client-to-local-MCP connectivity through Secure MCP Tunnel remains a required compatibility validation gate.
+6. Maintain a canonical local conversation transcript independently from provider-specific continuation state.
+
+**Compaction is an approved required capability, not an optional enhancement.** Zone Chat must monitor model-specific context usage and implement threshold-based warning, automatic compaction at safe turn boundaries, explicit manual compaction and hard-limit handling. It must support both:
+- provider-native compaction where available (including OpenAI Responses API server-side `context_management.compact_threshold`, explicit `compaction_trigger` and standalone `/responses/compact`, subject to their distinct replay/tool/configuration rules); and
+- provider-independent semantic snapshots that preserve objectives, explicit constraints, confirmed decisions, current state, completed work, unresolved questions, pending actions and exact source references.
+
+Compaction must never delete or rewrite the canonical transcript. Provider-native opaque/encrypted compaction items must be preserved and replayed according to provider documentation, not parsed as human-readable summaries. Semantic summaries are derived, versioned artifacts with source provenance; they must not replace exact source records or silently promote proposals to approved decisions. If compaction fails or validation is uncertain, retain the last known-good context and source history.
+
+**Delivery and scope constraints:**
+- Zone Chat is a separate future workstream; this decision does not change the currently approved Zone MCP execution order, current stages, package/launcher/manager work or existing acceptance gates.
+- This approval authorizes architecture analysis and documentation only.
+- No production source, tests, dependencies, package metadata, runtime configuration, Host/Tunnel lifecycle, deployment or npm publication changes are authorized.
+- Electron versus Tauri, provider persistence mode, exact context thresholds, local transcript retention/export/delete policy and API-client Secure MCP Tunnel integration remain OPEN pending further research and owner review.
+
+Binding architecture document: `docs/architecture/ZONE_CHAT_ARCHITECTURE.md`.
+
+
+## ZM-019 - Recursive and reversible conversation compaction - 2026-12-06
+
+**STATUS: OWNER_APPROVED ARCHITECTURAL REQUIREMENT / DOCUMENTATION ONLY. IMPLEMENTATION NOT AUTHORIZED.**
+
+The owner extends ZM-018 with a mandatory requirement for multi-generation (recursive) compaction of conversations that have already been compacted.
+
+The system must be able to compact older compacted conversations/summaries again, creating higher-generation compact representations for long-term context management. This must not delete, overwrite, flatten beyond recovery or make inaccessible any original messages, tool calls/results, attachments/references, earlier summaries or provider-native continuation artifacts.
+
+Binding invariants:
+
+1. **Canonical transcript is immutable under compaction.** Original conversation records remain fully available.
+2. **Every compaction generation is retained.** New summaries are additive, immutable derived artifacts; they never overwrite earlier summaries.
+3. **Recursive compaction is source-aware.** It must use prior structured summaries, their lineage/provenance, relevant original source segments, pinned facts, approved decisions, state transitions and newer raw turns. It must not merely summarize a summary repeatedly, compounding information loss.
+4. **Traceability is mandatory.** Each snapshot records its generation, parent snapshot(s), exact source message/event references or ranges, hashes, compaction method/model/version, timestamp, coverage and validation status.
+5. **Loss/integrity checks precede activation.** Missing/corrupt source material or uncertain coverage must prevent a false complete-compaction claim and preserve the last known-good active context.
+6. **Two user-facing views are required:** compact view of the selected current generation and full chronological original history, with navigation from any summary to its source.
+7. **Historical restoration is supported.** Users can inspect/open the original uncompacted conversation and continue from a historical point as a separate branch without overwriting the current branch. Reconstructing a provider request from local history must be distinguished from restoring an exact provider-side session.
+8. **Old conversations can be re-compacted as maintenance.** This must not silently change a live conversation, interrupt in-flight turns/tools or replay MCP operations.
+9. **Compaction itself deletes nothing.** Storage reclamation, retention expiry and user-requested deletion are separate policies and require separate design/owner approval.
+
+Minimum future acceptance criteria are recorded in Section 15.8 of `docs/architecture/ZONE_CHAT_ARCHITECTURE.md`. These criteria are requirements, not a claim that tests or implementation exist.
+
+This extends ZM-018 and does not change the approved Zone MCP execution order. Scope remains analysis and documentation only: no production code, tests, dependencies, package/runtime configuration, deployment, Host/Tunnel lifecycle or npm publication changes are authorized.
+
+Binding architecture document: `docs/architecture/ZONE_CHAT_ARCHITECTURE.md`.
+
+
+## ZM-020 - User-operated recovery of context-blocked official ChatGPT conversations - 2026-12-06
+
+**STATUS: OWNER_APPROVED PRODUCT / ARCHITECTURAL REQUIREMENT / DOCUMENTATION ONLY. IMPLEMENTATION NOT AUTHORIZED.**
+
+The owner approves the External Conversation Recovery workflow for the case where the official ChatGPT UI reports that a conversation has reached its context limit and the user can no longer send another message in that conversation.
+
+The workflow is explicitly user-operated:
+1. The user must save/export the current official ChatGPT conversation before opening a new conversation or switching workflows.
+2. The user must verify that the saved artifact exists and contains the conversation content they intend to preserve.
+3. The user then opens a new conversation and uses a dedicated Zone Chat UI action to import and compact the saved conversation.
+4. Zone Chat stores the imported artifact and transcript locally as a separate immutable archive, labels the source as an external ChatGPT import, reports completeness limitations, creates a derived semantic snapshot and validates it before use.
+5. The original imported material and all compaction generations remain preserved. Compaction does not delete or overwrite them.
+
+**Mandatory onboarding requirement:** Installation / first-run setup must show a detailed actionable notice explaining that Zone MCP cannot monitor or intercept the official ChatGPT UI, cannot automatically detect its context-limit notice, and cannot retrieve hidden ChatGPT context. If the official conversation becomes blocked, the user is responsible for saving/exporting it and verifying the saved copy before opening a new conversation. The same guidance must remain available later from Help / Recovery.
+
+**Mandatory UI requirement:** Zone Chat must provide a dedicated, clearly labelled "Import and compact conversation" action for selecting a saved conversation artifact, reviewing import completeness, preserving it locally and starting the recovery compaction workflow. This is separate from the ordinary manual compaction control for native Zone Chat conversations. The action does not compact or modify the blocked official ChatGPT conversation in place.
+
+Imported visible conversation content cannot restore hidden system/developer instructions, private internal model state/reasoning, provider cache or unavailable metadata. The import must be labelled external and potentially incomplete. Unsupported, truncated, corrupt or partial imports must never be reported as complete recovery.
+
+This decision extends ZM-018 and ZM-019. It does not change the approved Zone MCP execution order. Scope remains analysis and documentation only: no production code, tests, dependencies, package/runtime configuration, deployment, Host/Tunnel lifecycle or npm publication changes are authorized.
+
+Binding architecture document: docs/architecture/ZONE_CHAT_ARCHITECTURE.md, Section 16.

@@ -120,7 +120,7 @@ Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no produ
 
 ## MCP tool surface
 
-The current Host registers 58 tools across these areas:
+The current Host registers 83 native tools before any dynamically aggregated upstream tools:
 
 - System diagnostics and health.
 - Filesystem listing, search, read, write, stat, move, delete and hashing.
@@ -130,6 +130,8 @@ The current Host registers 58 tools across these areas:
 - Git status, diff, log, branch operations, explicit staging/unstaging, commits and project script workflows.
 - npm and Chocolatey package/module discovery and guarded package operations.
 - Desktop monitor/window inspection, screenshots, foreground focus, bounded window control, mouse and keyboard actions.
+- MCP Server Manager: mcp.json, stdio and Streamable HTTP upstream configuration/lifecycle, tool discovery and namespaced tool aggregation.
+- Global Prompts & Skills: protected prompt/Skill catalogs, Markdown and SKILL.md, metadata, enable/disable, CRUD and AI-client formatting adapters for OpenAI Responses, Anthropic Messages, Google Gemini and generic MCP.
 
 The authoritative tool schemas and safety contracts are maintained in `docs/specifications/MCP_TOOL_CATALOG.md` and the linked stage specifications.
 
@@ -182,3 +184,8 @@ The GitHub repository is public. The npm package remains `private: true` and unp
 ## CI and security checks
 
 The repository runs Windows CI checks Node.js 20 runtime compatibility (typecheck/build/smoke/audit) and runs the full test suite on Node.js 22, 24 and 26; Vitest 5 requires Node.js 22.12 or newer. CodeQL scans TypeScript/JavaScript, Dependency Review checks pull requests, and Dependabot updates npm and GitHub Actions dependencies. GitHub Secret Scanning and push protection are enabled. See [SECURITY.md](SECURITY.md) and [the automation specification](docs/SECURITY_AUTOMATION.md).
+
+
+## MCP Server Manager and Global Prompts & Skills
+
+See docs/specifications/MCP_SERVER_MANAGER.md and docs/specifications/GLOBAL_PROMPTS_SKILLS.md for the full contracts. External MCP servers are explicit opt-in processes; packages are not installed or started automatically. Global prompts and Skills are stored under the protected user data root and are disabled by default. AI-client adapters render provider-specific instruction fragments; they do not call provider APIs or edit client configuration files. Cursor configuration import/export is excluded.
