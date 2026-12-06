@@ -3,122 +3,113 @@ import { spawn } from 'node:child_process';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const serverPath = join(here, 'index.js');
-
-const client = new Client({
-  name: 'zone-mcp-smoke-client',
-  version: '0.1.0'
-});
-
-const transport = new StdioClientTransport({
-  command: process.execPath,
-  args: [serverPath]
-});
+const serverPath = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
+const client = new Client({ name: 'zone-mcp-smoke-client', version: '0.1.0' });
+const transport = new StdioClientTransport({ command: process.execPath, args: [serverPath] });
+function textOf(result: any, name: string): string {
+  if (result.isError) throw new Error(name + ' returned isError.');
+  const block = result.content.find((item: any) => item.type === 'text');
+  if (!block || block.type !== 'text') throw new Error(name + ' did not return text.');
+  return block.text;
+}
+function jsonOf(result: any, name: string): any { return JSON.parse(textOf(result, name)); }
 
 try {
   await client.connect(transport);
-
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash'];
+  if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
+  console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
-  if (!names.includes('system_info')) {
-    throw new Error('Expected system_info tool was not registered.');
-  }
+  const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
+  if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.1.0') throw new Error('system_info returned an invalid status.');
+  for (const capability of ['filesystem', 'commands', 'processes', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
+  console.log('[PASS] system_info: status, service, version and declared capabilities');
 
-  const result = await client.callTool({
-    name: 'system_info',
-    arguments: {}
-  });
+  const root = process.cwd();
+  const listing = jsonOf(await client.callTool({ name: 'fs_list', arguments: { path: root, offset: 0, limit: 200 } }), 'fs_list');
+  if (!listing.entries?.some((entry: any) => entry.name.toLowerCase() === 'package.json' && entry.type === 'file')) throw new Error('fs_list did not return package.json.');
+  const search = jsonOf(await client.callTool({ name: 'fs_search', arguments: { root, query: 'package.json' } }), 'fs_search');
+  if (!search.matches?.some((entry: any) => entry.path.toLowerCase().includes('package.json'))) throw new Error('fs_search did not find package.json.');
+  console.log('[PASS] fs_list: project entry metadata; fs_search: recursive filename match');
 
-  const textBlock = result.content.find((item) => item.type === 'text');
-  if (!textBlock || textBlock.type !== 'text') {
-    throw new Error('system_info did not return a text result.');
-  }
+  const ps = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: "Write-Output 'zone-mcp-powershell-ok'; $PSVersionTable.PSVersion.ToString()" } }), 'powershell_execute');
+  if (ps.exitCode !== 0 || !ps.stdout.includes('zone-mcp-powershell-ok') || ps.timedOut !== false || ps.truncated !== false) throw new Error('PowerShell success response invalid: ' + JSON.stringify(ps));
+  const psFailure = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: 'exit 7' } }), 'powershell_execute(exit 7)');
+  if (psFailure.exitCode !== 7) throw new Error('PowerShell non-zero exit code was not preserved.');
+  console.log('[PASS] powershell_execute: stdout/version command and non-zero exit-code propagation');
 
-  const status = JSON.parse(textBlock.text) as {
-    status?: string;
-    service?: string;
-    capabilities?: Record<string, boolean>;
-  };
-
-  if (status.status !== 'ok' || status.service !== 'zone-mcp') {
-    throw new Error('Unexpected system_info response.');
-  }
-
-  if (!status.capabilities?.filesystem || !status.capabilities?.commands) {
-    throw new Error('Expected filesystem and command capabilities were not reported.');
-  }
-
-  console.log('MCP handshake: OK');
-  console.log('Tools discovered:', names.join(', '));
-  for (const [name, args] of [['fs_list', { path: process.cwd() }], ['fs_search', { root: process.cwd(), query: 'package' }]] as const) {
-    const result = await client.callTool({ name, arguments: args });
-    if (result.isError) throw new Error(name + ' failed for the current working directory.');
-  }
-  const powershell = await client.callTool({ name: 'powershell_execute', arguments: { script: '$PSVersionTable.PSVersion.ToString()' } });
-  if (powershell.isError) throw new Error('PowerShell execution smoke failed.');
-  console.log('system_info call: OK');
-  console.log('fs_list / fs_search current-account access: OK');
-  console.log('PowerShell execution: OK');
-  const fixture = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-smoke-'));
+  const fixture = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-acceptance-'));
   try {
     const original = path.join(fixture, 'original.txt');
     const moved = path.join(fixture, 'moved.txt');
-    const calls = [
-      ['fs_write', { path: original, content: 'Zone MCP filesystem smoke' }],
-      ['fs_read', { path: original }],
-      ['fs_stat', { path: original }],
-      ['fs_hash', { path: original }],
-      ['fs_move', { source: original, destination: moved }],
-      ['fs_delete', { path: moved }]
-    ] as const;
-    for (const [name, args] of calls) {
-      const response = await client.callTool({ name, arguments: args });
-      if (response.isError) throw new Error(name + ' smoke failed.');
-    }
-    console.log('fs_read / fs_write / fs_stat / fs_hash / fs_move / fs_delete: OK');
-  } finally { await rm(fixture, { recursive: true, force: true }); }
+    const nested = path.join(fixture, 'nested');
+    const content = 'Zone MCP filesystem acceptance: UTF-8 ✓';
+    const bytes = Buffer.byteLength(content, 'utf8');
+    const expectedHash = createHash('sha256').update(content, 'utf8').digest('hex');
+
+    const write = jsonOf(await client.callTool({ name: 'fs_write', arguments: { path: original, content } }), 'fs_write');
+    if (write.bytesWritten !== bytes || write.overwritten !== false) throw new Error('fs_write byte count/create status mismatch.');
+    const duplicate = await client.callTool({ name: 'fs_write', arguments: { path: original, content: 'must-not-overwrite' } });
+    if (!duplicate.isError || (await readFile(original, 'utf8')) !== content) throw new Error('fs_write did not protect an existing file.');
+    const read = jsonOf(await client.callTool({ name: 'fs_read', arguments: { path: original } }), 'fs_read');
+    if (read.text !== content || read.bytes !== bytes || read.encoding !== 'utf-8') throw new Error('fs_read content/encoding/byte count mismatch.');
+    const stat = jsonOf(await client.callTool({ name: 'fs_stat', arguments: { path: original } }), 'fs_stat');
+    if (stat.type !== 'file' || stat.size !== bytes) throw new Error('fs_stat metadata mismatch.');
+    const hash = jsonOf(await client.callTool({ name: 'fs_hash', arguments: { path: original } }), 'fs_hash');
+    if (hash.algorithm !== 'sha256' || hash.hash !== expectedHash || hash.bytes !== bytes) throw new Error('fs_hash digest/byte count mismatch.');
+    const movedResult = jsonOf(await client.callTool({ name: 'fs_move', arguments: { source: original, destination: moved } }), 'fs_move');
+    if (movedResult.destination !== moved || (await readFile(moved, 'utf8')) !== content) throw new Error('fs_move did not preserve file content.');
+    const collision = await client.callTool({ name: 'fs_move', arguments: { source: moved, destination: moved } });
+    if (!collision.isError || (await readFile(moved, 'utf8')) !== content) throw new Error('fs_move did not reject destination collision.');
+    const deleted = jsonOf(await client.callTool({ name: 'fs_delete', arguments: { path: moved } }), 'fs_delete');
+    if (deleted.deleted !== true) throw new Error('fs_delete did not confirm deletion.');
+
+    await mkdir(nested);
+    await mkdir(path.join(nested, 'child'));
+    await writeFile(path.join(nested, 'child', 'keep.txt'), 'x');
+    const nonRecursive = await client.callTool({ name: 'fs_delete', arguments: { path: nested } });
+    if (!nonRecursive.isError) throw new Error('fs_delete removed a non-empty directory without recursive=true.');
+    const recursive = jsonOf(await client.callTool({ name: 'fs_delete', arguments: { path: nested, recursive: true } }), 'fs_delete(recursive)');
+    if (recursive.deleted !== true || recursive.recursive !== true) throw new Error('fs_delete recursive confirmation mismatch.');
+
+    const invalidPath = await client.callTool({ name: 'fs_read', arguments: { path: 'relative-path.txt' } });
+    if (!invalidPath.isError) throw new Error('fs_read accepted a relative path.');
+    console.log('[PASS] fs_write: UTF-8/create-only; fs_read: exact content; fs_stat: metadata; fs_hash: SHA-256');
+    console.log('[PASS] fs_move: move/no-overwrite; fs_delete: exact delete/explicit recursive delete');
+    console.log('[PASS] negative cases: duplicate create, destination collision, non-recursive directory delete, relative path');
+  } finally {
+    await rm(fixture, { recursive: true, force: true });
+  }
 } finally {
   await client.close();
 }
 
 const shutdownStarted = Date.now();
 const shutdownScript = 'await import(' + JSON.stringify(pathToFileURL(serverPath).href) + '); process.emit("SIGTERM");';
-const shutdownChild = spawn(process.execPath, ['--input-type=module', '-e', shutdownScript], {
-  stdio: ['pipe', 'pipe', 'pipe'],
-  windowsHide: true
-});
+const shutdownChild = spawn(process.execPath, ['--input-type=module', '-e', shutdownScript], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
 let shutdownStdout = '';
 let shutdownStderr = '';
-shutdownChild.stdout.setEncoding('utf8').on('data', (chunk: string) => { shutdownStdout += chunk; });
-shutdownChild.stderr.setEncoding('utf8').on('data', (chunk: string) => { shutdownStderr += chunk; });
+shutdownChild.stdout.setEncoding('utf8').on('data', (chunk) => { shutdownStdout += chunk; });
+shutdownChild.stderr.setEncoding('utf8').on('data', (chunk) => { shutdownStderr += chunk; });
 const shutdownExit = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((resolve, reject) => {
   shutdownChild.once('error', reject);
   shutdownChild.once('exit', (code, signal) => resolve({ code, signal }));
 });
 let shutdownTimer: NodeJS.Timeout | undefined;
 try {
-  const result = await Promise.race([
-    shutdownExit,
-    new Promise<never>((_, reject) => {
-      shutdownTimer = setTimeout(() => reject(new Error('SIGTERM stdio Host did not exit within the smoke bound.')), 2_000);
-    })
-  ]);
-  if (result.code !== 0 || shutdownStdout.length !== 0) {
-    throw new Error('SIGTERM stdio Host did not shut down cleanly or wrote protocol noise to stdout.');
-  }
-  console.log('SIGTERM stdio shutdown: OK (' + (Date.now() - shutdownStarted) + ' ms); stdout remained clean.');
+  const result = await Promise.race([shutdownExit, new Promise<never>((_, reject) => { shutdownTimer = setTimeout(() => reject(new Error('SIGTERM stdio Host did not exit within the smoke bound.')), 2000); })]);
+  if (result.code !== 0 || shutdownStdout.length !== 0 || shutdownStderr.length !== 0) throw new Error('SIGTERM stdio Host did not shut down cleanly or emitted protocol noise.');
+  console.log('[PASS] SIGTERM Host shutdown: ' + (Date.now() - shutdownStarted) + ' ms; stdio remained clean.');
 } catch (error) {
   shutdownChild.kill();
   throw error;
 } finally {
   if (shutdownTimer) clearTimeout(shutdownTimer);
-}
-if (shutdownStderr.length > 0) {
-  throw new Error('SIGTERM stdio shutdown emitted unexpected stderr diagnostics.');
 }
