@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { lstat, rename, rm, writeFile } from 'node:fs/promises';
+import { lstat, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { OperationContext } from './operations/context.js';
 
@@ -82,7 +82,7 @@ export async function deletePath(value: string, recursive: boolean, context: Ope
     const { readdir } = await import('node:fs/promises');
     if ((await readdir(target)).length) throw new FilesystemToolError('DIRECTORY_NOT_EMPTY');
   }
-  context.markSideEffectStarted(); await rm(target, { recursive, force: false }); context.markSideEffectCompleted();
+  context.markSideEffectStarted(); if (info.isDirectory() && !recursive) await rmdir(target); else await rm(target, { recursive, force: false }); context.markSideEffectCompleted();
   return { path: target, deleted: true, type: info.isDirectory() ? 'directory' : 'file', recursive };
 }
 export async function hashFile(value: string, maxBytes = MAX_HASH_BYTES) {

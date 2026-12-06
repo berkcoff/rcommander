@@ -1,4 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
+import { performance } from 'node:perf_hooks';
 import * as z from 'zod/v4';
 import { getBootstrapStatus, ZONE_MCP_VERSION } from './health.js';
 import { runBoundedOperation, OperationFailure, OperationTracker } from './operations/context.js';
@@ -14,9 +15,35 @@ function errorCode(error: unknown): string {
   return 'OPERATION_FAILED';
 }
 
+function localClockTime(date = new Date()): string {
+  const two = (value: number) => String(value).padStart(2, '0');
+  return [two(date.getHours()), two(date.getMinutes()), two(date.getSeconds())].join(':');
+}
+function writeToolLog(message: string): void {
+  process.stderr.write('[' + localClockTime() + '] ' + message + String.fromCharCode(10));
+}
+function instrumentToolRegistration(server: McpServer): void {
+  const target = server as unknown as { registerTool: (...args: any[]) => unknown };
+  const original = target.registerTool.bind(server);
+  target.registerTool = (name: string, config: unknown, callback: (...args: any[]) => Promise<any>) => original(name, config, async (...args: any[]) => {
+    const started = performance.now();
+    writeToolLog('AI -> ' + name + ' START');
+    try {
+      const result = await callback(...args);
+      const status = result && typeof result === 'object' && result.isError === true ? 'ERROR' : 'OK';
+      writeToolLog('AI <- ' + name + ' ' + status + ' (' + Math.round(performance.now() - started) + ' ms)');
+      return result;
+    } catch (error) {
+      const code = error instanceof Error ? error.name : 'UnknownError';
+      writeToolLog('AI <- ' + name + ' ERROR (' + code + '; ' + Math.round(performance.now() - started) + ' ms)');
+      throw error;
+    }
+  });
+}
 export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   const tracker = new OperationTracker();
   const server = new McpServer({ name: 'zone-mcp', version: ZONE_MCP_VERSION });
+  instrumentToolRegistration(server);
 
   server.registerTool(
     'system_info',
