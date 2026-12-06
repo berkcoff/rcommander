@@ -46,7 +46,7 @@ describe('loopback Streamable HTTP host', () => {
     });
   }
 
-  it('serves only system_info over the official Streamable HTTP client', async () => {
+  it('serves the read-only tool surface over the official Streamable HTTP client', async () => {
     const endpoint = await startHost();
     const client = new Client({
       name: 'zone-mcp-http-test-client',
@@ -58,7 +58,7 @@ describe('loopback Streamable HTTP host', () => {
       await client.connect(transport);
 
       const listed = await client.listTools();
-      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info']);
+      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search']);
 
       const result = await client.callTool({
         name: 'system_info',
@@ -81,6 +81,15 @@ describe('loopback Streamable HTTP host', () => {
       expect(status.service).toBe('zone-mcp');
       expect(status.capabilities).toBeDefined();
       expect(Object.values(status.capabilities ?? {}).every((enabled) => enabled === false)).toBe(true);
+
+      for (const [name, args] of [['fs_list', { path: process.cwd() }], ['fs_search', { root: process.cwd(), query: 'package' }]] as const) {
+        const denied = await client.callTool({ name, arguments: args });
+        const denial = denied.content.find((item) => item.type === 'text');
+        expect(denied.isError).toBe(true);
+        expect(denial?.type).toBe('text');
+        if (!denial || denial.type !== 'text') throw new Error(`${name} did not return a text denial.`);
+        expect(denial.text).toBe('FILESYSTEM_ROOTS_NOT_CONFIGURED');
+      }
     } finally {
       await client.close();
     }

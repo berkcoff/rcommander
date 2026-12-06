@@ -30,6 +30,6 @@ export function getBootstrapStatus(): BootstrapStatus {
       desktop: false,
       git: false
     },
-    note: 'Stage 2 security foundations are implemented; only the diagnostic MCP tool is registered and all operating-system capabilities remain disabled.'
+    note: 'system_info, fs_list and fs_search are registered. Filesystem access remains disabled until local roots are configured.'
   };
 }

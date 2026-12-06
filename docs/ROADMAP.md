@@ -1,3 +1,12 @@
+# OWNER DIRECTION UPDATE - 2026-12-06 (R0/R1)
+
+**OWNER_APPROVED:** Zone MCP does not use the Security Engine as an authorization layer for the connected local Host. Launching Zone MCP and connecting the trusted ChatGPT MCP client is the user's trust decision. Do not add a server principal, OAuth identity layer, local consent prompts, or Security Engine checks to MCP tool calls. Keep ordinary input validation, bounded operations, Windows process permissions, and error handling. Existing Security Engine source may remain as unused legacy code; it is not in the MCP execution path.
+
+**R0: COMPLETE / Security Engine integration removed.** The temporary MCP Security Engine adapter and tests were removed; experimental changes to Security Engine request principal/policy/audit schemas were reverted. No replacement authorization layer was added.
+
+**R1: PASS / direct local Host `system_info`.** The existing `src/mcp-server.ts` registers `system_info` directly and runs it through the local Host operation lifecycle. `npm run typecheck`, `npm run build`, and `npm run smoke` passed. The smoke client connected over real stdio MCP, discovered `system_info`, invoked it, validated the response and confirmed all OS capability flags remain false. SIGTERM shutdown passed in 275 ms with clean stdout. No filesystem roots or OS capabilities were enabled. This local smoke does not itself re-run the already recorded live ChatGPT tunnel test.
+
+---
 # CURRENT VERIFIED EXECUTION ADDENDUM - 2026-12-05 (ZM-015 G5)
 
 **G5: PASS for the diagnostic-only end-to-end connection.** The owner created and selected the OpenAI Secure MCP Tunnel, started the official Windows `tunnel-client` v0.0.22 against the existing local stdio Host, observed local `/healthz` = HTTP 200 `live` and `/readyz` = HTTP 200 `ready`, and connected `mcp_zone` in ChatGPT. The assistant then successfully invoked `system_info` through that connection. Returned service/version: `zone-mcp` / `0.1.0`. The returned capability flags were all `false`: filesystem, commands, secrets, processes, desktop and git.
@@ -612,3 +621,15 @@ The target separates the reusable core from Windows platform adapters, MCP Host/
 ## D6-C implementation - 2026-12-05
 
 **Status: LOCAL STDIO IMPLEMENTATION VERIFIED; tunnel-client recovery contract inspected; live ChatGPT reinitialization NOT VERIFIED.** The stdio Host rejects new calls during drain, aborts active contexts, waits/forces close within 10 seconds, handles SIGINT/SIGTERM/stdin EOF idempotently and keeps stdout protocol-clean. A disposable child-process SIGTERM check is included in smoke. The exact running tunnel-client v0.0.22 reports `stdio-failure-policy=restart` by default. Official tunnel-client documentation says replacement child startup does not replay in-flight calls and requires fresh MCP initialization. A live ChatGPT post-replacement call was not tested because it would interrupt the active connection; schedule only when an upcoming release depends on this guarantee. See `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`.
+## R2 implementation update - 2026-12-06
+
+**IMPLEMENTED LOCALLY; no commit, push, deployment or live Host/tunnel restart.** Added MCP tools `fs_list` and `fs_search` directly to the local Host without Security Engine authorization, artificial server principal, OAuth or local consent prompts. Both use the existing synchronous bounded-operation lifecycle and strict Zod input schemas.
+
+- `fs_list`: one directory, offset 0-10,000, limit 1-200 (default 100), deterministic case-insensitive ordinal name ordering, metadata only, no recursion.
+- `fs_search`: literal case-insensitive substring matching on names only; no glob, regex or content search; max depth 8, 1,000 visited entries, 100 matches and 10-second deadline; relative paths only.
+- Both skip symbolic-link entries and return bounded fixed error codes. Tests exercise pagination, metadata minimization, literal recursive search, invalid paths/bounds, and root containment.
+- **No filesystem roots are configured** (`CONFIGURED_FILESYSTEM_ROOTS` is an immutable empty list). Therefore every live MCP `fs_list`/`fs_search` call currently returns `FILESYSTEM_ROOTS_NOT_CONFIGURED` before filesystem I/O. No personal folders were inspected and no root was added. The filesystem capability flag remains `false`.
+- R2 tool registration and fail-closed behavior are verified through the stdio smoke client; loopback HTTP tests verify the same tool surface and denial behavior. This does not activate filesystem access or prove Windows handle-level TOCTOU/reparse-point safety. Actual root activation remains separate and is not part of R2.
+- Validation: typecheck passed; full suite passed (17 files / 120 tests; 2 files / 2 tests skipped); build and stdio smoke passed; `git diff --check` passed.
+
+**R2 scope clarification:** this owner-directed `fs_list` + `fs_search` package supersedes the historical R0-R5 package table above (which placed `fs_stat` in R2 and `fs_search` in R4). Directory enumeration is streamed and bounded: `fs_list` examines at most `offset + limit + 1` names; `total` is `null` when more entries exist beyond the bounded scan. `fs_search` reads no more than the remaining visit budget plus one entry per directory to detect truncation. After this final bounded-enumeration refinement, the focused filesystem suite passed (5/5), typecheck/build/stdio smoke passed, and `git diff --check` passed. The earlier full-suite run passed 120 tests with 2 skipped before this final refinement; a full-suite rerun after the refinement was not recorded as complete.

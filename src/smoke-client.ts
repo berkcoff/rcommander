@@ -53,7 +53,15 @@ try {
 
   console.log('MCP handshake: OK');
   console.log('Tools discovered:', names.join(', '));
+  for (const [name, args] of [['fs_list', { path: process.cwd() }], ['fs_search', { root: process.cwd(), query: 'package' }]] as const) {
+    const denied = await client.callTool({ name, arguments: args });
+    const denial = denied.content.find((item) => item.type === 'text');
+    if (!denied.isError || !denial || denial.type !== 'text' || denial.text !== 'FILESYSTEM_ROOTS_NOT_CONFIGURED') {
+      throw new Error(name + ' did not fail closed while no roots are configured.');
+    }
+  }
   console.log('system_info call: OK');
+  console.log('fs_list / fs_search fail closed without configured roots: OK');
   console.log('All OS capabilities remain disabled.');
 } finally {
   await client.close();

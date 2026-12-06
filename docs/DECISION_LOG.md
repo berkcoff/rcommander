@@ -630,3 +630,23 @@ Scope is limited to the first read-only filesystem group: `fs_list`, `fs_search`
 ChatGPT plugin settings remain the only capability-category controls. Local safeguards remain mandatory: explicit path-root allowlists, default-deny, strict schemas, server-assigned internal principal, Security Engine enforcement, Windows handle-level containment and reparse-point checks, bounded synchronous I/O, cancellation, minimized fail-closed audit and no replay. No default filesystem roots are granted. No local consent modes/UI or local category picker are reintroduced.
 
 This is an architecture/trust decision only. It does not authorize implementation, test-root selection, configuration changes, OS capability activation, live tunnel/Host changes, deployment or npm publication. The design and staged R0-R5 plan are in `docs/architecture/FIRST_WINDOWS_READ_ONLY_TOOLSET_DESIGN.md`.
+
+## ZM-016 implementation direction update - Security Engine removed from MCP path (2026-12-06)
+
+**OWNER_APPROVED:** The user explicitly directed that Zone MCP does not need a Security Engine authorization layer: the user launches Zone MCP and connects the trusted ChatGPT client, which is sufficient trust. Do not add a `server principal`, OAuth identity layer, local consent prompts or per-call Security Engine authorization. Retain ordinary input validation, bounded operations, Windows process permissions and error handling. Existing Security Engine code may remain unused; it must not be inserted into the MCP tool execution path.
+
+**R0 result:** temporary MCP adapter/tests and Security Engine schema/policy changes were removed/reverted. No replacement authorization system was introduced.
+
+**R1 result:** `system_info` is directly registered in `src/mcp-server.ts` and executes through the local Host operation lifecycle. Typecheck, build and stdio MCP smoke passed: handshake, tool discovery and `system_info` call all succeeded; all OS capability flags remained false; SIGTERM shutdown completed in 275 ms with clean stdout. No filesystem tools or roots were enabled. The previous G5 live ChatGPT tunnel invocation remains the separate evidence for connected-client operation.
+## R2 implementation update - 2026-12-06
+
+**IMPLEMENTED LOCALLY; no commit, push, deployment or live Host/tunnel restart.** Added MCP tools `fs_list` and `fs_search` directly to the local Host without Security Engine authorization, artificial server principal, OAuth or local consent prompts. Both use the existing synchronous bounded-operation lifecycle and strict Zod input schemas.
+
+- `fs_list`: one directory, offset 0-10,000, limit 1-200 (default 100), deterministic case-insensitive ordinal name ordering, metadata only, no recursion.
+- `fs_search`: literal case-insensitive substring matching on names only; no glob, regex or content search; max depth 8, 1,000 visited entries, 100 matches and 10-second deadline; relative paths only.
+- Both skip symbolic-link entries and return bounded fixed error codes. Tests exercise pagination, metadata minimization, literal recursive search, invalid paths/bounds, and root containment.
+- **No filesystem roots are configured** (`CONFIGURED_FILESYSTEM_ROOTS` is an immutable empty list). Therefore every live MCP `fs_list`/`fs_search` call currently returns `FILESYSTEM_ROOTS_NOT_CONFIGURED` before filesystem I/O. No personal folders were inspected and no root was added. The filesystem capability flag remains `false`.
+- R2 tool registration and fail-closed behavior are verified through the stdio smoke client; loopback HTTP tests verify the same tool surface and denial behavior. This does not activate filesystem access or prove Windows handle-level TOCTOU/reparse-point safety. Actual root activation remains separate and is not part of R2.
+- Validation: typecheck passed; full suite passed (17 files / 120 tests; 2 files / 2 tests skipped); build and stdio smoke passed; `git diff --check` passed.
+
+**R2 scope clarification:** this owner-directed `fs_list` + `fs_search` package supersedes the historical R0-R5 package table above (which placed `fs_stat` in R2 and `fs_search` in R4). Directory enumeration is streamed and bounded: `fs_list` examines at most `offset + limit + 1` names; `total` is `null` when more entries exist beyond the bounded scan. `fs_search` reads no more than the remaining visit budget plus one entry per directory to detect truncation. After this final bounded-enumeration refinement, the focused filesystem suite passed (5/5), typecheck/build/stdio smoke passed, and `git diff --check` passed. The earlier full-suite run passed 120 tests with 2 skipped before this final refinement; a full-suite rerun after the refinement was not recorded as complete.
