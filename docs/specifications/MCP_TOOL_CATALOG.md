@@ -106,3 +106,12 @@ The thirteen Stage 5 Git/development tools are implemented and live accepted. In
 | choco_package_uninstall | Implemented locally / live acceptance pending | Uninstall one exact package; protects Chocolatey and active Node runtime. |
 
 See docs/specifications/PACKAGE_MODULE_MANAGEMENT.md for safety, package-spec validation, lifecycle-script behavior, environment observations and acceptance boundaries. Initial local validation: typecheck, package-management tests and 51-tool SDK smoke passed. Live tunnel acceptance and real Chocolatey mutation transitions remain pending.
+
+
+## Stage 7 — Desktop Adapter (implementation in progress)
+
+The seven typed desktop tools are implemented locally in `src/desktop.ts`: `desktop_monitors`, `desktop_windows`, `desktop_screenshot`, `desktop_window_focus`, `desktop_window_control`, `desktop_mouse` and `desktop_keyboard`. Native Windows calls are isolated in a request-scoped PowerShell child using Windows Forms and User32. Every operation checks that the Host is in an interactive non-zero session and the current input desktop is `Default`.
+
+Input is bounded to one action per call. Keyboard names are allowlisted; Windows-key and Ctrl+Alt+Delete chords are rejected; held keys are released in a finally path. Text entry uses SendInput Unicode events. Mouse coordinates are checked against the virtual desktop. Window mutations revalidate HWND, PID, process creation identity and session. Screenshots are explicit-request only, JPEG, at most 1280×720, and are returned as MCP image content without creating files. No hooks, clipboard reads, key capture, background polling, secure-desktop interaction or elevation.
+
+Local typecheck/build and desktop validation unit tests are the first acceptance layer. Live MCP acceptance remains pending until the rebuilt Host registers the seven tools and read-only discovery/screenshot plus disposable-window input tests are invoked through the Secure MCP Tunnel. Stage 7 must be fully accepted before Stage 6 begins.

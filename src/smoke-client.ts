@@ -12,7 +12,7 @@ const serverPath = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
 const client = new Client({ name: 'zone-mcp-smoke-client', version: '0.2.0' });
 const transport = new StdioClientTransport({ command: process.execPath, args: [serverPath] });
 function textOf(result: any, name: string): string {
-  if (result.isError) throw new Error(name + ' returned isError.');
+  if (result.isError) throw new Error(name + ' returned isError: ' + JSON.stringify(result.content));
   const block = result.content.find((item: any) => item.type === 'text');
   if (!block || block.type !== 'text') throw new Error(name + ' did not return text.');
   return block.text;
@@ -23,15 +23,24 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall'];
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard'];
   if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
   if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.2.0') throw new Error('system_info returned an invalid status.');
-  for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
+  for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'desktop', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
   console.log('[PASS] system_info: status, service, version and declared capabilities');
 
+  const monitors = jsonOf(await client.callTool({ name: 'desktop_monitors', arguments: {} }), 'desktop_monitors');
+  if (!Array.isArray(monitors) || monitors.length < 1 || !monitors.some((m: any) => m.primary === true)) throw new Error('desktop_monitors response invalid.');
+  const windows = jsonOf(await client.callTool({ name: 'desktop_windows', arguments: {} }), 'desktop_windows');
+  if (!Array.isArray(windows) || windows.length > 100) throw new Error('desktop_windows response invalid.');
+  const screenshot = await client.callTool({ name: 'desktop_screenshot', arguments: { maxWidth: 320, maxHeight: 200 } });
+  if (screenshot.isError || !screenshot.content.some((item: any) => item.type === 'image' && item.mimeType === 'image/jpeg')) throw new Error('desktop_screenshot did not return JPEG image content.');
+  const prohibited = await client.callTool({ name: 'desktop_keyboard', arguments: { action: 'chord', keys: ['CTRL', 'ALT', 'DELETE'] } });
+  if (!prohibited.isError || !prohibited.content.some((item: any) => item.type === 'text' && item.text === 'PROHIBITED_KEY_SEQUENCE')) throw new Error('Prohibited desktop chord was not rejected.');
+  console.log('[PASS] desktop_monitors, desktop_windows, desktop_screenshot and prohibited-key guard.');
   const root = process.cwd();
   const listing = jsonOf(await client.callTool({ name: 'fs_list', arguments: { path: root, offset: 0, limit: 200 } }), 'fs_list');
   if (!listing.entries?.some((entry: any) => entry.name.toLowerCase() === 'package.json' && entry.type === 'file')) throw new Error('fs_list did not return package.json.');

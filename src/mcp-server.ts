@@ -11,6 +11,7 @@ import { ProcessToolError, listProcesses, getProcessDetails, launchProcess, wait
 import { ResourceToolError, getCpuResources, getMemoryResources, getStorageResources, getNetworkInterfaces, getNetworkConnections, listServices, getServiceDetails, listEnvironment, getEnvironmentVariable, getSystemConfig, controlService, setEnvironmentVariable, deleteEnvironmentVariable } from './resources.js';
 import { registerDevelopmentTools } from './development-tools.js';
 import { registerPackageManagementTools } from './package-management.js';
+import { registerDesktopTools } from './desktop.js';
 import { DevelopmentToolError } from './development.js';
 
 function errorCode(error: unknown): string {
@@ -247,5 +248,6 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
 
   registerDevelopmentTools(server, lifecycle, tracker);
   registerPackageManagementTools(server, lifecycle, tracker);
+  registerDesktopTools(server, lifecycle, tracker);
   return server;
 }
