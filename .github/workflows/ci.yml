@@ -71,6 +71,21 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Prepare secure Local AppData ACL for Windows runtime smoke
+        shell: pwsh
+        run: |
+          $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+          $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          & icacls.exe $localAppData /reset /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not reset the ephemeral runner Local AppData ACL.' }
+          & icacls.exe $localAppData /inheritance:r /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not disable inherited Local AppData permissions.' }
+          $grants = @("*$($userSid):(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+          & icacls.exe $localAppData /grant:r $grants /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not grant the restricted Local AppData ACL.' }
+          & icacls.exe $localAppData /setowner "*$userSid" /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not set the Local AppData owner to the current runner account.' }
+          & icacls.exe $localAppData
       - name: Typecheck
         run: npm run typecheck
       - name: Build
