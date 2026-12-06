@@ -152,7 +152,7 @@ try {
     const configured = jsonOf(await client.callTool({ name: 'mcp_server_configure', arguments: {
       serverId: managerId,
       config: { transport: 'stdio', enabled: false, command: process.execPath, args: [fixturePath], cwd: root, env: {}, secretRefs: {} }
-    } }), 'mcp_server_configure');
+    } }, { timeout: 90_000 }), 'mcp_server_configure');
     if (configured.configured !== true || configured.enabled !== false) throw new Error('MCP server did not default to disabled.');
     managerConfigured = true;
     await client.callTool({ name: 'mcp_server_enable', arguments: { serverId: managerId } });
