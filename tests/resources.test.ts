@@ -98,6 +98,26 @@ describe('Windows resource inventory', () => {
     }
   });
 
+  it.skipIf(process.platform !== 'win32')('sets and deletes one exact user-scoped environment variable and restores prior state', async () => {
+    const name = 'ZONE_MCP_RESOURCE_USER_TEST';
+    const previous = await getEnvironmentVariable('user', name, operation());
+    try {
+      const set = await setEnvironmentVariable('user', name, 'temporary-user-value', operation());
+      expect(set).toMatchObject({ scope: 'User', name, changed: true });
+      const read = await getEnvironmentVariable('user', name, operation());
+      expect(read).toMatchObject({ found: true, value: 'temporary-user-value', redacted: false });
+    } finally {
+      if (previous.found && typeof previous.value === 'string') {
+        await setEnvironmentVariable('user', name, previous.value, operation());
+      } else {
+        await deleteEnvironmentVariable('user', name, operation());
+      }
+    }
+    const after = await getEnvironmentVariable('user', name, operation());
+    if (previous.found && typeof previous.value === 'string') expect(after.value).toBe(previous.value);
+    else expect(after.found).toBe(false);
+  });
+
   it('rejects invalid resource limits and environment names', async () => {
     await expect(getNetworkConnections(201, operation())).rejects.toMatchObject({ code: 'INVALID_LIMIT' });
     await expect(listServices('', 0, operation())).rejects.toMatchObject({ code: 'INVALID_LIMIT' });

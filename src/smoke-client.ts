@@ -76,6 +76,11 @@ try {
     const service = jsonOf(await client.callTool({ name: 'service_details', arguments: { serviceName: services.services[0].name } }), 'service_details');
     if (service.found !== true || service.name !== services.services[0].name) throw new Error('service_details identity mismatch.');
   }
+  const runningService = services.services.find((item: any) => String(item.state).toLowerCase() === 'running');
+  if (runningService) {
+    const noOpStart = jsonOf(await client.callTool({ name: 'service_control', arguments: { serviceName: runningService.name, action: 'start' } }), 'service_control(start already-running)');
+    if (noOpStart.changed !== false || String(noOpStart.state).toLowerCase() !== 'running') throw new Error('service_control did not preserve the already-running service state.');
+  }
   const envList = jsonOf(await client.callTool({ name: 'environment_list', arguments: { scope: 'process', limit: 50 } }), 'environment_list');
   if (!Array.isArray(envList.variables) || envList.variables.length > 50) throw new Error('environment_list exceeded its bounds.');
   const envPath = jsonOf(await client.callTool({ name: 'environment_get', arguments: { scope: 'process', name: 'PATH' } }), 'environment_get');

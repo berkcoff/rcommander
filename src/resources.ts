@@ -71,6 +71,10 @@ function validateName(name: string): void {
   if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,255}$/.test(name)) throw new ResourceToolError('INVALID_RESOURCE_NAME');
 }
 
+function validateServiceName(name: string): void {
+  if (!name || name.length > 256 || [...name].some((character) => character.charCodeAt(0) < 32)) throw new ResourceToolError('INVALID_SERVICE_NAME');
+}
+
 function psEncoded(value: string, variableName: string): string {
   return '$' + variableName + "=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('" + encode(value) + "'))";
 }
@@ -145,7 +149,7 @@ export async function listServices(nameContains: string, limit: number, operatio
 }
 
 export async function getServiceDetails(serviceName: string, operation: OperationContext) {
-  validateName(serviceName);
+  validateServiceName(serviceName);
   const script = [
     "$ErrorActionPreference='Stop'",
     psEncoded(serviceName, 'needle'),
@@ -199,7 +203,7 @@ export async function getEnvironmentVariable(scope: EnvironmentScope, name: stri
 export type ServiceAction = 'start' | 'stop' | 'restart';
 
 export async function controlService(serviceName: string, action: ServiceAction, operation: OperationContext) {
-  validateName(serviceName);
+  validateServiceName(serviceName);
   if (/(zone.?mcp|tunnel.?client)/i.test(serviceName)) throw new ResourceToolError('PROTECTED_SERVICE');
   const current = await getServiceDetails(serviceName, operation);
   if (!current.found) throw new ResourceToolError('SERVICE_NOT_FOUND');

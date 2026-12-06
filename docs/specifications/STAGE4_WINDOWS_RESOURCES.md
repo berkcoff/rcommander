@@ -72,6 +72,6 @@ The Host ran as the ordinary account HOME-PC\evgeny on Windows 10 Pro build 1904
 - Targeted Windows resource tests pass (4/4): resource snapshots, secret-like environment redaction, process-scope environment set/get/delete, protected service identity and invalid argument handling.
 - HTTP registry test and resource tests pass together (8/8).
 - typecheck, build and expanded 28-tool SDK stdio smoke pass. Smoke verifies resource snapshots, service discovery/details, protected service control, process-scope environment mutation round-trip, filesystem/process checks and clean shutdown.
-- No actual Windows service state, user/machine environment variables, disk layout or network configuration was changed during acceptance.
-- Full npm test: 20 files passed, 2 skipped; 132 tests passed, 2 skipped, 0 failed (212.65 seconds). typecheck, build and 28-tool SDK stdio smoke passed.
+- No Windows service state, machine-scope environment variable, disk layout or network configuration was changed during acceptance. A unique user-scope environment variable was created, read and deleted/restored in a test fixture.
+- Full npm test: 20 files passed, 2 skipped; 133 tests passed, 2 skipped, 0 failed (224.40 seconds). typecheck, build and 28-tool SDK stdio smoke passed.
 - Remaining: final diff review/commit, Host restart, ChatGPT plugin connection refresh, and live invocation of the thirteen new schemas.

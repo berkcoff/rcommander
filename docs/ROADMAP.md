@@ -1,6 +1,6 @@
 # ZM-017 Stage 3 acceptance and Stage 4 kickoff - 2026-12-06
 
-**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: IN PROGRESS — 13 resource tools implemented locally; full regression (132 passed, 2 skipped) and typecheck/build/smoke pass; live tunnel acceptance pending.**
+**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: IN PROGRESS — 13 resource tools implemented locally; full regression (133 passed, 2 skipped) and typecheck/build/smoke pass; live tunnel acceptance pending.**
 
 - Added five dedicated tools: `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`.
 - Process identity uses PID plus Windows creation time. Inventory is bounded to 200 entries and omits command lines. Details expose executable path, working-set memory and CPU time.
