@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const serverPath = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
-const client = new Client({ name: 'zone-mcp-smoke-client', version: '0.1.0' });
+const client = new Client({ name: 'zone-mcp-smoke-client', version: '0.2.0' });
 const transport = new StdioClientTransport({ command: process.execPath, args: [serverPath] });
 function textOf(result: any, name: string): string {
   if (result.isError) throw new Error(name + ' returned isError.');
@@ -28,7 +28,7 @@ try {
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
-  if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.1.0') throw new Error('system_info returned an invalid status.');
+  if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.2.0') throw new Error('system_info returned an invalid status.');
   for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
   console.log('[PASS] system_info: status, service, version and declared capabilities');
 

@@ -1,10 +1,14 @@
 {
   "name": "zone-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Local policy-governed Model Context Protocol server for Windows",
-  "files": ["dist/", "scripts/", "README.md"],
+  "files": [
+    "dist/",
+    "scripts/",
+    "README.md"
+  ],
   "engines": {
     "node": ">=20"
   },

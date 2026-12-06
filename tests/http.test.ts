@@ -50,7 +50,7 @@ describe('loopback Streamable HTTP host', () => {
     const endpoint = await startHost();
     const client = new Client({
       name: 'zone-mcp-http-test-client',
-      version: '0.1.0'
+      version: '0.2.0'
     });
     const transport = new StreamableHTTPClientTransport(endpoint);
 

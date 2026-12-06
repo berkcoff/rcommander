@@ -112,7 +112,7 @@ describe('CLI execution', () => {
     const stderr = vi.fn();
     const result = await runCli(['--version'], { stdout, stderr });
     expect(result).toBe(CLI_EXIT_CODES.success);
-    expect(stdout).toHaveBeenCalledWith('zone-mcp 0.1.0');
+    expect(stdout).toHaveBeenCalledWith('zone-mcp 0.2.0');
     expect(stderr).not.toHaveBeenCalled();
   });
   it('requires an interactive terminal for setup when no prompt adapter is supplied', async () => {
