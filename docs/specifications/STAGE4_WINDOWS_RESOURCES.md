@@ -1,0 +1,66 @@
+# ZM-017 Stage 4 — Windows resource management
+
+**Status: IN PROGRESS — scope recorded; implementation and acceptance pending.**
+
+## 1. Owner-approved scope
+
+Stage 4 covers Windows resource and configuration management through the running Zone MCP Host:
+
+- CPU: processor identity, core/logical-processor counts and bounded utilization telemetry.
+- Memory: physical/virtual memory totals, available/committed values and utilization.
+- Storage: physical disks, volumes, capacity, free space and available health metadata.
+- Network: interface inventory/configuration and bounded TCP/UDP connection inventory.
+- Services: service discovery, exact-service inspection and account-permitted start/stop/restart.
+- Environment: process/user/machine variable inventory, exact-name lookup, set and delete.
+- System configuration: non-sensitive OS/build/architecture/hostname/uptime/time-zone information and explicitly typed settings where stable APIs exist.
+- PowerShell remains the universal interface for Windows operations that do not yet have a dedicated typed tool.
+
+## 2. Execution and safety contract
+
+- Every operation runs as the Windows account that launched the Zone MCP Host. Windows ACL, service-control permissions and UAC remain authoritative.
+- Do not add a second authorization engine, local Allow/Deny prompts, artificial privilege limits, elevation or ACL bypass.
+- Dedicated tools use strict Zod schemas, exact resource identifiers, bounded result counts/output, operation deadlines, cancellation and stable error codes.
+- Mutations distinguish confirmed completion from OUTCOME_UNKNOWN; never automatically replay an interrupted mutation.
+- Do not log raw PowerShell scripts, environment values, secrets or full tool arguments. Environment variables whose names indicate credentials/secrets/tokens/keys/passwords are redacted on read; write operations never echo values.
+- Service control must reject the Zone MCP Host process and its direct parent Tunnel Client if a service maps to either process. Do not install/delete services, change service startup configuration, or create scheduled tasks/startup persistence in this stage.
+- Do not format/partition/initialize disks, disable network adapters, change IP/DNS/firewall configuration, or modify external Tunnel Client lifecycle as incidental side effects of inventory operations. Any future typed disruptive operation must have a specific contract and acceptance test.
+- Read operations must not change system state. Mutations must target one exact service or one exact environment-variable name/scope.
+
+## 3. Planned tool surface
+
+Names are provisional until the implementation schemas and tests are finalized:
+
+| Area | Candidate tools | Contract |
+|---|---|---|
+| CPU | resource_cpu | Processor metadata and bounded load snapshot |
+| Memory | resource_memory | Physical/virtual memory totals and availability |
+| Storage | resource_storage | Physical disks and volumes; capacity/free space/health |
+| Network | resource_network_interfaces | Adapters and IP configuration |
+| Network | resource_network_connections | Bounded TCP/UDP endpoint inventory |
+| Services | service_list, service_details, service_control | Enumerate, inspect and start/stop/restart one exact service |
+| Environment | environment_list, environment_get, environment_set, environment_delete | Process/user/machine scopes; sensitive reads redacted |
+| System | system_config | Non-sensitive OS and system configuration snapshot |
+
+The existing powershell_execute remains available for operations not covered by these typed tools.
+
+## 4. Validation and acceptance
+
+- Unit tests for input validation, output parsing, bounds, redaction, error mapping, deadlines and cancellation.
+- Windows integration tests for each read operation against the current OS APIs/PowerShell modules.
+- Service-control tests use a disposable test service only if one can be created and removed within the test fixture without installing persistent infrastructure; otherwise test exact command construction and state transitions with controlled mocks.
+- Environment mutation tests use a unique disposable variable and restore the prior state in finally; machine-scope tests run only when the current account already has the required Windows permission and must not elevate.
+- MCP stdio smoke must discover and invoke every Stage 4 tool, including negative cases and a clean Host shutdown.
+- Live acceptance requires refreshing the ChatGPT Zone MCP connection, confirming every new tool schema appears, and invoking the tools through ChatGPT → Secure MCP Tunnel → Windows Host.
+- Stage 4 is not complete until local tests/build/smoke and live tunnel acceptance both pass.
+
+## 5. Initial Windows environment inventory (2026-12-06)
+
+Read-only discovery on the current Host account confirmed availability of:
+
+- CIM: Get-CimInstance
+- Storage: Get-PhysicalDisk, Get-Volume, Get-Disk
+- Network: Get-NetAdapter, Get-NetIPConfiguration, Get-NetTCPConnection, Get-NetUDPEndpoint
+- Services: Get-Service, Start-Service, Stop-Service, Restart-Service
+- Environment/configuration: Get-ItemProperty, Set-ItemProperty, Get-ComputerInfo
+
+The Host ran as the ordinary account HOME-PC\evgeny on Windows 10 Pro build 19045. No service, network, disk or environment setting was changed during this inventory.

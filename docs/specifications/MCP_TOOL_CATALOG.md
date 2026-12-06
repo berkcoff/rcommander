@@ -28,7 +28,7 @@ All fifteen registered tools were discovered in the refreshed ChatGPT connection
 
 ## Later dedicated interfaces
 
-Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 (next): Windows resource tools for CPU, memory, storage/free space, network interfaces/connections, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
+Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 (in progress): Windows resource tools for CPU, memory, storage/free space, network interfaces/connections, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
 
 ## Common behavior
 
