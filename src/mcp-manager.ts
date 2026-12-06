@@ -8,6 +8,7 @@ import { lstat } from 'node:fs/promises';
 import * as z from 'zod/v4';
 import { Client, fromJsonSchema, StreamableHTTPClientTransport, type Transport } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { StorageError } from './storage/contracts.js';
 import { Agent, fetch as undiciFetch, Request as UndiciRequest } from 'undici';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { createOperationContext, runBoundedOperation, OperationTracker, type OperationContext } from './operations/context.js';
@@ -710,21 +711,21 @@ export function registerMcpServerManagerTools(server: McpServer, lifecycle?: Hos
         });
         return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
       } catch (error) {
-        const code = error instanceof McpManagerError ? error.code : error instanceof Error && error.name === 'HostShuttingDownError' ? 'HOST_SHUTTING_DOWN' : 'MCP_MANAGER_OPERATION_FAILED';
+        const code = error instanceof McpManagerError || error instanceof StorageError ? error.code : error instanceof Error && error.name === 'HostShuttingDownError' ? 'HOST_SHUTTING_DOWN' : 'MCP_MANAGER_OPERATION_FAILED';
         return { isError: true, content: [{ type: 'text' as const, text: code }] };
       }
     });
   };
 
   register('mcp_server_list', 'List configured MCP servers, transport, enabled state and live connection status. Secret values are never returned.', z.object({}).strict(), (_a, op) => manager.list(op), 45_000);
-  register('mcp_server_configure', 'Create or update one MCP server entry in protected mcp.json. New entries default to disabled and are never launched by configuration.', z.object({ serverId: z.string().regex(SERVER_ID), config: serverConfigSchema }).strict(), (a) => manager.configure(a.serverId, a.config));
+  register('mcp_server_configure', 'Create or update one MCP server entry in protected mcp.json. New entries default to disabled and are never launched by configuration.', z.object({ serverId: z.string().regex(SERVER_ID), config: serverConfigSchema }).strict(), (a) => manager.configure(a.serverId, a.config), 60_000);
   register('mcp_server_enable', 'Enable one configured MCP server for explicit start; does not launch a process.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a) => manager.setEnabled(a.serverId, true));
   register('mcp_server_disable', 'Disable one stopped MCP server; does not terminate a running process.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a) => manager.setEnabled(a.serverId, false));
   register('mcp_server_remove', 'Remove one stopped MCP server configuration entry. Running servers must be stopped first.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a) => manager.remove(a.serverId));
   register('mcp_server_start', 'Explicitly start one enabled stdio or Streamable HTTP MCP server and aggregate its tools under mcp_<serverId>__<toolName>. No package is installed automatically.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a, op) => manager.start(a.serverId, op), 45_000);
   register('mcp_server_stop', 'Stop one running MCP server through its owned MCP transport; verifies stdio PID + creation-time identity and never force-kills an unverified process.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a, op) => manager.stop(a.serverId, op), 20_000);
   register('mcp_server_restart', 'Gracefully stop and explicitly restart one enabled MCP server. Does not install or update packages.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a, op) => manager.restart(a.serverId, op), 60_000);
-  register('mcp_server_status', 'Return connection state and stdio process identity for one configured MCP server.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a, op) => manager.status(a.serverId, op));
+  register('mcp_server_status', 'Return connection state and stdio process identity for one configured MCP server.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a, op) => manager.status(a.serverId, op), 45_000);
   register('mcp_server_refresh', 'Refresh the upstream tool catalog and replace its namespaced proxy tools without restarting the server.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a, op) => manager.refresh(a.serverId, op), 30_000);
   register('mcp_server_tools_list', 'List tools exposed by one running MCP server, including namespaced proxy names and upstream JSON Schemas.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a) => manager.toolsList(a.serverId));
 }

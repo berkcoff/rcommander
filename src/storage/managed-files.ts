@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { initializeUserStorage } from './index.js';
+import { initializeUserStorageAt } from './journal.js';
 import { StorageError } from './contracts.js';
-import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from './windows.js';
+import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
 
 export type ManagedArea = 'config' | 'prompts' | 'skills';
 
 let locationPromise: Promise<Awaited<ReturnType<typeof resolveUserDataLocation>>> | undefined;
+let initializationPromise: Promise<void> | undefined;
 
 async function managedLocation(): Promise<Awaited<ReturnType<typeof resolveUserDataLocation>>> {
   if (!locationPromise) {
-    locationPromise = (async () => { await initializeUserStorage(); return resolveUserDataLocation(); })();
+    locationPromise = resolveUserDataLocation();
   }
   try { return await locationPromise; }
   catch (error) { locationPromise = undefined; throw error; }
@@ -27,27 +28,46 @@ function validateSegment(segment: string): void {
   }
 }
 
-async function getManagedParent(area: ManagedArea, segments: readonly string[], createParents: boolean) {
+async function getManagedParent(area: ManagedArea, segments: readonly string[], createParents: boolean): Promise<{ location: Awaited<ReturnType<typeof resolveUserDataLocation>>; parent: string; target: string } | undefined> {
   if (segments.length === 0) throw new StorageError('MANAGED_PATH_INVALID', 'A managed file path is required.');
   for (const segment of segments) validateSegment(segment);
   const location = await managedLocation();
-  await assertNoReparsePoints(location.root);
-  await verifyAcl(location.root, 'directory', location.userSid);
+
+  if (createParents) {
+    if (!initializationPromise) {
+      initializationPromise = initializeUserStorageAt(location).then(() => undefined);
+    }
+    try { await initializationPromise; }
+    catch (error) { initializationPromise = undefined; throw error; }
+  }
+
+  const targets: { path: string; kind: 'directory' }[] = [];
+  const ensureDirectory = async (directory: string, create: boolean): Promise<boolean> => {
+    let info;
+    try { info = await lstat(directory); }
+    catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if (!create) return false;
+      await mkdir(directory);
+      await applyAndVerifyAcl(directory, 'directory', location.userSid);
+      info = await lstat(directory);
+    }
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('MANAGED_DIRECTORY_INVALID', 'A managed path component is not a regular directory.');
+    await assertNoReparsePoints(directory);
+    targets.push({ path: directory, kind: 'directory' });
+    return true;
+  };
+
+  if (!await ensureDirectory(location.root, createParents)) return undefined;
   let parent = path.join(location.root, area);
-  await assertNoReparsePoints(parent);
-  await verifyAcl(parent, 'directory', location.userSid);
+  if (!await ensureDirectory(parent, createParents)) return undefined;
+
   for (const segment of segments.slice(0, -1)) {
     parent = path.join(parent, segment);
-    try {
-      await lstat(parent);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || !createParents) throw error;
-      await mkdir(parent);
-      await applyAndVerifyAcl(parent, 'directory', location.userSid);
-    }
-    await assertNoReparsePoints(parent);
-    await verifyAcl(parent, 'directory', location.userSid);
+    if (!await ensureDirectory(parent, createParents)) return undefined;
   }
+
+  await verifyAcls(targets, location.userSid);
   const target = path.resolve(parent, segments.at(-1)!);
   const relative = path.relative(path.join(location.root, area), target);
   if (relative.startsWith('..') || path.isAbsolute(relative)) throw new StorageError('MANAGED_PATH_INVALID', 'Managed storage path escapes its approved directory.');
@@ -61,6 +81,7 @@ export async function readManagedText(area: ManagedArea, segments: readonly stri
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+  if (!resolved) return undefined;
   const { location, target } = resolved;
   let info;
   try { info = await lstat(target); }
@@ -81,7 +102,9 @@ export async function readManagedText(area: ManagedArea, segments: readonly stri
 export async function writeManagedTextAtomic(area: ManagedArea, segments: readonly string[], content: string, maxBytes = 262_144): Promise<void> {
   const bytes = Buffer.from(content, 'utf8');
   if (bytes.byteLength > maxBytes) throw new StorageError('MANAGED_FILE_TOO_LARGE', 'Managed file exceeds its size limit.');
-  const { location, parent, target } = await getManagedParent(area, segments, true);
+  const resolved = await getManagedParent(area, segments, true);
+  if (!resolved) throw new StorageError('MANAGED_DIRECTORY_MISSING', 'The managed storage directory could not be initialized.');
+  const { location, parent, target } = resolved;
   const lockPath = target + '.lock';
   let lock;
   let temporary: string | undefined;
@@ -124,6 +147,7 @@ export async function deleteManagedText(area: ManagedArea, segments: readonly st
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
     throw error;
   }
+  if (!resolved) return false;
   const { location, target } = resolved;
   let info;
   try { info = await lstat(target); }

@@ -177,7 +177,7 @@ async function runPowerShell(script: string, extraEnvironment: NodeJS.ProcessEnv
     if (!binary.isFile() || binary.isSymbolicLink()) throw new Error('binary type');
     const result = await execFileAsync(executable, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], {
       windowsHide: true,
-      timeout: 10000,
+      timeout: 30000,
       maxBuffer: 16 * 1024,
       encoding: 'utf8',
       env: { ...process.env, ...extraEnvironment }

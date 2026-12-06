@@ -3,6 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { runBoundedOperation, OperationTracker, type OperationContext } from './operations/context.js';
 import { HostLifecycle } from './operations/host-lifecycle.js';
 import { deleteManagedText, readManagedText, writeManagedTextAtomic } from './storage/managed-files.js';
+import { StorageError } from './storage/contracts.js';
 
 const MAX_PROMPTS = 256;
 const MAX_SKILLS = 256;
@@ -313,7 +314,7 @@ export function registerGlobalPromptSkillTools(server: McpServer, lifecycle?: Ho
         });
         return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
       } catch (error) {
-        const code = error instanceof PromptSkillError ? error.code : error instanceof Error && error.name === 'HostShuttingDownError' ? 'HOST_SHUTTING_DOWN' : 'PROMPT_SKILL_OPERATION_FAILED';
+        const code = error instanceof PromptSkillError ? error.code : error instanceof StorageError ? error.code : error instanceof Error && error.name === 'HostShuttingDownError' ? 'HOST_SHUTTING_DOWN' : 'PROMPT_SKILL_OPERATION_FAILED';
         return { isError: true, content: [{ type: 'text' as const, text: code }] };
       }
     });
@@ -322,18 +323,18 @@ export function registerGlobalPromptSkillTools(server: McpServer, lifecycle?: Ho
     id: z.string().regex(ID_PATTERN), name: z.string().min(1).max(128), description: z.string().min(1).max(1024),
     content: z.string().min(1), tags: z.array(z.string().max(32)).max(20).default([])
   };
-  register('prompt_list', 'List global prompt metadata and enabled state.', z.object({}).strict(), () => store.listPrompts());
-  register('prompt_get', 'Read one global prompt and its Markdown content.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.getPrompt(a.id));
-  register('prompt_create', 'Create a disabled-by-default global prompt in protected user storage.', z.object(metadataSchema).strict(), (a) => store.createPrompt(a));
-  register('prompt_update', 'Update global prompt metadata and Markdown content.', z.object(metadataSchema).strict(), (a) => store.updatePrompt(a));
-  register('prompt_set_enabled', 'Enable or disable one global prompt.', z.object({ id: z.string().regex(ID_PATTERN), enabled: z.boolean() }).strict(), (a) => store.setPromptEnabled(a.id, a.enabled));
-  register('prompt_delete', 'Delete one global prompt and its content file.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.deletePrompt(a.id));
-  register('skill_list', 'List global Skills metadata and enabled state.', z.object({}).strict(), () => store.listSkills());
-  register('skill_get', 'Read one global Skill and its SKILL.md body.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.getSkill(a.id));
-  register('skill_create', 'Create a disabled-by-default Skill with SKILL.md frontmatter.', z.object(metadataSchema).strict(), (a) => store.createSkill(a));
-  register('skill_update', 'Update Skill metadata and SKILL.md content.', z.object(metadataSchema).strict(), (a) => store.updateSkill(a));
-  register('skill_set_enabled', 'Enable or disable one global Skill.', z.object({ id: z.string().regex(ID_PATTERN), enabled: z.boolean() }).strict(), (a) => store.setSkillEnabled(a.id, a.enabled));
-  register('skill_delete', 'Delete one Skill, its manifest and SKILL.md.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.deleteSkill(a.id));
+  register('prompt_list', 'List global prompt metadata and enabled state.', z.object({}).strict(), () => store.listPrompts(), 30_000);
+  register('prompt_get', 'Read one global prompt and its Markdown content.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.getPrompt(a.id), 30_000);
+  register('prompt_create', 'Create a disabled-by-default global prompt in protected user storage.', z.object(metadataSchema).strict(), (a) => store.createPrompt(a), 60_000);
+  register('prompt_update', 'Update global prompt metadata and Markdown content.', z.object(metadataSchema).strict(), (a) => store.updatePrompt(a), 60_000);
+  register('prompt_set_enabled', 'Enable or disable one global prompt.', z.object({ id: z.string().regex(ID_PATTERN), enabled: z.boolean() }).strict(), (a) => store.setPromptEnabled(a.id, a.enabled), 60_000);
+  register('prompt_delete', 'Delete one global prompt and its content file.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.deletePrompt(a.id), 60_000);
+  register('skill_list', 'List global Skills metadata and enabled state.', z.object({}).strict(), () => store.listSkills(), 30_000);
+  register('skill_get', 'Read one global Skill and its SKILL.md body.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.getSkill(a.id), 30_000);
+  register('skill_create', 'Create a disabled-by-default Skill with SKILL.md frontmatter.', z.object(metadataSchema).strict(), (a) => store.createSkill(a), 60_000);
+  register('skill_update', 'Update Skill metadata and SKILL.md content.', z.object(metadataSchema).strict(), (a) => store.updateSkill(a), 60_000);
+  register('skill_set_enabled', 'Enable or disable one global Skill.', z.object({ id: z.string().regex(ID_PATTERN), enabled: z.boolean() }).strict(), (a) => store.setSkillEnabled(a.id, a.enabled), 60_000);
+  register('skill_delete', 'Delete one Skill, its manifest and SKILL.md.', z.object({ id: z.string().regex(ID_PATTERN) }).strict(), (a) => store.deleteSkill(a.id), 60_000);
   register('ai_context_adapter_list', 'List supported prompt and Skill output adapters. No client configuration is imported or exported.', z.object({}).strict(), async () => ({ adapters: ADAPTERS }));
-  register('ai_context_render', 'Render enabled global prompts and Skills for OpenAI Responses, Anthropic Messages, Google Gemini or generic MCP consumers. Cursor configuration import/export is not supported.', z.object({ adapter: z.enum(ADAPTERS), promptIds: z.array(z.string().regex(ID_PATTERN)).max(MAX_PROMPTS).default([]), skillIds: z.array(z.string().regex(ID_PATTERN)).max(MAX_SKILLS).default([]) }).strict(), (a) => store.render(a.adapter, a.promptIds, a.skillIds), 30_000);
+  register('ai_context_render', 'Render enabled global prompts and Skills for OpenAI Responses, Anthropic Messages, Google Gemini or generic MCP consumers. Cursor configuration import/export is not supported.', z.object({ adapter: z.enum(ADAPTERS), promptIds: z.array(z.string().regex(ID_PATTERN)).max(MAX_PROMPTS).default([]), skillIds: z.array(z.string().regex(ID_PATTERN)).max(MAX_SKILLS).default([]) }).strict(), (a) => store.render(a.adapter, a.promptIds, a.skillIds), 60_000);
 }
