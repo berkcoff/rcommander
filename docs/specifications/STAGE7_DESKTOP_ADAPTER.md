@@ -1,6 +1,6 @@
 # Stage 7 — Windows Desktop Adapter
 
-**Status: IMPLEMENTED LOCALLY / LIVE ACCEPTANCE PENDING.** This document defines the dedicated interactive-session adapter. It does not authorize hidden monitoring, secure-desktop interaction, elevation or persistence.
+**Status: LIVE ACCEPTED (2026-12-06), with Windows foreground restrictions documented.** This document defines the dedicated interactive-session adapter. It does not authorize hidden monitoring, secure-desktop interaction, elevation or persistence.
 
 ## Purpose and boundary
 
@@ -19,6 +19,10 @@ All calls execute under the Host account and token. Windows ACL/UAC and foregrou
 | `desktop_window_control` | Minimize, maximize, restore or post WM_CLOSE to an exact revalidated window. No force termination. |
 | `desktop_mouse` | Request-scoped move, click, drag and scroll using physical virtual-desktop coordinates. Bound coordinates to attached display bounds and validate the active desktop before input. |
 | `desktop_keyboard` | Request-scoped key press, bounded hold, chord and Unicode text entry. No key-state monitoring or capture. Chords always release keys in reverse order in a finally path. No persistent key-down state. |
+
+The focus call reports `focused: false` with `FOCUS_DENIED` and bounded foreground diagnostics when Windows rejects the request or the target does not become the foreground window. Diagnostics include only target/foreground HWND and PID plus the `SetForegroundWindow` return value; they do not include window titles or user content. The adapter does not use `AttachThreadInput`, synthetic input, or other foreground-lock workarounds.
+
+A user-initiated `Alt+Tab` chord may be used to bring a known disposable test window to the foreground. This chord is not treated as proof of focus: the caller must then verify the exact target HWND/PID through `desktop_window_focus` and send text only after the returned foreground HWND/PID match the target. No automatic text fallback is permitted after a focus failure.
 
 ## Input bounds
 
@@ -40,19 +44,18 @@ All calls execute under the Host account and token. Windows ACL/UAC and foregrou
 
 ## Acceptance
 
-1. Unit tests cover schema bounds, key allowlists, prohibited chords, coordinate validation and stable error mapping without sending real user input.
-2. Typecheck, build, full regression and MCP SDK smoke pass with all desktop tools registered.
-3. Live read-only calls verify monitor discovery, window enumeration and screenshot image delivery through the running Host.
-4. Live input acceptance uses a disposable, explicitly launched test window; confirms focus, mouse, keyboard and window-close behavior without touching existing user documents or saving test content.
-5. Negative live checks verify Session 0/secure-desktop denial and stale HWND/process identity rejection where safely testable.
-6. Refresh the ChatGPT MCP registry and invoke every Stage 7 tool through the Secure MCP Tunnel before marking the stage accepted.
+**Accepted for the implemented Stage 7 scope.** Evidence recorded on 2026-12-06:
 
-No claim of acceptance is made until all applicable checks above have evidence.
+1. Local validation: `npm run check` completed with exit code 0; TypeScript typecheck and build passed; full regression passed (23 test files, 152 tests passed, 3 skipped, 0 failed); 58-tool MCP SDK smoke passed.
+2. Live Secure MCP Tunnel: Host reported version `0.2.0`, desktop capability enabled and all 58 tools registered. All seven `desktop_*` tools were invoked. Monitor discovery, window enumeration, JPEG screenshot delivery, mouse movement, window restore/close controls and prohibited Ctrl+Alt+Delete rejection were verified.
+3. Disposable-window focus and Unicode input: a separately launched Notepad++ test instance was manually activated with `Alt+Tab`; the focus call then returned `focused: true` and matching target/foreground HWND and PID. Only after that verification, the adapter sent a 57-character Unicode test string. The window title gained the unsaved-document marker. A second `Alt+Tab` + exact focus verification + Unicode marker sequence also succeeded. The test document was left unsaved for user inspection; no existing user document was targeted or saved.
+4. Foreground caveat: programmatic focus alone was denied in earlier attempts while Chrome was foreground. The adapter now reports bounded foreground diagnostics and does not bypass Windows foreground restrictions. User-initiated activation followed by explicit foreground verification is the validated workflow.
+5. The negative Ctrl+Alt+Delete guard was verified live. Session 0/secure-desktop transitions and live stale-HWND rejection were not forced against the user's active desktop; those remain covered by fail-closed design/unit-level validation rather than destructive live tests.
+
+Stage 7 is accepted. Stage 6 — Windows Launcher has not been started by this acceptance record.
 
 ## Implementation notes
 
 The seven tools are registered by `src/desktop.ts`. Native operations run in a short-lived PowerShell child using Windows Forms and User32 P/Invoke; no persistent helper process is installed. The helper checks the Host process session, `SystemInformation.UserInteractive`, and the name of the input desktop returned by `OpenInputDesktop` before each operation. Only `Default` is accepted.
 
 Screenshots use `Graphics.CopyFromScreen`, scale to the requested bound, encode JPEG in memory and return MCP image content. Window identities are revalidated before each focus/control action. Mouse uses the physical virtual-screen rectangle and one bounded action. Keyboard uses an explicit virtual-key allowlist and SendInput Unicode input; key-down operations always release in a finally block. The implementation exposes no key-state query or hooks.
-
-Local evidence so far: TypeScript typecheck and build passed; 4 desktop unit tests passed; SDK smoke listed 58 tools and verified monitor enumeration, window enumeration, JPEG screenshot content and rejection of Ctrl+Alt+Delete. A direct native-helper check also confirmed monitor discovery and 640×360 screenshot encoding. The Secure Tunnel live acceptance and disposable-window input tests remain pending.
