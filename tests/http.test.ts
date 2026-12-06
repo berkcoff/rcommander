@@ -58,7 +58,7 @@ describe('loopback Streamable HTTP host', () => {
       await client.connect(transport);
 
       const listed = await client.listTools();
-      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search', 'powershell_execute']);
+      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash']);
 
       const result = await client.callTool({
         name: 'system_info',

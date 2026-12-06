@@ -3,7 +3,8 @@ import * as z from 'zod/v4';
 import { getBootstrapStatus, ZONE_MCP_VERSION } from './health.js';
 import { runBoundedOperation, OperationFailure, OperationTracker } from './operations/context.js';
 import { HostLifecycle, HostShuttingDownError } from './operations/host-lifecycle.js';
-import { FilesystemToolError, listDirectory, searchNames } from './filesystem-read-only.js';
+import { listDirectory, searchNames } from './filesystem-read-only.js';
+import { FilesystemToolError, statPath, readFileText, writeFileText, movePath, deletePath, hashFile } from './filesystem.js';
 import { executePowerShell } from './powershell.js';
 
 function errorCode(error: unknown): string {
@@ -127,5 +128,27 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
       }
     }
   );
+
+  const registerFs = (name: string, description: string, schema: z.ZodType, handler: (args: any, operation: import('./operations/context.js').OperationContext) => Promise<unknown>, timeoutMs = 30_000) => {
+    server.registerTool(name, { description, inputSchema: schema }, async (args: any, request) => {
+      let release: (() => void) | undefined;
+      let activeOperation: import('./operations/context.js').OperationContext | undefined;
+      try {
+        release = lifecycle?.beginOperation();
+        const result = await runBoundedOperation(async (operation) => { activeOperation = operation; operation.throwIfAborted(); return handler(args, operation); }, {
+          timeoutMs, requestSignal: request.mcpReq.signal,
+          ...(lifecycle === undefined ? {} : { shutdownSignal: lifecycle.signal }), tracker,
+          ...(release === undefined ? {} : { onSettled: release })
+        });
+        return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
+      } catch (error) { const code = activeOperation?.sideEffectState === 'STARTED' ? 'OUTCOME_UNKNOWN' : errorCode(error); return { isError: true, content: [{ type: 'text' as const, text: code }] }; }
+    });
+  };
+  registerFs('fs_read', 'Read a bounded UTF-8 text file (maximum 256 KiB); binary/invalid UTF-8 is rejected.', z.object({ path: z.string().min(1).max(32767), maxBytes: z.number().int().min(1).max(262144).default(262144) }).strict(), (a) => readFileText(a.path, a.maxBytes));
+  registerFs('fs_write', 'Create or overwrite a UTF-8 text file (maximum 256 KiB). Existing files are not overwritten unless overwrite=true.', z.object({ path: z.string().min(1).max(32767), content: z.string().max(262144), overwrite: z.boolean().default(false) }).strict(), (a, op) => writeFileText(a.path, a.content, a.overwrite, op));
+  registerFs('fs_stat', 'Return basic metadata for one local file or directory; does not expose contents or ACL descriptors.', z.object({ path: z.string().min(1).max(32767) }).strict(), (a) => statPath(a.path));
+  registerFs('fs_move', 'Move or rename one local file/directory. Destination must not already exist.', z.object({ source: z.string().min(1).max(32767), destination: z.string().min(1).max(32767) }).strict(), (a, op) => movePath(a.source, a.destination, op));
+  registerFs('fs_delete', 'Delete one exact local file/directory. Non-empty directories require recursive=true.', z.object({ path: z.string().min(1).max(32767), recursive: z.boolean().default(false) }).strict(), (a, op) => deletePath(a.path, a.recursive, op));
+  registerFs('fs_hash', 'Calculate a streaming SHA-256 digest for one file (maximum 64 MiB); never returns file contents.', z.object({ path: z.string().min(1).max(32767), maxBytes: z.number().int().min(1).max(67108864).default(67108864) }).strict(), (a) => hashFile(a.path, a.maxBytes));
   return server;
 }

@@ -1,10 +1,11 @@
 import { lstat, opendir } from 'node:fs/promises';
 import path from 'node:path';
+import { FilesystemToolError } from './filesystem.js';
+export { FilesystemToolError } from './filesystem.js';
 
 export interface FileEntry { name: string; type: 'file' | 'directory'; size: number | null; modifiedAt: string; }
 export interface ListResult { entries: FileEntry[]; offset: number; limit: number; total: number | null; truncated: boolean; }
 export interface SearchResult { matches: Array<{ path: string; type: 'file' | 'directory'; size: number | null }>; visited: number; truncated: boolean; reason: 'complete' | 'depth' | 'entry_limit' | 'result_limit' | 'time_limit'; }
-export class FilesystemToolError extends Error { constructor(public readonly code: string) { super(code); this.name = 'FilesystemToolError'; } }
 function compareNames(a: string, b: string): number { const x=a.toLowerCase(), y=b.toLowerCase(); return x<y?-1:x>y?1:a<b?-1:a>b?1:0; }
 function validateAbsolutePath(value: string): void {
   if (!path.isAbsolute(value) || value.includes('\0')) throw new FilesystemToolError('INVALID_PATH');

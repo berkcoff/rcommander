@@ -30,6 +30,6 @@ export function getBootstrapStatus(): BootstrapStatus {
       desktop: false,
       git: true
     },
-    note: 'system_info, fs_list, fs_search and powershell_execute are registered. Filesystem and command execution run under the Zone MCP Windows process account and remain subject to Windows permissions.'
+    note: 'system_info, fs_list, fs_search, fs_read, fs_write, fs_stat, fs_move, fs_delete, fs_hash and powershell_execute are registered. Filesystem and command execution run under the Zone MCP Windows process account and remain subject to Windows permissions.'
   };
 }

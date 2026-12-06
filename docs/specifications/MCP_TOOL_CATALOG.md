@@ -1,64 +1,32 @@
-# MCP Tool Catalog (proposed contract)
+# MCP Tool Catalog ? current implementation contract
 
-Tool names and schemas are provisional until implementation. The catalog is deliberately grouped by capability; do not create an oversized collection of near-duplicate tools. All tools return structured data with stable error codes and correlation IDs.
+**Architecture authority:** Owner-approved ZM-017 in `docs/DECISION_LOG.md`. Zone MCP executes locally as the Windows account that launched the Host. Windows permissions are the access boundary. No local consent/Allow-Deny flow, artificial principal, OAuth layer, Security Engine authorization or configured filesystem-root allowlist is used in the MCP execution path.
 
-## Common contract
+## Registered tools
 
-Common fields where applicable: `requestId`, `dryRun`, `scopeProfile`, `expectedVersion`, `approvalId`. The server derives the principal and policy context; clients cannot self-assert their permissions.
+| Tool | Status | Contract |
+|---|---|---|
+| `system_info` | Implemented / live verified | Non-sensitive service/version/capability status. |
+| `fs_list` | Implemented / tested | Absolute directory path; bounded offset/limit; metadata only; no recursion; skips symbolic links. |
+| `fs_search` | Implemented / tested | Absolute root and literal case-insensitive name substring; bounded depth/visits/results/time; no content search; skips symbolic links. |
+| `powershell_execute` | Implemented / tested | PowerShell script under Host account; bounded script/output/deadline; no elevation; mutation timeout may be `OUTCOME_UNKNOWN`. |
+| `fs_read` | Planned next | Bounded file read; text/encoding and byte limits explicit. |
+| `fs_write` | Planned next | UTF-8 write; create-new by default; explicit overwrite option; bounded payload. |
+| `fs_stat` | Planned next | File/directory metadata without content or security descriptor dump. |
+| `fs_move` | Planned next | Explicit source/destination; no implicit overwrite. |
+| `fs_delete` | Planned next | Explicit exact path; directory recursion must be explicit. |
+| `fs_hash` | Planned next | Streaming SHA-256; bounded bytes; no content returned. |
 
-Standard errors: `INVALID_ARGUMENT`, `NOT_FOUND`, `OUT_OF_SCOPE`, `POLICY_DENIED`, `APPROVAL_REQUIRED`, `APPROVAL_EXPIRED`, `CONFLICT`, `LIMIT_EXCEEDED`, `TIMEOUT`, `CANCELLED`, `AGENT_UNAVAILABLE`, `INTERNAL_ERROR`.
+## Later dedicated interfaces
 
-## System / discovery
-- `system_info`: OS, runtime, Zone MCP version, enabled capabilities and health; no secrets or sensitive environment variables.
-- `capability_status`: active policy profile, available modules and disabled capabilities.
-- `get_operation_status`: retrieve a previous operation by opaque operation ID, subject to ownership and retention policy.
+Process/application tools: list processes, inspect process details, launch and terminate exact processes, and bounded process control. Windows resource tools: CPU, memory, storage, network, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
 
-## Filesystem
-- `list_directory`: list children under an authorized root; bounded depth/page size.
-- `search_files`: search by name/type/content within authorized roots; bounded results and time.
-- `get_file_info`: metadata, timestamps, size and safe attributes.
-- `read_file`: bounded text/binary read; encoding and byte limits.
-- `write_file`: create or replace only within write allowlist; default create-new; overwrite requires dry-run and approval.
-- `edit_file`: patch with expected hash/version; fail on concurrent modification.
-- `copy_file`, `move_file`: explicit source and destination scopes; plan before batch operations.
-- `delete_file`: dry-run first; exact targets and approval required.
-- `compare_files`: hashes and bounded textual diff.
-- `find_duplicates`: hash-based duplicate report; no deletion in same call.
+## Common behavior
 
-## Commands
-- `list_command_profiles`: describe preconfigured command actions and constraints.
-- `run_command_profile`: execute a named, typed profile with validated arguments; no arbitrary script field.
-- `get_command_result`: retrieve exit code and redacted bounded stdout/stderr.
-- `cancel_command`: cancel a running process tree where supported.
-
-## Processes and tasks
-- `list_processes`: allowlisted process metadata; sensitive command-line fields omitted/redacted.
-- `get_process_info`: details for a process the caller is allowed to inspect.
-- `request_process_termination`: plan and approval for exact PID + start-time identity.
-- `start_task`: launch an approved long-running workflow; returns task ID.
-- `get_task_status`, `get_task_output`, `stop_task`: status, bounded output and cancellation.
-- `list_tasks`: only tasks owned by the active user/session or explicitly shared.
-
-## Desktop / windows
-- `list_windows`: approved visible windows and safe metadata.
-- `get_active_window`: foreground window metadata.
-- `get_screenshot`: screenshot only from approved display/window; default redact sensitive regions where possible.
-- `click_mouse`, `move_mouse`, `scroll_mouse`: coordinate actions scoped to approved window/task.
-- `type_text`, `press_key`: input actions with explicit target window and safety restrictions.
-- `window_action`: minimize, maximize, restore, move, resize or close an approved window.
-
-## Git / project workflows
-- `get_git_status`, `get_git_diff`, `get_git_log`, `list_git_branches`.
-- `run_project_checks`: run configured lint/test/build profiles.
-- `git_stage_paths`: exact path list only; never implicit add-all.
-- No default tools for force push, hard reset, destructive rebase, or deleting untracked files.
-
-## Secret access (separate protected capability)
-- `request_secret_access`: request purpose-bound approval for one named item/provider/action; does not return the value.
-- `use_approved_secret`: use a short-lived secret handle for a narrowly defined operation; avoid exposing the value.
-- `revoke_secret_grant`: revoke an active grant.
-Secret tools are disabled until a provider, approval UX, redaction and threat tests are implemented.
-
-## Tool implementation requirements
-
-Every tool must define: purpose, input schema, output schema, risk class, policy action, approval requirements, limits, timeout, cancellation behavior, audit fields, stable error codes and at least one positive and negative test. Tool descriptions are not a security boundary.
+- Strict Zod schemas; reject unknown fields and malformed paths/arguments.
+- Run as the Host process account; respect Windows ACL/UAC; never silently elevate.
+- Bound request size, output size, file I/O and elapsed time.
+- Mutations must distinguish confirmed completion from unknown outcome. No automatic replay after timeout/disconnect.
+- No raw file contents, scripts, secrets or complete request payloads in logs.
+- Never use implicit add-all or destructive Git operations as a default workflow.
+- Tool descriptions are not authorization gates; ChatGPT plugin settings are the capability-category controls.

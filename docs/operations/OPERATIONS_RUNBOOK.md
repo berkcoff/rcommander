@@ -1,7 +1,7 @@
 # Operations Runbook (initial)
 
-## Current state
-A diagnostic-only OpenAI Secure MCP Tunnel connection is established and verified for the existing stdio `system_info` tool. The local tunnel-client profile and temporary binary exist outside the repository. No Windows service, auto-start task, additional MCP tool, OS capability or production access policy has been enabled.
+## Current state ? 2026-12-06
+The OpenAI Secure MCP Tunnel stdio connection is live and verified. The official tunnel-client and local Host were restarted; `/healthz` and `/readyz` returned HTTP 200 and ChatGPT successfully invoked `system_info` afterward. Registered tools: `system_info`, `fs_list`, `fs_search`, `powershell_execute`, `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`. The Host executes under the launching Windows account in accordance with owner-approved ZM-017. No Windows service, scheduled task, startup persistence or privilege escalation was installed. The loopback HTTP adapter remains for development/tests, not the live tunnel route.
 
 ## Development startup (future)
 1. Open PowerShell 7 in project root.
@@ -9,7 +9,7 @@ A diagnostic-only OpenAI Secure MCP Tunnel connection is established and verifie
 3. Run lint, typecheck and unit tests.
 4. Start local server in development stdio mode or loopback HTTP mode.
 5. Connect MCP Inspector / official SDK client.
-6. Verify `system_info` and `capability_status`; all OS capabilities should remain disabled until policy is configured.
+6. Verify `system_info`, discover the registered tools and exercise filesystem operations only on the intended paths. The Host runs with the launching account permissions; no separate local root configuration is used.
 
 ## Safe shutdown (future)
 - Stop accepting new tasks.

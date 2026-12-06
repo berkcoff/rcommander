@@ -1,46 +1,28 @@
-# Module Specifications
+# Module Specifications ? current direction
 
-## 1. Server / MCP adapter
-Owns MCP SDK v2 initialization, tool/resource registration, transport lifecycle and protocol error mapping. No OS access. Must support a local stdio profile for development and Streamable HTTP for private remote access. The server factory should be reusable by tests and multiple transports.
+## 1. MCP Host / server adapter
+Owns MCP SDK initialization, typed tool registration, stdio transport lifecycle and request cancellation/deadlines. Tool handlers call domain modules directly. The Host runs under the launching Windows account. The Security Engine is not an authorization dependency in the MCP call path.
 
-## 2. Security Engine
-Submodules:
-- `policy-engine`: deterministic allow/deny/approval decision.
-- `allowlist`: versioned capability and resource profiles.
-- `path-guard`: canonical path and final object validation.
-- `command-guard`: executable/profile/argument validation.
-- `approval-broker`: short-lived, single-use, scope-bound grants.
-- `redaction`: secrets and personal-data masking.
-- `audit`: append-only events and integrity metadata.
+## 2. Filesystem
+Current: `fs_list` and `fs_search` in `src/filesystem-read-only.ts`; absolute paths, bounded enumeration/search and symbolic-link skipping. Planned dedicated operations: `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`. Respect Windows permissions; do not add configured root allowlists or local consent prompts. Use strict schemas, bounded byte counts, safe temporary-file cleanup, no implicit overwrite, explicit recursive deletion, and unknown-outcome reporting for interrupted mutations.
 
-Security Engine is a mandatory dependency of every module. No module may implement its own weaker authorization path.
+## 3. PowerShell / command execution
+Current: `powershell_execute` in `src/powershell.ts`; executes through `powershell.exe` under the Host account, bounded script length/output and 90-second maximum. It is the universal route for Windows functionality not yet covered by dedicated tools. No elevation or separate command authorization layer.
 
-## 3. Filesystem
-Responsibilities: list, search, read, create, patch, copy, move, delete, metadata, hash and diff. Enforce separate read/write/delete roots and file-size/result limits. Use atomic write/replace where safe; verify expected hash before edits. Batch operations use a manifest and dry-run.
+## 4. Process management ? planned
+Dedicated process listing/details, launch and termination. Identify targets robustly (PID plus creation time where available); bound output and deadlines; do not imply durable task management. Termination must target an exact process and must not silently terminate the Zone MCP Host or tunnel client as a side effect.
 
-## 4. Command Engine
-Executes named command profiles, not arbitrary shell. Profile contains executable path, fixed argument schema, working directory scope, environment allowlist, timeout, output cap and risk class. Child processes run without elevation. All output passes through redaction.
+## 5. Windows resources ? planned
+Read and manage CPU/memory/storage/network/service/environment/system settings using available Windows APIs or PowerShell. Every operation remains subject to the Host account's Windows permissions and bounded execution.
 
-## 5. Process Manager
-Lists approved process metadata and identifies processes by PID plus creation time to prevent PID reuse mistakes. Termination requires exact target, dry-run and approval. Protect critical/system/security processes and current Zone MCP/tunnel processes.
+## 6. Development workflows ? planned
+Git status/diff/log/branches and project check execution. Preserve user changes and untracked artifacts. Stage exact paths only; no implicit add-all, hard reset, force push or cleanup of untracked files.
 
-## 6. Task Manager
-Task lifecycle: queued → running → completed/failed/cancelled/interrupted. Each task has owner, operation ID, progress, timestamps, bounded output, cancellation capability and expiry. Persist metadata, not secrets. Idempotency keys prevent duplicate side effects.
+## 7. Lifecycle and operations
+Host operation lifecycle provides deadlines, cooperative cancellation, bounded shutdown and unknown-outcome semantics. No durable background queue, automatic replay, service installation, scheduled task or startup persistence in v1 without separate approval.
 
-## 7. Windows Manager
-Enumerates and controls approved top-level windows through Windows APIs/UI Automation. Window actions must validate process identity and target handle before execution. Do not silently close unsaved work.
+## 8. Security Engine ? legacy / not in MCP path
+Existing Security Engine source may remain for historical or independent use, but it must not be wired into MCP tool authorization. It does not supply a server principal, local consent prompts, root allowlists or a second capability toggle.
 
-## 8. Desktop Automation
-Separate screenshot, keyboard, mouse and UIA adapters. Every action is tied to an approved process/window and a task. Use coordinate scaling/DPI awareness and verify foreground window before input. Sensitive UI surfaces require separate approval or denial.
-
-## 9. Git Manager
-Read operations first: status, diff, log, branch list. Mutations are explicit and path-scoped. Stage exact files only. Protect untracked artifacts and user modifications. No force operations in standard capability profiles.
-
-## 10. Windows Agent
-A narrow local adapter, initially an in-process module or child process under the same standard user. IPC contract is versioned and typed. It validates payload size, operation type and policy context; it cannot accept raw PowerShell code. Service isolation can be evaluated later, only if required.
-
-## 11. Config subsystem
-Loads versioned JSON, validates schema and rejects unsafe defaults. Missing allowlist means no capability. Config reload is atomic; every policy change increments a version and is audited. Secrets are referenced by secure provider handles, never literal values.
-
-## 12. Observability
-Health checks, structured logs, task metrics and audit events. Diagnostics must be safe to share and must not include environment dumps, tokens, private file contents or unredacted command output.
+## 9. Installation and operations ? planned
+Unified Windows Launcher, dependency preflight, setup/diagnostics, tunnel-client health/lifecycle and safe upgrade/uninstall. Preserve user data and external tunnel-client artifacts; do not silently remove credentials or install persistence.

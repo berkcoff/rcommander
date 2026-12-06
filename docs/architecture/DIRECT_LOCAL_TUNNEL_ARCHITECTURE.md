@@ -1,7 +1,7 @@
 # Zone MCP Direct Local Tunnel Architecture
 
 Date: 2026-12-05
-Status: **OWNER-CONFIRMED PRODUCT CONSTRAINT / DIRECT LOCAL ARCHITECTURE; TRANSPORT DETAILS OPEN; NO IMPLEMENTATION AUTHORIZATION**
+Status: **CURRENT OWNER-APPROVED ARCHITECTURE ? ZM-017 (2026-12-06); implementation is incremental and recorded in ROADMAP.md**
 
 ## 1. Governing correction
 
@@ -28,32 +28,29 @@ local tunnel-client on the user's Windows PC
   |
 local Zone MCP Host / MCP server
   |
-local Security Engine and application safeguards
+ordinary application reliability safeguards
   |
 Windows APIs and local resources, under the launching user's account
 ```
 
 No Zone MCP Relay or remote Device hop exists between ChatGPT and the local Host. No inbound router port forwarding, public Home-PC listener, public DNS name or static public IP is part of the target design. The local machine makes the required outbound tunnel connection.
 
-## 3. Transport binding remains an explicit open item
+## 3. Verified transport and implementation status
 
-The project has an existing loopback Streamable HTTP adapter and a separately evaluated stdio + Secure MCP Tunnel candidate. Neither is currently approved as production-ready:
-
-- **HTTP:** `src/http.ts` is loopback-only and currently unauthenticated. It lacks a complete tunnel-client-to-Host trust/authentication contract and must not be connected to a live ChatGPT tunnel until that gate is closed.
-- **STDIO:** the prior candidate review identified a missing documented per-request authenticated-principal channel for stdio under the then-current OAuth principal model. That review must be reassessed against the direct local architecture; its old Zone-account/Relay assumptions are obsolete. Do not infer identity from a tunnel ID, runtime key, process identity, MCP arguments or arbitrary metadata.
-
-R1 documentation/research must compare the currently supported Secure MCP Tunnel HTTP and stdio modes, determine the actual authentication/context available to the local MCP server, and select the simplest safe direct topology. Do not silently weaken authentication or invent a principal propagation mechanism.
-
-Current OpenAI documentation now confirms that OAuth discovery can pass through Secure MCP Tunnel while the MCP server remains private. It also states that the authorization server is not automatically tunneled and must remain reachable by the OAuth flow. This updates the earlier assumption that private MCP reachability alone prevents OAuth; it does not prove that stdio forwards a per-request Bearer header. See docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md for the supported auth contract and decision boundary.
+- **stdio + OpenAI Secure MCP Tunnel:** the selected and live-verified path. The local tunnel-client launches the Host over stdio; the ChatGPT `mcp_zone` connector successfully invoked `system_info`. On 2026-12-06 the tunnel-client and Host were restarted, `/healthz` and `/readyz` returned HTTP 200, and a fresh live `system_info` call succeeded.
+- **Loopback HTTP:** remains a development/test adapter only. It is bound to loopback and is not the configured live tunnel path.
+- **Current MCP tools:** `system_info`, `fs_list`, `fs_search`, `powershell_execute`, `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`. Dedicated process, Windows-resource and Git tools remain planned; PowerShell is the universal route for those capabilities today.
+- The live tunnel restart and health checks do not imply automatic service installation, startup persistence, or a change to the external tunnel-client lifecycle.
 
 ## 4. Local execution and trust boundary
 
 - The local MCP process executes under the Windows account/token of the user who launched it.
-- The connected AI/MCP client is trusted within ordinary application safeguards. Zone MCP does not prove that a human personally initiated each individual request or distinguish prompt injection from a compromised client.
-- The three local ZM-012 owner-consent modes are cancelled. Do not reintroduce persistent, current-session or per-operation Allow/Deny flows, a local category selector, or the former Activation Broker/Named Pipe owner handoff.
-- Local Security Engine safeguards remain mandatory: strict schemas, default-deny where applicable, allowlists, path/command validation, safe process execution, bounded I/O/output, timeouts, audit/redaction, resource limits and fail-closed behavior.
-- These safeguards are not an OS sandbox and do not protect against malicious software running as the same Windows user.
-- Capability categories/settings remain exclusively in the ChatGPT plugin settings. D4 remains OWNER_APPROVED and is independent of the obsolete Relay design.
+- **OWNER_APPROVED ZM-017:** launching Zone MCP and connecting the trusted ChatGPT client is sufficient trust for AI access to the filesystem, PowerShell/commands, processes, Windows resources and development tools available to that account.
+- Zone MCP does not add local Allow/Deny prompts, per-operation consent, local mode selection, OAuth/OIDC, a server principal, Security Engine authorization, or manually configured filesystem-root allowlists.
+- The Host does not bypass Windows ACL/UAC, application control or other Windows protections and does not silently elevate. If launched elevated by the owner, it inherits that token.
+- Ordinary engineering safeguards remain: strict input schemas, quoting, bounded request/output/I/O, deadlines, cooperative cancellation where supported, accurate error/outcome reporting and no automatic replay after an unknown mutation outcome. Do not log raw scripts, file contents, secrets or full tool payloads.
+- These safeguards are reliability controls, not a second permission system or an OS sandbox.
+- Capability categories/settings remain exclusively in ChatGPT plugin settings.
 
 ## 5. Account, identity and OAuth boundary
 

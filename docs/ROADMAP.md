@@ -1,3 +1,17 @@
+# ZM-017 implementation and live verification ? 2026-12-06
+
+**Stage 1 ? documentation alignment: COMPLETE. Stage 2 ? dedicated filesystem tools: IMPLEMENTED AND VERIFIED.**
+
+- Updated the active architecture, roadmap, decision log, tool catalog, module specifications, architecture references and operations runbook to reflect ZM-017. Superseded read-only/root-allowlist/Security Engine designs are explicitly historical.
+- Implemented `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`; retained `fs_list`, `fs_search`, `powershell_execute` and `system_info`.
+- External verification on Windows: `npm run typecheck` PASS; full `npm test` PASS ? 124 passed, 2 skipped, 0 failed; `npm run build` PASS; `npm run smoke` PASS.
+- MCP protocol smoke used the official SDK stdio client, listed all 10 tools, invoked `system_info`, exercised all six new filesystem tools against a disposable temporary directory, and verified clean SIGTERM shutdown.
+- Live verification after rebuilding and restarting via the official Windows Tunnel Launcher: tunnel-client PID 19092, Host PID 20928; `/healthz` HTTP 200 `live`; `/readyz` HTTP 200 `ready`; ChatGPT's live `system_info` call returned `status: ok` and confirmed all six filesystem tools registered in the running Host.
+- The live ChatGPT connector tool binding visible in this assistant session still exposes only `system_info`; direct ChatGPT invocation of the six new tool schemas is therefore not independently available in this session. The official MCP stdio protocol smoke did invoke every new tool against the rebuilt Host binary, and live `system_info` confirmed registration after restart.
+- Git baseline before this work: `886774d89bdd0072aedd0433efb185199e3a8648`. Changes remain uncommitted pending final review. Existing untracked experiments and references are preserved and excluded from staging.
+
+---
+
 # OWNER DIRECTION UPDATE - 2026-12-06 (R0/R1)
 
 **OWNER_APPROVED:** Zone MCP does not use the Security Engine as an authorization layer for the connected local Host. Launching Zone MCP and connecting the trusted ChatGPT MCP client is the user's trust decision. Do not add a server principal, OAuth identity layer, local consent prompts, or Security Engine checks to MCP tool calls. Keep ordinary input validation, bounded operations, Windows process permissions, and error handling. Existing Security Engine source may remain as unused legacy code; it is not in the MCP execution path.
@@ -35,22 +49,34 @@ Binding record: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_202
 ---
 # Zone MCP Roadmap and Delivery Gates
 
-**Current architecture correction Р Р†Р вЂљРІР‚Сњ 2026-12-05**
+## Current architecture and execution baseline ? 2026-12-06
 
-Zone MCP is a **direct local Windows MCP/plugin integration**. ChatGPT connects to the local Zone MCP Host through OpenAI Secure MCP Tunnel; the local tunnel-client makes the outbound connection. Zone MCP does not operate a cloud Relay, hosted backend, account service, Remote Device registry, cloud queue/database, cloud backups or cloud telemetry service. The OpenAI tunnel is an external transport, not a Zone MCP cloud product.
+**OWNER_APPROVED: ZM-017.** Zone MCP is a direct local Windows MCP integration: ChatGPT ? OpenAI Secure MCP Tunnel ? local tunnel-client ? local Zone MCP Host. The Host runs as the Windows account that launched it. Its effective Windows permissions are the access boundary; no artificial server principal, OAuth/OIDC layer, local consent prompts, per-operation Allow/Deny, Security Engine authorization, manually configured filesystem roots, or hidden elevation is part of this architecture. ChatGPT plugin settings remain the product-level capability controls. Windows ACL/UAC and ordinary application controls remain effective.
 
-## Current execution snapshot - 2026-12-05 (G5 diagnostic tunnel proof)
+### Verified implementation snapshot
 
-- **Product boundary:** local Windows execution under the launching user's account, protected by ordinary application safeguards. No Zone MCP cloud service or Relay.
-- **Direct transport:** OpenAI Secure MCP Tunnel is OWNER_APPROVED and stdio is VERIFIED for diagnostic `system_info`. Local D6-C Host shutdown is IMPLEMENTED/VERIFIED. The currently running tunnel-client v0.0.22 reports stdio child recovery policy `restart` by default; live ChatGPT reinitialization after child replacement remains NOT VERIFIED and is deferred unless a release depends on it. The development HTTP adapter remains loopback-only and unauthenticated; it is NOT tunnel-ready.
-- **Capability settings:** categories are enabled/disabled only in ChatGPT plugin settings. No local category picker or `setup-preferences.json`; D4 remains OWNER_APPROVED.
-- **Local consent:** all three ZM-012 modes and OD-ACT-05 local consent UI are cancelled. No local activation ceremony, persistent-consent storage or per-operation Allow/Deny.
-- **D1-D3 correction:** Zone MCP account linking, managed Identity Provider/OAuth broker and multi-Remote-Device account decisions belonged to the superseded Relay architecture. They are no longer applicable and must not drive implementation.
-- **D5:** local Windows data lifecycle and deletion policy. OWNER_APPROVED / ARCHITECTURE CLOSED; D5-A/B/C/D implemented and published.
-- **D6:** direct local MCP call lifecycle, deadlines, cancellation, shutdown and unknown-outcome semantics. OWNER_APPROVED / ARCHITECTURE CLOSED; D6-A/B/C implemented and published. Live tunnel-client child-recovery through a fresh ChatGPT initialization remains unverified.
-- **G5 evidence:** tunnel-client v0.0.22; `/healthz` 200 `live`; `/readyz` 200 `ready`; ChatGPT `mcp_zone` connected; `system_info` returned `status=ok`, `zone-mcp` v0.1.0, all six capability flags false. The initial `All` key was revoked by owner confirmation; the replacement `Read` + `Use` key was validated on the diagnostic path.
-- **G6 status:** least-privilege key replacement/revocation and controlled diagnostic tunnel-client stop/start are complete. D5-A/B/C/D and D6-A/B/C are implemented and published. **Authentication policy for the first Windows read-only filesystem group: OWNER_APPROVED.** Use the configured ChatGPT connector + OpenAI Secure MCP Tunnel + local safeguards; no separate user OAuth is required for this scoped group. This does not prove human ChatGPT identity and does not authorize other tool classes. See `docs/architecture/FIRST_WINDOWS_READ_ONLY_TOOLSET_DESIGN.md` and `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`. No production capability activation or npm publication.
-The remainder of this roadmap preserves historical stage breakdowns and dated progress entries. Relay-era sections are explicitly marked below as HISTORICAL / SUPERSEDED; they are not current architecture or implementation gates. The current direct-local authentication and D6-C findings are summarized in `docs/architecture/D6_C_AND_PRODUCTION_AUTH_FINDINGS_2026-12-05.md`.
+- `system_info`: registered and live-verified through ChatGPT; reports capability categories.
+- `fs_list`: registered; absolute paths; bounded directory metadata enumeration; skips symbolic-link entries.
+- `fs_search`: registered; literal case-insensitive name search; bounded depth, visits, results and time; skips symbolic-link entries.
+- `powershell_execute`: registered; runs `powershell.exe` as the Host account; script input capped at 32,000 characters, 90-second deadline, bounded stdout/stderr; no elevation.
+- Tunnel/Host restart, health/readiness and live `system_info` invocation were verified on 2026-12-06. The full suite at that point passed 119 tests with 2 skipped.
+- Dedicated file read/write/stat/move/delete/hash tools are the next implementation tranche. Dedicated process, resource and Git tools remain future convenience interfaces; PowerShell is already the universal route within the Host account's Windows permissions.
+- Secrets and desktop/UI automation are not implemented. Do not infer them from the broad ZM-017 direction.
+
+### Approved delivery sequence
+
+1. **Documentation alignment ? COMPLETE:** active documents aligned with ZM-017; superseded designs retained as historical records.
+2. **Filesystem tools ? COMPLETE:** `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`, alongside `fs_list` and `fs_search`; bounded I/O, explicit overwrite/move/delete semantics and unknown-outcome handling implemented and verified.
+3. **Process and application management ? NEXT:** process listing/details, launch/termination and bounded long-running process control. No durable task queue or automatic replay in v1.
+4. **Windows resources:** CPU, memory, storage, network, services, environment and system settings through account-permitted interfaces.
+5. **Development workflows:** Git status/diff/log/branches and project build/test/runtime/package-manager workflows. Never stage all or destroy untracked/user data implicitly.
+6. **Installation and operations:** unified Windows Launcher, dependency checks, tunnel diagnostics and lifecycle, recovery, upgrade/uninstall with explicit data preservation.
+
+### Common implementation contract
+
+All operations execute under the Host process token. Use strict typed schemas, absolute path validation, bounded input/output and I/O, explicit deadlines, cooperative cancellation where supported, stable error codes and accurate completion reporting. A timeout/disconnect after a mutation may mean `OUTCOME_UNKNOWN`; never automatically replay it. Do not log raw scripts, file contents, secrets or full tool payloads. These are reliability safeguards, not a second permission system. Do not install services, scheduled tasks, startup persistence or alter external tunnel-client lifecycle without a separate explicit approval.
+
+The dated stage breakdown and earlier architecture proposals below are retained as **historical project records**. Where they conflict with ZM-017 or this current baseline, ZM-017 and this section prevail; they are not active implementation gates.
 
 ## Stage 0 Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р Р‹Р РЋРІвЂћСћ Project foundation and contract
 **Status: COMPLETE (documentation baseline reviewed).**  
@@ -85,13 +111,9 @@ Stage 1 commits: 1f242e558448d22cfb43c033a87132f89fe83323 (documentation baselin
 - Implementation record: `docs/security/STAGE2_IMPLEMENTATION.md`.
 **Open exit gates for future OS adapters:** handle-level TOCTOU protection; runtime Security Engine integration; verified Windows ACLs; limiter integration; Windows 11 validation; security review. The former local approval UX and owner-consent modes are cancelled; the first read-only group uses the owner-approved direct-local trusted-client boundary recorded below.
 
-## First Windows read-only toolset design - 2026-12-05
+## Historical: first Windows read-only toolset design (2026-12-05)
 
-**Status: OWNER_APPROVED trust boundary; design and delivery plan complete; implementation NOT AUTHORIZED.** The owner accepts the configured ChatGPT connector + OpenAI Secure MCP Tunnel + local safeguards for the first read-only filesystem group, without separate user OAuth. This is not a human-identity assertion and applies only to the scoped read-only group.
-
-The proposed first surface is `fs_list`, `fs_search`, `fs_stat`, bounded text-only `fs_read`, and streaming `fs_hash`, alongside existing `system_info`. `fs_compare` is deferred. No default filesystem roots are granted; exact local roots require a separate owner-approved configuration step. No local consent UI/category selector is reintroduced. ChatGPT plugin settings remain the only capability-category toggle.
-
-Implementation blockers include runtime wiring of the Security Engine, server-assigned internal principal, fail-closed audit integration, and Windows handle-level TOCTOU/reparse-point protection. Existing `authorizePath()` is preflight only. The staged R0-R5 packages and acceptance criteria are in `docs/architecture/FIRST_WINDOWS_READ_ONLY_TOOLSET_DESIGN.md`. No MCP tool, OS capability, configuration, live tunnel or Host was changed by this design work.
+**SUPERSEDED by OWNER_APPROVED ZM-017 (2026-12-06).** The former root allowlist, read-only-only restriction, Security Engine runtime authorization, server principal and staged R0-R5 gates are not current requirements. The historical design file is retained for traceability only and must not be used as an implementation specification. Current filesystem scope includes read, write, stat, move, delete, hash, list and search under the Host account's Windows permissions.
 
 ## Stage 3 Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р вЂ™Р’В Р В Р’В Р вЂ™Р’В Р В РІР‚в„ўР вЂ™Р’В Р В Р’В Р В РІР‚В Р В Р’В Р Р†Р вЂљРЎв„ўР В Р Р‹Р Р†РІР‚С›РЎС›Р В Р’В Р вЂ™Р’В Р В Р’В Р Р†Р вЂљР’В Р В Р’В Р вЂ™Р’В Р В Р вЂ Р В РІР‚С™Р РЋРІвЂћСћР В Р’В Р В Р вЂ№Р В Р Р‹Р РЋРІвЂћСћ Filesystem read operations
 - `system_info`, `fs_list`, `fs_search`, `fs_stat`, bounded `fs_read` and `fs_hash`; `fs_compare` deferred.
@@ -637,4 +659,4 @@ The target separates the reusable core from Windows platform adapters, MCP Host/
 
 **OWNER_APPROVED:** Launching Zone MCP and connecting the trusted ChatGPT client grants the AI the full filesystem, PowerShell/command, process and PC-resource capabilities available to the Windows account running the Host. This supersedes ZM-016's manually configured filesystem roots and read-only-only boundary. No per-operation local consent, local path grants, Security Engine authorization, server principal or OAuth layer is introduced. The Host does not bypass Windows ACL/UAC or elevate beyond its launching process token. Ordinary engineering reliability bounds, accurate outcome reporting, no automatic mutation replay and no raw payload logging remain. This is an approved direction, not an implementation-complete claim. See ZM-017 in `docs/DECISION_LOG.md`.
 
-**ZM-017 implementation progress (2026-12-06):** rootless s_list / s_search and the powershell_execute Host tool have been implemented locally. PowerShell runs under the launching Windows account; dedicated file-write/process/resource MCP tools remain future convenience additions, not prerequisites for the approved capability model. Typecheck, focused tests, CLI tests, build and stdio smoke passed. The full suite had one stale diagnostic assertion failure (118 passed / 2 skipped); the affected CLI suite was rerun successfully (14/14), while a full-suite rerun remains outstanding.
+**ZM-017 implementation progress (2026-12-06):** rootless s_list / s_search and the powershell_execute Host tool have been implemented locally. PowerShell runs under the launching Windows account; dedicated file-write/process/resource MCP tools remain future convenience additions, not prerequisites for the approved capability model. Typecheck, focused tests, CLI tests, build and stdio smoke passed. This earlier validation note is superseded by the subsequent verified full suite (119 passed, 2 skipped, 0 failed) after the ZM-017 implementation.

@@ -3,6 +3,9 @@ import { spawn } from 'node:child_process';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serverPath = join(here, 'index.js');
@@ -62,6 +65,24 @@ try {
   console.log('system_info call: OK');
   console.log('fs_list / fs_search current-account access: OK');
   console.log('PowerShell execution: OK');
+  const fixture = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-smoke-'));
+  try {
+    const original = path.join(fixture, 'original.txt');
+    const moved = path.join(fixture, 'moved.txt');
+    const calls = [
+      ['fs_write', { path: original, content: 'Zone MCP filesystem smoke' }],
+      ['fs_read', { path: original }],
+      ['fs_stat', { path: original }],
+      ['fs_hash', { path: original }],
+      ['fs_move', { source: original, destination: moved }],
+      ['fs_delete', { path: moved }]
+    ] as const;
+    for (const [name, args] of calls) {
+      const response = await client.callTool({ name, arguments: args });
+      if (response.isError) throw new Error(name + ' smoke failed.');
+    }
+    console.log('fs_read / fs_write / fs_stat / fs_hash / fs_move / fs_delete: OK');
+  } finally { await rm(fixture, { recursive: true, force: true }); }
 } finally {
   await client.close();
 }
