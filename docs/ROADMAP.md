@@ -1,6 +1,6 @@
 # ZM-017 Stage 4 acceptance and Stage 5 implementation - 2026-12-06
 
-**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: LIVE ACCEPTED / SERVICE TRANSITION EDGE PENDING. Stage 5 Git and development workflows: IN PROGRESS / 13 TOOLS IMPLEMENTED LOCALLY. Stage 6 installation and operations: PLANNED. Stage 7 desktop input automation: OWNER-REQUESTED FUTURE STAGE.**
+**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: LIVE ACCEPTED / SERVICE TRANSITION EDGE PENDING. Stage 5 Git and development workflows: BASE ACCEPTED / INSTALLED TOOLS DISCOVERY EXTENSION DEFERRED. Package & Module Management: INITIAL IMPLEMENTATION LOCAL / LIVE ACCEPTANCE PENDING. Stage 7 Desktop Adapter: PLANNED. Stage 6 Windows Launcher: PLANNED.**
 
 - Added five dedicated tools: `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`.
 - Process identity uses PID plus Windows creation time. Inventory is bounded to 200 entries and omits command lines. Details expose executable path, working-set memory and CPU time.
@@ -699,4 +699,8 @@ The target separates the reusable core from Windows platform adapters, MCP Host/
 
 ## Stage 5 implementation update - 2026-12-06
 
-**IN PROGRESS.** Thirteen local tools now cover Git status/diff/log, local branch list/create/switch/safe-delete, explicit path staging/unstaging, commit-from-index-only, Node/npm/Git/PowerShell environment discovery, package script listing and allowlisted npm script execution. Stage 5 source, contracts and temporary-repository integration tests are implemented. Targeted suite 5/5, typecheck, build and 41-tool SDK stdio smoke passed. Full regression: 21 files passed, 2 skipped; 138 tests passed, 2 skipped; 0 failed (232.35 seconds) using --no-file-parallelism. Live ChatGPT tunnel acceptance remains pending.
+**BASE ACCEPTED / LIVE ACCEPTED.** Thirteen tools cover Git status/diff/log, local branch list/create/switch/safe-delete, explicit path staging/unstaging, commit-from-index-only, Node/npm/Git/PowerShell environment discovery, package script listing and allowlisted npm script execution. The thirteen base tools were invoked through the live ChatGPT Secure MCP Tunnel after the 41-tool registry refresh. The Installed Tools Discovery extension is deferred until after Package & Module Management.
+
+# OWNER EXECUTION ORDER UPDATE - 2026-12-06
+
+The owner revised the remaining delivery order. Active sequence: (1) Package & Module Management; (2) Stage 5 extension - Installed Tools Discovery; (3) Stage 7 - Desktop Adapter; (4) Stage 6 - Windows Launcher. Existing Stage 5 Git/development workflows remain accepted. Installed Tools Discovery is deliberately scheduled after Package & Module Management and before Stage 7; it does not include package installation/update/removal. Package & Module Management initial implementation is recorded in docs/specifications/PACKAGE_MODULE_MANAGEMENT.md. No Stage 5 discovery extension, Stage 7 desktop automation or Stage 6 launcher work should start before preceding stages are accepted.

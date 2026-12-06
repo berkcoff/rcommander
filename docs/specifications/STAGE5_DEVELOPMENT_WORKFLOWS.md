@@ -1,6 +1,6 @@
 # ZM-017 Stage 5 — Git and development workflows
 
-**Status: IN PROGRESS тАФ thirteen tools implemented locally; 138 tests passed, 2 skipped; live tunnel acceptance pending.**
+**Status: BASE GIT/DEVELOPMENT WORKFLOWS LIVE ACCEPTED; Installed Tools Discovery extension deferred until after Package & Module Management.**
 
 ## 1. Owner-requested scope
 
@@ -74,4 +74,7 @@ The primary future development target is the user's Zone Stalker repository. Sta
 
 ## 7. Initial implementation evidence (2026-12-06)
 
-Implemented locally in src/development.ts and src/development-tools.ts: git_status, git_diff, git_log, git_branch_list, git_branch_create, git_branch_switch, git_branch_delete, git_stage, git_unstage, git_commit, dev_environment, dev_project_scripts and dev_run_script. The MCP registry and SDK smoke now expect 41 total tools. Windows integration tests use disposable temporary Git repositories and a temporary npm fixture project; they verify explicit path staging, index-only commits, branch lifecycle, path traversal rejection, npm script allowlisting and tool version discovery. Targeted Stage 5 suite passes 5/5; typecheck, build and 41-tool stdio smoke pass. Full regression: 21 files passed, 2 skipped; 138 tests passed, 2 skipped; 0 failed (232.35 seconds) using --no-file-parallelism. typecheck, build and 41-tool stdio smoke passed. Live tunnel acceptance remains pending.
+Implemented locally in src/development.ts and src/development-tools.ts: git_status, git_diff, git_log, git_branch_list, git_branch_create, git_branch_switch, git_branch_delete, git_stage, git_unstage, git_commit, dev_environment, dev_project_scripts and dev_run_script. The MCP registry and SDK smoke now expect 41 total tools. Windows integration tests use disposable temporary Git repositories and a temporary npm fixture project; they verify explicit path staging, index-only commits, branch lifecycle, path traversal rejection, npm script allowlisting and tool version discovery. Targeted Stage 5 suite passes 5/5; typecheck, build and 41-tool stdio smoke pass. Full regression: 21 files passed, 2 skipped; 138 tests passed, 2 skipped; 0 failed (232.35 seconds) using --no-file-parallelism. typecheck, build and 41-tool stdio smoke passed. The thirteen base tools were subsequently accepted through the live tunnel after the 41-tool registry refresh; the Installed Tools Discovery extension is deferred to the sequence recorded in section 8.
+
+## 8. Owner execution-order clarification (2026-12-06)
+The existing thirteen Git/development tools were accepted through the live ChatGPT Secure MCP Tunnel after the 41-tool registry refresh. The Installed Tools Discovery extension remains a separate future tranche, scheduled after Package & Module Management and before Stage 7. It will cover installed-tool discovery, versions, executable locations, availability and safe launch by explicit tool name; it will not install, update or remove tools/packages. See docs/ROADMAP.md for the current owner-approved order.

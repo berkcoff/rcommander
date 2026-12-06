@@ -1,4 +1,4 @@
-# MCP Tool Catalog ? current implementation contract
+# MCP Tool Catalog - current implementation contract
 
 **Architecture authority:** Owner-approved ZM-017 in `docs/DECISION_LOG.md`. Zone MCP executes locally as the Windows account that launched the Host. Windows permissions are the access boundary. No local consent/Allow-Deny flow, artificial principal, OAuth layer, Security Engine authorization or configured filesystem-root allowlist is used in the MCP execution path.
 
@@ -41,7 +41,7 @@ All original fifteen tools were discovered in the refreshed ChatGPT connection a
 
 ## Later dedicated interfaces
 
-Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 is implemented and live accepted with thirteen typed resource tools. Stage 5 development tools are implemented locally and require live ChatGPT tunnel refresh and acceptance. PowerShell remains the universal interface for other Windows operations. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
+Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 is implemented and live accepted with thirteen typed resource tools. Stage 5 base Git/development tools are implemented and live accepted. Installed Tools Discovery remains a separate extension deferred until after Package & Module Management. PowerShell remains the universal interface for other Windows operations. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
 
 ## Common behavior
 
@@ -60,7 +60,7 @@ All thirteen Stage 4 tools were invoked through the refreshed ChatGPT Secure MCP
 
 ## Stage 5 design baseline
 
-Owner-requested Git and development workflow scope is specified in docs/specifications/STAGE5_DEVELOPMENT_WORKFLOWS.md; implementation has not started.
+The thirteen Stage 5 Git/development tools are implemented and live accepted. Installed Tools Discovery is a separate extension deferred until after Package & Module Management.
 
 
 
@@ -72,23 +72,37 @@ Owner-requested Git and development workflow scope is specified in docs/specific
 
 
 
-| $(dev_environment Node/npm/Git/PowerShell versions and paths.[0]) | Implemented locally / live acceptance pending | Node/npm/Git/PowerShell versions and paths. |
-| $(dev_project_scripts Read-only package.json script inventory.[0]) | Implemented locally / live acceptance pending | Read-only package.json script inventory. |
-| $(dev_run_script Run exact declared npm script; 90-second bound.[0]) | Implemented locally / live acceptance pending | Run exact declared npm script; 90-second bound. |
 ## Stage 5 tool status
 
 | Tool | Status | Contract |
 |---|---|---|
-| git_status | Implemented locally / live acceptance pending | Branch and porcelain-v2 working-tree status for one exact repository root. |
-| git_diff | Implemented locally / live acceptance pending | Bounded staged/unstaged diff; no external diff or textconv. |
-| git_log | Implemented locally / live acceptance pending | Bounded commit history. |
-| git_branch_list | Implemented locally / live acceptance pending | Local branch inventory and current branch. |
-| git_branch_create | Implemented locally / live acceptance pending | Create one local branch. |
-| git_branch_switch | Implemented locally / live acceptance pending | Switch without stash or discard. |
-| git_branch_delete | Implemented locally / live acceptance pending | Non-force merged branch deletion only. |
-| git_stage | Implemented locally / live acceptance pending | Explicitly selected repository-relative file paths only. |
-| git_unstage | Implemented locally / live acceptance pending | Unstage explicitly selected paths only. |
-| git_commit | Implemented locally / live acceptance pending | Commit current index only; no implicit staging or push. |
-| dev_environment | Implemented locally / live acceptance pending | Node/npm/Git/PowerShell versions and paths. |
-| dev_project_scripts | Implemented locally / live acceptance pending | Read-only package.json script inventory. |
-| dev_run_script | Implemented locally / live acceptance pending | Exact declared npm script; 90-second bound. |
+| git_status | Implemented / live accepted | Branch and porcelain-v2 working-tree status for one exact repository root. |
+| git_diff | Implemented / live accepted | Bounded staged/unstaged diff; no external diff or textconv. |
+| git_log | Implemented / live accepted | Bounded commit history. |
+| git_branch_list | Implemented / live accepted | Local branch inventory and current branch. |
+| git_branch_create | Implemented / live accepted | Create one local branch. |
+| git_branch_switch | Implemented / live accepted | Switch without stash or discard. |
+| git_branch_delete | Implemented / live accepted | Non-force merged branch deletion only. |
+| git_stage | Implemented / live accepted | Explicitly selected repository-relative file paths only. |
+| git_unstage | Implemented / live accepted | Unstage explicitly selected paths only. |
+| git_commit | Implemented / live accepted | Commit current index only; no implicit staging or push. |
+| dev_environment | Implemented / live accepted | Node/npm/Git/PowerShell versions and paths. |
+| dev_project_scripts | Implemented / live accepted | Read-only package.json script inventory. |
+| dev_run_script | Implemented / live accepted | Exact declared npm script; 90-second bound. |
+
+## Package & Module Management - initial implementation
+
+| Tool | Status | Contract |
+|---|---|---|
+| package_manager_discover | Implemented locally / live acceptance pending | Detect active Node/npm and installed npm, Chocolatey, winget, scoop, corepack, pnpm and yarn; non-npm/Chocolatey adapters are discovery-only. |
+| npm_package_list | Implemented locally / live acceptance pending | Read-only local project or user-global dependency inventory. |
+| npm_package_install | Implemented locally / live acceptance pending | Install explicit registry package specs; project/global scope; lifecycle scripts disabled by default. |
+| npm_package_remove | Implemented locally / live acceptance pending | Remove explicit packages; lifecycle scripts disabled by default. |
+| npm_package_update | Implemented locally / live acceptance pending | Update explicitly named packages only; no update-all. |
+| npm_package_outdated | Implemented locally / live acceptance pending | Read-only outdated-package query; may contact configured registry. |
+| choco_package_list | Implemented locally / live acceptance pending | Read-only local installed-package inventory. |
+| choco_package_install | Implemented locally / live acceptance pending | Install one exact Chocolatey package ID and optional version; no elevation or arbitrary arguments. |
+| choco_package_upgrade | Implemented locally / live acceptance pending | Upgrade explicitly named Chocolatey packages only. |
+| choco_package_uninstall | Implemented locally / live acceptance pending | Uninstall one exact package; protects Chocolatey and active Node runtime. |
+
+See docs/specifications/PACKAGE_MODULE_MANAGEMENT.md for safety, package-spec validation, lifecycle-script behavior, environment observations and acceptance boundaries. Initial local validation: typecheck, package-management tests and 51-tool SDK smoke passed. Live tunnel acceptance and real Chocolatey mutation transitions remain pending.

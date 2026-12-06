@@ -10,6 +10,7 @@ import { executePowerShell } from './powershell.js';
 import { ProcessToolError, listProcesses, getProcessDetails, launchProcess, waitForProcess, terminateProcess } from './processes.js';
 import { ResourceToolError, getCpuResources, getMemoryResources, getStorageResources, getNetworkInterfaces, getNetworkConnections, listServices, getServiceDetails, listEnvironment, getEnvironmentVariable, getSystemConfig, controlService, setEnvironmentVariable, deleteEnvironmentVariable } from './resources.js';
 import { registerDevelopmentTools } from './development-tools.js';
+import { registerPackageManagementTools } from './package-management.js';
 import { DevelopmentToolError } from './development.js';
 
 function errorCode(error: unknown): string {
@@ -245,5 +246,6 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   registerResource('system_config', 'Return non-sensitive Windows OS, hardware, uptime, time-zone and current-account information.', z.object({}).strict(), (_a, op) => getSystemConfig(op));
 
   registerDevelopmentTools(server, lifecycle, tracker);
+  registerPackageManagementTools(server, lifecycle, tracker);
   return server;
 }

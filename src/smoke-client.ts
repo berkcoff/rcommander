@@ -23,7 +23,7 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script'];
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall'];
   if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
@@ -102,6 +102,22 @@ try {
   const scripts = jsonOf(await client.callTool({ name: 'dev_project_scripts', arguments: { projectPath: process.cwd() } }), 'dev_project_scripts');
   if (typeof scripts.scripts.build !== 'string' || typeof scripts.scripts.test !== 'string') throw new Error('dev_project_scripts response invalid.');
   console.log('[PASS] Git status/log/branches and Node/npm/Git environment/project scripts.');
+  const managers = jsonOf(await client.callTool({ name: 'package_manager_discover', arguments: {} }), 'package_manager_discover');
+  if (!managers.node?.path || !managers.managers?.some((item: any) => item.name === 'npm' && item.available)) throw new Error('package_manager_discover response invalid.');
+  const npmPackages = jsonOf(await client.callTool({ name: 'npm_package_list', arguments: { scope: 'project', projectPath: root, depth: 0 } }), 'npm_package_list');
+  if (npmPackages.scope !== 'project' || !npmPackages.packages || npmPackages.exitCode !== 0) throw new Error('npm_package_list response invalid.');
+  const chocoPackages = jsonOf(await client.callTool({ name: 'choco_package_list', arguments: {} }), 'choco_package_list');
+  if (chocoPackages.exitCode !== 0 || !chocoPackages.stdout.toLowerCase().includes('chocolatey')) throw new Error('choco_package_list response invalid.');
+  console.log('[PASS] package_manager_discover, npm_package_list and choco_package_list: read-only manager inventory.');
+  const invalidNpmSpec = await client.callTool({ name: 'npm_package_install', arguments: { scope: 'project', projectPath: root, packages: ['--global'] } });
+  if (!invalidNpmSpec.isError) throw new Error('npm_package_install accepted a command-line flag as a package spec.');
+  const invalidGlobalScope = await client.callTool({ name: 'npm_package_install', arguments: { scope: 'global', projectPath: root, packages: ['is-number'] } });
+  if (!invalidGlobalScope.isError) throw new Error('npm_package_install accepted a project path for global scope.');
+  const protectedNode = await client.callTool({ name: 'choco_package_install', arguments: { packageId: 'nodejs.install' } });
+  if (!protectedNode.isError) throw new Error('choco_package_install did not protect the active Node runtime.');
+  const protectedChocolatey = await client.callTool({ name: 'choco_package_uninstall', arguments: { packageId: 'chocolatey' } });
+  if (!protectedChocolatey.isError) throw new Error('choco_package_uninstall did not protect Chocolatey.');
+  console.log('[PASS] package mutation guards: reject npm flags/global path ambiguity and protect active Node/Chocolatey packages.');
 
   const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'ZoneMcpHost', action: 'stop' } });
   if (!protectedService.isError) throw new Error('service_control did not protect the Zone MCP service name.');
