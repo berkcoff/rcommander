@@ -1,6 +1,6 @@
 # ZM-017 Stage 4 — Windows resource management
 
-**Status: IN PROGRESS — first implementation and full local regression pass; live tunnel acceptance pending.**
+**Status: COMPLETE / LIVE ACCEPTED (2026-12-06).**
 
 ## 1. Owner-approved scope
 
@@ -75,3 +75,16 @@ The Host ran as the ordinary account HOME-PC\evgeny on Windows 10 Pro build 1904
 - No Windows service state, machine-scope environment variable, disk layout or network configuration was changed during acceptance. A unique user-scope environment variable was created, read and deleted/restored in a test fixture.
 - Full npm test: 20 files passed, 2 skipped; 133 tests passed, 2 skipped, 0 failed (224.40 seconds). typecheck, build and 28-tool SDK stdio smoke passed.
 - Remaining: final diff review/commit, Host restart, ChatGPT plugin connection refresh, and live invocation of the thirteen new schemas.
+
+
+## 7. Live Secure MCP Tunnel acceptance (2026-12-06)
+
+- Refreshed ChatGPT registry exposes all 28 tools, including all 13 Stage 4 tools.
+- All Stage 4 read tools were invoked through the live Secure MCP Tunnel: CPU, memory, storage, network interfaces/connections, service list/details, environment list/get and system configuration.
+- Fixed PowerShell child-process standard output encoding by setting Console.OutputEncoding and OutputEncoding to UTF-8 without BOM. Live Russian adapter names, service display names and Windows system strings now return valid Unicode.
+- Added integration assertions that resource JSON contains no Unicode replacement character.
+- Process, User and Machine environment scopes each passed a unique temporary set/get/delete round-trip; follow-up reads confirmed the test variables are absent.
+- Secret-like variable names are redacted. A live no-op start on an already-running service returned changed=false and preserved Running state.
+- ResourceToolError maps to its stable code at the MCP boundary; live protected-service rejection returned PROTECTED_SERVICE.
+- No service was stopped/restarted, no disk/network settings were changed, and no persistent environment variable was retained. Real Stop/Restart transitions were not exercised live.
+- typecheck, targeted Windows resource tests (5/5), build, 28-tool SDK stdio smoke and full regression (20 files passed, 2 skipped; 133 tests passed, 2 skipped) passed.

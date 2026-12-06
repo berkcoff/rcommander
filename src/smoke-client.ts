@@ -23,7 +23,7 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config'];
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script'];
   if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
@@ -90,6 +90,18 @@ try {
   console.log('[PASS] resource_cpu/memory/storage: bounded Windows telemetry and disk inventory');
   console.log('[PASS] network interfaces/connections: adapter inventory and bounded TCP/UDP endpoints');
   console.log('[PASS] service list/details, environment list/get and system_config: read-only inventory');
+
+  const gitStatus = jsonOf(await client.callTool({ name: 'git_status', arguments: { repositoryPath: process.cwd() } }), 'git_status');
+  if (typeof gitStatus.repository !== 'string' || !Array.isArray(gitStatus.entries)) throw new Error('git_status response invalid.');
+  const gitLog = jsonOf(await client.callTool({ name: 'git_log', arguments: { repositoryPath: process.cwd(), limit: 5 } }), 'git_log');
+  if (!Array.isArray(gitLog.commits)) throw new Error('git_log response invalid.');
+  const branches = jsonOf(await client.callTool({ name: 'git_branch_list', arguments: { repositoryPath: process.cwd() } }), 'git_branch_list');
+  if (!Array.isArray(branches.branches)) throw new Error('git_branch_list response invalid.');
+  const devEnvironment = jsonOf(await client.callTool({ name: 'dev_environment', arguments: {} }), 'dev_environment');
+  if (typeof devEnvironment.versions.node !== 'string' || typeof devEnvironment.versions.git !== 'string') throw new Error('dev_environment response invalid.');
+  const scripts = jsonOf(await client.callTool({ name: 'dev_project_scripts', arguments: { projectPath: process.cwd() } }), 'dev_project_scripts');
+  if (typeof scripts.scripts.build !== 'string' || typeof scripts.scripts.test !== 'string') throw new Error('dev_project_scripts response invalid.');
+  console.log('[PASS] Git status/log/branches and Node/npm/Git environment/project scripts.');
 
   const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'ZoneMcpHost', action: 'stop' } });
   if (!protectedService.isError) throw new Error('service_control did not protect the Zone MCP service name.');

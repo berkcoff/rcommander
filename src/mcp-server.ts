@@ -9,11 +9,15 @@ import { FilesystemToolError, statPath, readFileText, writeFileText, movePath, d
 import { executePowerShell } from './powershell.js';
 import { ProcessToolError, listProcesses, getProcessDetails, launchProcess, waitForProcess, terminateProcess } from './processes.js';
 import { ResourceToolError, getCpuResources, getMemoryResources, getStorageResources, getNetworkInterfaces, getNetworkConnections, listServices, getServiceDetails, listEnvironment, getEnvironmentVariable, getSystemConfig, controlService, setEnvironmentVariable, deleteEnvironmentVariable } from './resources.js';
+import { registerDevelopmentTools } from './development-tools.js';
+import { DevelopmentToolError } from './development.js';
 
 function errorCode(error: unknown): string {
   if (error instanceof OperationFailure) return error.code;
   if (error instanceof HostShuttingDownError) return 'HOST_SHUTTING_DOWN';
   if (error instanceof FilesystemToolError) return error.code;
+  if (error instanceof ResourceToolError) return error.code;
+  if (error instanceof DevelopmentToolError) return error.code;
   return 'OPERATION_FAILED';
 }
 
@@ -240,5 +244,6 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   registerResource('environment_delete', 'Delete one exact process, user or machine environment variable.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256) }).strict(), (a, op) => deleteEnvironmentVariable(a.scope, a.name, op));
   registerResource('system_config', 'Return non-sensitive Windows OS, hardware, uptime, time-zone and current-account information.', z.object({}).strict(), (_a, op) => getSystemConfig(op));
 
+  registerDevelopmentTools(server, lifecycle, tracker);
   return server;
 }

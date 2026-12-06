@@ -33,6 +33,7 @@ describe('Windows resource inventory', () => {
     const interfaces = await getNetworkInterfaces(operation());
     expect(Array.isArray(interfaces.interfaces)).toBe(true);
     expect(interfaces.interfaces.length).toBeLessThanOrEqual(100);
+    expect(JSON.stringify(interfaces)).not.toContain('я┐╜');
 
     const connections = await getNetworkConnections(20, operation());
     expect(Array.isArray(connections.tcp)).toBe(true);
@@ -43,6 +44,7 @@ describe('Windows resource inventory', () => {
     const services = await listServices('', 20, operation());
     expect(Array.isArray(services.services)).toBe(true);
     expect(services.services.length).toBeLessThanOrEqual(20);
+    expect(JSON.stringify(services)).not.toContain('я┐╜');
     if (services.services.length > 0) {
       const details = await getServiceDetails(services.services[0].name, operation());
       expect(details.found).toBe(true);
@@ -62,6 +64,7 @@ describe('Windows resource inventory', () => {
     expect(typeof config.computerName).toBe('string');
     expect(typeof config.osVersion).toBe('string');
     expect(typeof config.timeZoneId).toBe('string');
+    expect(JSON.stringify(config)).not.toContain('я┐╜');
     expect(config.uptimeSeconds).toBeGreaterThan(0);
   });
 

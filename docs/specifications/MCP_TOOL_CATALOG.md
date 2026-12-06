@@ -21,27 +21,27 @@
 | `process_start` | Implemented / live tunnel verified | Launches an absolute `.exe` with an argument array and no shell; no environment override or elevation. |
 | `process_wait` | Implemented / live tunnel verified | Bounded wait (maximum 25 seconds) for exact PID + creation-time identity; no durable task. |
 | `process_terminate` | Implemented / live tunnel verified | Targets exact PID + creation time; graceful by default, force only when explicitly requested; protects Host and direct parent Tunnel Client. |
-| `resource_cpu` | Implemented / stdio tested | Processor metadata, core/logical counts and load snapshot. |
-| `resource_memory` | Implemented / stdio tested | Physical and virtual memory totals, availability and utilization. |
-| `resource_storage` | Implemented / stdio tested | Physical disks and volumes; capacity, free space and health metadata. |
-| `resource_network_interfaces` | Implemented / stdio tested | Bounded adapter inventory with IP/DNS configuration. |
-| `resource_network_connections` | Implemented / stdio tested | Bounded TCP/UDP endpoint inventory with owning process IDs. |
-| `service_list` | Implemented / stdio tested | Bounded service inventory and state/start mode. |
-| `service_details` | Implemented / stdio tested | Exact service inspection and dependencies. |
-| `service_control` | Implemented / stdio tested | Exact-service start/stop/restart; protects Zone MCP/Tunnel Client; OS permissions apply. |
-| `environment_list` | Implemented / stdio tested | Process/user/machine variables; secret-like names redacted. |
-| `environment_get` | Implemented / stdio tested | Exact variable lookup; secret-like names redacted. |
-| `environment_set` | Implemented / stdio tested | Exact variable set in process/user/machine scope; value never echoed. |
-| `environment_delete` | Implemented / stdio tested | Exact variable deletion in process/user/machine scope. |
-| `system_config` | Implemented / stdio tested | Non-sensitive OS, hardware, uptime, time-zone and account snapshot. |
+| `resource_cpu` | Implemented / live tunnel verified | Processor metadata, core/logical counts and load snapshot. |
+| `resource_memory` | Implemented / live tunnel verified | Physical and virtual memory totals, availability and utilization. |
+| `resource_storage` | Implemented / live tunnel verified | Physical disks and volumes; capacity, free space and health metadata. |
+| `resource_network_interfaces` | Implemented / live tunnel verified | Bounded adapter inventory with IP/DNS configuration. |
+| `resource_network_connections` | Implemented / live tunnel verified | Bounded TCP/UDP endpoint inventory with owning process IDs. |
+| `service_list` | Implemented / live tunnel verified | Bounded service inventory and state/start mode. |
+| `service_details` | Implemented / live tunnel verified | Exact service inspection and dependencies. |
+| `service_control` | Implemented / live tunnel verified | Exact-service start/stop/restart; protects Zone MCP/Tunnel Client; OS permissions apply. |
+| `environment_list` | Implemented / live tunnel verified | Process/user/machine variables; secret-like names redacted. |
+| `environment_get` | Implemented / live tunnel verified | Exact variable lookup; secret-like names redacted. |
+| `environment_set` | Implemented / live tunnel verified | Exact variable set in process/user/machine scope; value never echoed. |
+| `environment_delete` | Implemented / live tunnel verified | Exact variable deletion in process/user/machine scope. |
+| `system_config` | Implemented / live tunnel verified | Non-sensitive OS, hardware, uptime, time-zone and account snapshot. |
 
 ## Current acceptance evidence
 
-All original fifteen tools were discovered in the refreshed ChatGPT connection and invoked through the live Secure MCP Tunnel on 2026-12-06. Stage 4 adds thirteen resource tools locally; their schemas passed stdio smoke and Windows resource tests, but are not yet live-accepted through the refreshed ChatGPT connection. Filesystem acceptance used a disposable temporary file and checked create/read/stat/hash/move/delete plus absence after deletion. PowerShell acceptance checked command execution and exit-code propagation. Process acceptance listed and inspected processes, launched a disposable child Node process, terminated it by PID + creation time, waited for exit, and verified caller-process protection. The Host remained healthy throughout. After Stage 4 additions, full `npm test` passed 133 tests with 2 skipped (20 files passed, 2 skipped); typecheck, build and 28-tool SDK stdio smoke also passed.
+All original fifteen tools were discovered in the refreshed ChatGPT connection and invoked through the live Secure MCP Tunnel on 2026-12-06. Stage 4 adds thirteen resource tools; all schemas were refreshed and all thirteen tools were invoked through the live ChatGPT Secure MCP Tunnel connection. Filesystem acceptance used a disposable temporary file and checked create/read/stat/hash/move/delete plus absence after deletion. PowerShell acceptance checked command execution and exit-code propagation. Process acceptance listed and inspected processes, launched a disposable child Node process, terminated it by PID + creation time, waited for exit, and verified caller-process protection. The Host remained healthy throughout. After Stage 4 additions, full `npm test` passed 133 tests with 2 skipped (20 files passed, 2 skipped); typecheck, build and 28-tool SDK stdio smoke also passed.
 
 ## Later dedicated interfaces
 
-Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 is implemented locally with thirteen typed resource tools; the new schemas require live ChatGPT tunnel refresh and acceptance. PowerShell remains the universal interface for other Windows operations. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
+Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 is implemented and live accepted with thirteen typed resource tools. Stage 5 development tools are implemented locally and require live ChatGPT tunnel refresh and acceptance. PowerShell remains the universal interface for other Windows operations. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
 
 ## Common behavior
 
@@ -52,3 +52,43 @@ Process/application tools are implemented: `process_list`, `process_details`, `p
 - No raw file contents, scripts, secrets or complete request payloads in logs.
 - Never use implicit add-all or destructive Git operations as a default workflow.
 - Tool descriptions are not authorization gates; ChatGPT plugin settings are the capability-category controls.
+
+
+## Stage 4 live acceptance update (2026-12-06)
+
+All thirteen Stage 4 tools were invoked through the refreshed ChatGPT Secure MCP Tunnel connection. UTF-8 PowerShell output preserves Russian/Unicode adapter, service and OS strings. Process/User/Machine environment round-trips and secret redaction passed; protected-service error mapping is stable. No real service transition was executed. See docs/specifications/STAGE4_WINDOWS_RESOURCES.md for evidence and limitations.
+
+## Stage 5 design baseline
+
+Owner-requested Git and development workflow scope is specified in docs/specifications/STAGE5_DEVELOPMENT_WORKFLOWS.md; implementation has not started.
+
+
+
+
+
+
+
+
+
+
+
+| $(dev_environment Node/npm/Git/PowerShell versions and paths.[0]) | Implemented locally / live acceptance pending | Node/npm/Git/PowerShell versions and paths. |
+| $(dev_project_scripts Read-only package.json script inventory.[0]) | Implemented locally / live acceptance pending | Read-only package.json script inventory. |
+| $(dev_run_script Run exact declared npm script; 90-second bound.[0]) | Implemented locally / live acceptance pending | Run exact declared npm script; 90-second bound. |
+## Stage 5 tool status
+
+| Tool | Status | Contract |
+|---|---|---|
+| git_status | Implemented locally / live acceptance pending | Branch and porcelain-v2 working-tree status for one exact repository root. |
+| git_diff | Implemented locally / live acceptance pending | Bounded staged/unstaged diff; no external diff or textconv. |
+| git_log | Implemented locally / live acceptance pending | Bounded commit history. |
+| git_branch_list | Implemented locally / live acceptance pending | Local branch inventory and current branch. |
+| git_branch_create | Implemented locally / live acceptance pending | Create one local branch. |
+| git_branch_switch | Implemented locally / live acceptance pending | Switch without stash or discard. |
+| git_branch_delete | Implemented locally / live acceptance pending | Non-force merged branch deletion only. |
+| git_stage | Implemented locally / live acceptance pending | Explicitly selected repository-relative file paths only. |
+| git_unstage | Implemented locally / live acceptance pending | Unstage explicitly selected paths only. |
+| git_commit | Implemented locally / live acceptance pending | Commit current index only; no implicit staging or push. |
+| dev_environment | Implemented locally / live acceptance pending | Node/npm/Git/PowerShell versions and paths. |
+| dev_project_scripts | Implemented locally / live acceptance pending | Read-only package.json script inventory. |
+| dev_run_script | Implemented locally / live acceptance pending | Exact declared npm script; 90-second bound. |

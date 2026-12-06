@@ -52,7 +52,7 @@ async function runPowerShell(script: string, operation: OperationContext): Promi
     child.once('error', () => finish(new ResourceToolError('RESOURCE_QUERY_FAILED')));
     child.once('close', (code) => finish(undefined, code ?? 1));
     child.stdin.once('error', () => { /* close/error event determines the outcome */ });
-    child.stdin.end(script, 'utf8');
+    child.stdin.end("[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; " + script, 'utf8');
   });
 }
 
