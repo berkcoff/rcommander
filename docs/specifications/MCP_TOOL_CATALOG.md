@@ -16,19 +16,19 @@
 | `fs_move` | Implemented / live stdio verified | Moves one exact path; destination must not exist; interruption after mutation begins may report OUTCOME_UNKNOWN. |
 | `fs_delete` | Implemented / live stdio verified | Deletes one exact path; non-empty directory requires recursive=true; interruption after mutation begins may report OUTCOME_UNKNOWN. |
 | `fs_hash` | Implemented / live stdio verified | Streaming SHA-256; maximum 64 MiB; returns digest and byte count, never contents. |
-| `process_list` | Implemented / stdio tested | Bounded process inventory; PID, parent PID, name, executable path and creation-time identity; omits command lines. |
-| `process_details` | Implemented / stdio tested | Exact PID inspection; executable metadata, creation time, working-set memory and CPU time. |
-| `process_start` | Implemented / stdio tested | Launches an absolute `.exe` with an argument array and no shell; no environment override or elevation. |
-| `process_wait` | Implemented / stdio tested | Bounded wait (maximum 25 seconds) for exact PID + creation-time identity; no durable task. |
-| `process_terminate` | Implemented / stdio tested | Targets exact PID + creation time; graceful by default, force only when explicitly requested; protects Host and direct parent Tunnel Client. |
+| `process_list` | Implemented / live tunnel verified | Bounded process inventory; PID, parent PID, name, executable path and creation-time identity; omits command lines. |
+| `process_details` | Implemented / live tunnel verified | Exact PID inspection; executable metadata, creation time, working-set memory and CPU time. |
+| `process_start` | Implemented / live tunnel verified | Launches an absolute `.exe` with an argument array and no shell; no environment override or elevation. |
+| `process_wait` | Implemented / live tunnel verified | Bounded wait (maximum 25 seconds) for exact PID + creation-time identity; no durable task. |
+| `process_terminate` | Implemented / live tunnel verified | Targets exact PID + creation time; graceful by default, force only when explicitly requested; protects Host and direct parent Tunnel Client. |
 
 ## Current acceptance evidence
 
-All fifteen registered tools were discovered over MCP stdio and invoked against the built Host. Filesystem acceptance uses a disposable temporary directory and checks returned values plus negative cases (duplicate create, destination collision, non-recursive deletion of a non-empty directory, and relative-path rejection). PowerShell acceptance checks stdout and non-zero exit-code propagation. Process acceptance lists and inspects the smoke client, launches a disposable child Node process, terminates it by PID + creation time, waits for exit, and verifies caller-process protection. The Host SIGTERM smoke checks clean shutdown and protocol stdout. The connected ChatGPT tunnel currently has the previously deployed ten-tool schema set. The five new process schemas have passed local stdio acceptance but still require the rebuilt Host to restart and the ChatGPT plugin connection to refresh before live ChatGPT invocation.
+All fifteen registered tools were discovered in the refreshed ChatGPT connection and invoked through the live Secure MCP Tunnel on 2026-12-06. Filesystem acceptance used a disposable temporary file and checked create/read/stat/hash/move/delete plus absence after deletion. PowerShell acceptance checked command execution and exit-code propagation. Process acceptance listed and inspected processes, launched a disposable child Node process, terminated it by PID + creation time, waited for exit, and verified caller-process protection. The Host remained healthy throughout. Local `npm test` passed 128 tests with 2 skipped; typecheck, build and SDK stdio smoke also passed.
 
 ## Later dedicated interfaces
 
-Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Windows resource tools: CPU, memory, storage, network, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
+Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Stage 4 (next): Windows resource tools for CPU, memory, storage/free space, network interfaces/connections, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
 
 ## Common behavior
 

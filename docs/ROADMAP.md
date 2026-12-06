@@ -1,13 +1,24 @@
-# ZM-017 Stage 3 implementation update - 2026-12-06
+# ZM-017 Stage 3 acceptance and Stage 4 kickoff - 2026-12-06
 
-**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: IMPLEMENTED LOCALLY; local acceptance passed, live tunnel restart/acceptance pending.**
+**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: NEXT (OWNER-APPROVED SCOPE).**
 
 - Added five dedicated tools: `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`.
 - Process identity uses PID plus Windows creation time. Inventory is bounded to 200 entries and omits command lines. Details expose executable path, working-set memory and CPU time.
 - Launch requires an absolute existing `.exe`, uses a direct argument array with `shell:false`, and does not elevate or replace the inherited environment.
 - Termination requires the creation-time identity, is graceful by default, and requires explicit `force=true` for forced termination. The Host and its direct parent Tunnel Client are protected.
 - Wait is request-scoped and bounded to 25 seconds. No durable task queue, background persistence, automatic replay, service or scheduled task was added.
-- Local verification: typecheck/build and SDK stdio smoke passed; all 15 tools were listed; a disposable child process was launched, terminated, observed exited, and caller-process protection was verified. Live ChatGPT tunnel exposure of the five new tool schemas is not yet verified.
+- Acceptance: all 15 tools are visible in the refreshed ChatGPT connection and have been invoked through the live Secure MCP Tunnel. The five process tools passed live list/details/start/terminate/wait checks using an isolated child process; Host and Tunnel Client remained protected.
+- Full Windows test run: `npm test` PASS (19 files passed, 2 skipped; 128 tests passed, 2 skipped; 0 failed; 210.13 seconds). The stale ten-tool expectation in `tests/http.test.ts` was updated to the current 15-tool registry.
+- Final local validation: `npm run typecheck`, `npm run build` and `npm run smoke` PASS; smoke lists all 15 tools and validates filesystem, PowerShell, process lifecycle, negative cases and clean SIGTERM shutdown.
+
+## Stage 4 — Windows resources (OWNER-APPROVED SCOPE)
+
+- CPU and memory telemetry; physical/logical storage and free-space information.
+- Network interface configuration and active network connections.
+- Windows service discovery, inspection and account-permitted management.
+- Environment-variable inspection/management and system-configuration information/operations.
+- Use Windows APIs or PowerShell; PowerShell remains the universal interface for capabilities without a dedicated tool. All work runs as the Host Windows account and respects native ACL/UAC permissions; no separate local Allow/Deny prompt or artificial privilege layer.
+- Keep operations bounded, typed and auditable without logging raw scripts, secrets or full payloads. Do not install services, scheduled tasks or startup persistence, bypass elevation, or alter the external Tunnel Client lifecycle as part of this stage.
 
 ---
 
@@ -80,8 +91,8 @@ Binding record: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_202
 
 1. **Documentation alignment ? COMPLETE:** active documents aligned with ZM-017; superseded designs retained as historical records.
 2. **Filesystem tools ? COMPLETE:** `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`, alongside `fs_list` and `fs_search`; bounded I/O, explicit overwrite/move/delete semantics and unknown-outcome handling implemented and verified.
-3. **Process and application management — IMPLEMENTED LOCALLY; LIVE ACCEPTANCE PENDING:** `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`. No durable task queue or automatic replay in v1.
-4. **Windows resources:** CPU, memory, storage, network, services, environment and system settings through account-permitted interfaces.
+3. **Process and application management — COMPLETE / LIVE ACCEPTED:** `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`; live ChatGPT tunnel acceptance and local validation complete.
+4. **Windows resources — NEXT:** CPU, memory, storage/free space, network interfaces/connections, Windows services, environment variables and system configuration through account-permitted interfaces.
 5. **Development workflows:** Git status/diff/log/branches and project build/test/runtime/package-manager workflows. Never stage all or destroy untracked/user data implicitly.
 6. **Installation and operations:** unified Windows Launcher, dependency checks, tunnel diagnostics and lifecycle, recovery, upgrade/uninstall with explicit data preservation.
 
