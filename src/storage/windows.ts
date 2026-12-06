@@ -11,7 +11,29 @@ $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicat
 $profile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if ([string]::IsNullOrWhiteSpace($local) -or [string]::IsNullOrWhiteSpace($profile) -or [string]::IsNullOrWhiteSpace($sid)) { throw 'Known folder or user SID unavailable' }
-[pscustomobject]@{ path = $local; profile = $profile; sid = $sid } | ConvertTo-Json -Compress
+$acl = [System.IO.Directory]::GetAccessControl($local)
+$ownerSid = $acl.Owner
+try { $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
+$expected = @($sid, 'S-1-5-18', 'S-1-5-32-544')
+$full = [int][System.Security.AccessControl.FileSystemRights]::FullControl
+$writeMask = [int]([System.Security.AccessControl.FileSystemRights]::WriteData -bor [System.Security.AccessControl.FileSystemRights]::AppendData -bor [System.Security.AccessControl.FileSystemRights]::WriteExtendedAttributes -bor [System.Security.AccessControl.FileSystemRights]::WriteAttributes -bor [System.Security.AccessControl.FileSystemRights]::DeleteSubdirectoriesAndFiles -bor [System.Security.AccessControl.FileSystemRights]::Delete -bor [System.Security.AccessControl.FileSystemRights]::ChangePermissions -bor [System.Security.AccessControl.FileSystemRights]::TakeOwnership)
+$aces = @($acl.Access | ForEach-Object {
+  [pscustomobject]@{
+    sid = $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
+    rights = [int]$_.FileSystemRights
+    allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    propagation = [int]$_.PropagationFlags
+  }
+})
+$valid = $ownerSid -eq $sid
+foreach ($principal in $expected) {
+  if (@($aces | Where-Object { $_.sid -eq $principal -and $_.allow -and $_.rights -eq $full }).Count -lt 1) { $valid = $false }
+}
+foreach ($ace in $aces) {
+  if ($ace.sid -in $expected -and -not $ace.allow -and (($ace.rights -band $writeMask) -ne 0)) { $valid = $false }
+  if ($ace.sid -notin $expected -and $ace.allow -and (($ace.propagation -band 2) -eq 0) -and (($ace.rights -band $writeMask) -ne 0)) { $valid = $false }
+}
+[pscustomobject]@{ path = $local; profile = $profile; sid = $sid; parentAclValid = $valid } | ConvertTo-Json -Compress
 `;
 const ACL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
@@ -209,8 +231,8 @@ export async function assertNoReparsePoints(targetPath: string): Promise<void> {
 
 export async function resolveUserDataLocation(): Promise<UserDataLocation> {
   const output = await runPowerShell(KNOWN_FOLDER_SCRIPT);
-  let value: { path?: unknown; profile?: unknown; sid?: unknown };
-  try { value = JSON.parse(output) as { path?: unknown; sid?: unknown }; }
+  let value: { path?: unknown; profile?: unknown; sid?: unknown; parentAclValid?: unknown };
+  try { value = JSON.parse(output) as { path?: unknown; profile?: unknown; sid?: unknown; parentAclValid?: unknown }; }
   catch { throw new StorageError('STORAGE_KNOWN_FOLDER_INVALID', 'Windows did not return a valid Local AppData location.'); }
   if (typeof value.path !== 'string' || typeof value.profile !== 'string' || typeof value.sid !== 'string' || !/^S-1-5-21-(?:\d+-){3}\d+$/.test(value.sid)) {
     throw new StorageError('STORAGE_KNOWN_FOLDER_INVALID', 'Windows returned invalid user-data location metadata.');
@@ -224,7 +246,7 @@ export async function resolveUserDataLocation(): Promise<UserDataLocation> {
   if (path.win32.normalize(canonical).toLowerCase() !== localAppData.toLowerCase()) {
     throw new StorageError('STORAGE_PATH_REDIRECTED', 'Local AppData resolves through a redirected or non-canonical path.');
   }
-  await verifyParentAcl(localAppData, value.sid);
+  if (value.parentAclValid !== true) throw new StorageError('STORAGE_PARENT_ACL_UNSAFE', 'Windows Local AppData permissions allow an untrusted principal to modify the parent directory.');
   const userProfile = path.win32.normalize(value.profile);
   if (!path.win32.isAbsolute(userProfile) || /^\\\\/.test(userProfile) || /^\\\\\?\\/.test(userProfile)) {
     throw new StorageError('STORAGE_PATH_INVALID', 'The user profile must resolve to a local drive path.');

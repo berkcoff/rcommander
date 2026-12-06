@@ -12,7 +12,7 @@ import {
   type StorageStatus,
   type UserDataLocation
 } from './contracts.js';
-import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
+import { applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
 
 const JOURNAL_NAME = 'setup-journal.json';
 const AUDIT_FILE_NAME = 'security-audit.jsonl';
@@ -53,9 +53,7 @@ async function ensureRoot(location: UserDataLocation): Promise<void> {
   if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_ROOT_UNSAFE', 'The user-data path is not a regular directory.');
 
   const entries = await readdir(location.root);
-  if (created || entries.length === 0) {
-    await applyAndVerifyAcl(location.root, 'directory', location.userSid);
-  } else {
+  if (!created && entries.length > 0) {
     await verifyAcl(location.root, 'directory', location.userSid);
     const unexpected = entries.filter((entry) => !KNOWN_FILES.has(entry) && !KNOWN_LOCKS.has(entry) && !KNOWN_DIRECTORIES.has(entry));
     if (unexpected.length > 0) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The existing ZoneMCP directory contains unrecognized entries; they were preserved and not modified.');
@@ -89,7 +87,7 @@ async function verifyManagedDirectoryContents(directory: string): Promise<void> 
 }
 
 async function ensureManagedDirectories(location: UserDataLocation): Promise<void> {
-  const targets: { path: string; kind: 'directory' }[] = [];
+  const targets: { path: string; kind: 'directory' }[] = [{ path: location.root, kind: 'directory' }];
   for (const name of MANAGED_STORAGE_DIRECTORIES) {
     const directory = path.join(location.root, name);
     try { await mkdir(directory); }
@@ -104,7 +102,7 @@ async function ensureManagedDirectories(location: UserDataLocation): Promise<voi
   await applyAndVerifyAcls(targets, location.userSid);
 }
 
-async function assertStorageEntries(location: UserDataLocation): Promise<void> {
+async function assertStorageEntries(location: UserDataLocation, aclAlreadyVerified = false): Promise<void> {
   const entries = await readdir(location.root);
   const directories: { path: string; kind: 'directory' }[] = [];
   for (const entry of entries) {
@@ -118,7 +116,7 @@ async function assertStorageEntries(location: UserDataLocation): Promise<void> {
     }
     throw new StorageError('STORAGE_ROOT_RECOVERY_REQUIRED', 'The protected data root contains an orphaned temporary file or unknown entry; it was preserved for manual recovery.');
   }
-  await verifyAcls(directories, location.userSid);
+  if (!aclAlreadyVerified) await verifyAcls(directories, location.userSid);
 }
 async function readBoundedJournal(filePath: string): Promise<{ state: 'OK'; contents: string } | { state: 'TOO_LARGE' } | { state: 'UNREADABLE' }> {
   let handle;
@@ -144,7 +142,7 @@ async function readBoundedJournal(filePath: string): Promise<{ state: 'OK'; cont
     await handle.close().catch(() => undefined);
   }
 }
-async function loadJournalAt(location: UserDataLocation): Promise<JournalLoadResult> {
+async function loadJournalAt(location: UserDataLocation, aclAlreadyVerified = false): Promise<JournalLoadResult> {
   const filePath = path.win32.join(location.root, JOURNAL_NAME);
   let info;
   try { info = await lstat(filePath); }
@@ -154,8 +152,10 @@ async function loadJournalAt(location: UserDataLocation): Promise<JournalLoadRes
   }
   if (!info.isFile() || info.isSymbolicLink()) return { state: 'INVALID', reason: 'UNSAFE_FILE' };
   if (info.size > JOURNAL_MAX_BYTES) return { state: 'INVALID', reason: 'TOO_LARGE' };
-  try { await verifyAcl(filePath, 'file', location.userSid); }
-  catch { return { state: 'INVALID', reason: 'UNSAFE_FILE' }; }
+  if (!aclAlreadyVerified) {
+    try { await verifyAcl(filePath, 'file', location.userSid); }
+    catch { return { state: 'INVALID', reason: 'UNSAFE_FILE' }; }
+  }
   const readResult = await readBoundedJournal(filePath);
   if (readResult.state === 'TOO_LARGE') return { state: 'INVALID', reason: 'TOO_LARGE' };
   if (readResult.state === 'UNREADABLE') return { state: 'INVALID', reason: 'UNREADABLE' };
@@ -186,14 +186,15 @@ async function writeAtomic(location: UserDataLocation, journal: SetupJournal): P
     }
     try { await lockHandle.sync(); }
     finally { await lockHandle.close(); }
-    await applyAndVerifyAcl(lockPath, 'file', location.userSid);
-
     const tempHandle = await open(tempPath, 'wx', 0o600);
     try {
       await tempHandle.writeFile(JSON.stringify(journal, null, 2) + '\n', 'utf8');
       await tempHandle.sync();
     } finally { await tempHandle.close(); }
-    await applyAndVerifyAcl(tempPath, 'file', location.userSid);
+    await applyAndVerifyAcls([
+      { path: lockPath, kind: 'file' },
+      { path: tempPath, kind: 'file' }
+    ], location.userSid);
 
     await assertNoReparsePoints(journalPath);
     await rename(tempPath, journalPath);
@@ -258,17 +259,17 @@ export async function initializeUserStorageAt(location: UserDataLocation): Promi
   await assertInitializationEntries(location);
   await ensureManagedDirectories(location);
   if (existing.state === 'VALID') {
-    await assertStorageEntries(location);
+    await assertStorageEntries(location, true);
     return { root: location.root, journal: existing.journal, created: false };
   }
 
   const journal = createInitialJournal();
   await writeAtomic(location, journal);
-  const verified = await loadJournalAt(location);
+  const verified = await loadJournalAt(location, true);
   if (verified.state !== 'VALID' || verified.journal.installationId !== journal.installationId) {
     throw new StorageError('STORAGE_POST_WRITE_VERIFY_FAILED', 'The newly written setup journal failed its read-back verification.');
   }
-  await assertStorageEntries(location);
+  await assertStorageEntries(location, true);
   return { root: location.root, journal: verified.journal, created: true };
 }
 

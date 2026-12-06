@@ -41,9 +41,10 @@ async function getManagedParent(area: ManagedArea, segments: readonly string[], 
   if (!createParents && await managedRootIsAbsent()) return undefined;
   const location = await managedLocation();
 
+  let parentAclAlreadyVerified = false;
   if (createParents) {
     if (!initializationPromise) {
-      initializationPromise = initializeUserStorageAt(location).then(() => undefined);
+      initializationPromise = initializeUserStorageAt(location).then(() => { parentAclAlreadyVerified = true; });
     }
     try { await initializationPromise; }
     catch (error) { initializationPromise = undefined; throw error; }
@@ -75,7 +76,7 @@ async function getManagedParent(area: ManagedArea, segments: readonly string[], 
     if (!await ensureDirectory(parent, createParents)) return undefined;
   }
 
-  await verifyAcls(targets, location.userSid);
+  if (!parentAclAlreadyVerified) await verifyAcls(targets, location.userSid);
   const target = path.resolve(parent, segments.at(-1)!);
   const relative = path.relative(path.join(location.root, area), target);
   if (relative.startsWith('..') || path.isAbsolute(relative)) throw new StorageError('MANAGED_PATH_INVALID', 'Managed storage path escapes its approved directory.');

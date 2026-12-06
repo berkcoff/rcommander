@@ -8,7 +8,9 @@ vi.mock('../src/storage/windows.js', () => ({
   assertNoReparsePoints: vi.fn(async () => undefined),
   verifyAcl: vi.fn(async () => undefined),
   verifyAcls: vi.fn(async () => undefined),
-  applyAndVerifyAcls: vi.fn(async () => undefined),
+  applyAndVerifyAcls: vi.fn(async (targets: readonly { path: string }[]) => {
+    if (targets.some((target) => target.path.endsWith('.tmp'))) throw new Error('simulated ACL application failure');
+  }),
   applyAndVerifyAcl: vi.fn(async (target: string) => {
     if (target.endsWith('.tmp')) throw new Error('simulated ACL application failure');
   }),
