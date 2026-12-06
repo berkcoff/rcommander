@@ -1,6 +1,6 @@
 # ZM-017 Stage 4 — Windows resource management
 
-**Status: IN PROGRESS — scope recorded; implementation and acceptance pending.**
+**Status: IN PROGRESS — first implementation and full local regression pass; live tunnel acceptance pending.**
 
 ## 1. Owner-approved scope
 
@@ -28,7 +28,7 @@ Stage 4 covers Windows resource and configuration management through the running
 
 ## 3. Planned tool surface
 
-Names are provisional until the implementation schemas and tests are finalized:
+Implemented local tool surface (13 tools; live ChatGPT schema refresh and acceptance pending):
 
 | Area | Candidate tools | Contract |
 |---|---|---|
@@ -41,7 +41,7 @@ Names are provisional until the implementation schemas and tests are finalized:
 | Environment | environment_list, environment_get, environment_set, environment_delete | Process/user/machine scopes; sensitive reads redacted |
 | System | system_config | Non-sensitive OS and system configuration snapshot |
 
-The existing powershell_execute remains available for operations not covered by these typed tools.
+The existing powershell_execute remains available for operations not covered by these typed tools. Implemented tools: resource_cpu, resource_memory, resource_storage, resource_network_interfaces, resource_network_connections, service_list, service_details, service_control, environment_list, environment_get, environment_set, environment_delete and system_config.
 
 ## 4. Validation and acceptance
 
@@ -64,3 +64,14 @@ Read-only discovery on the current Host account confirmed availability of:
 - Environment/configuration: Get-ItemProperty, Set-ItemProperty, Get-ComputerInfo
 
 The Host ran as the ordinary account HOME-PC\evgeny on Windows 10 Pro build 19045. No service, network, disk or environment setting was changed during this inventory.
+
+
+## 6. Local implementation evidence (2026-12-06)
+
+- 13 new resource tools are registered in the local Host, bringing the local MCP tool surface to 28.
+- Targeted Windows resource tests pass (4/4): resource snapshots, secret-like environment redaction, process-scope environment set/get/delete, protected service identity and invalid argument handling.
+- HTTP registry test and resource tests pass together (8/8).
+- typecheck, build and expanded 28-tool SDK stdio smoke pass. Smoke verifies resource snapshots, service discovery/details, protected service control, process-scope environment mutation round-trip, filesystem/process checks and clean shutdown.
+- No actual Windows service state, user/machine environment variables, disk layout or network configuration was changed during acceptance.
+- Full npm test: 20 files passed, 2 skipped; 132 tests passed, 2 skipped, 0 failed (212.65 seconds). typecheck, build and 28-tool SDK stdio smoke passed.
+- Remaining: final diff review/commit, Host restart, ChatGPT plugin connection refresh, and live invocation of the thirteen new schemas.

@@ -8,6 +8,7 @@ import { listDirectory, searchNames } from './filesystem-read-only.js';
 import { FilesystemToolError, statPath, readFileText, writeFileText, movePath, deletePath, hashFile } from './filesystem.js';
 import { executePowerShell } from './powershell.js';
 import { ProcessToolError, listProcesses, getProcessDetails, launchProcess, waitForProcess, terminateProcess } from './processes.js';
+import { ResourceToolError, getCpuResources, getMemoryResources, getStorageResources, getNetworkInterfaces, getNetworkConnections, listServices, getServiceDetails, listEnvironment, getEnvironmentVariable, getSystemConfig, controlService, setEnvironmentVariable, deleteEnvironmentVariable } from './resources.js';
 
 function errorCode(error: unknown): string {
   if (error instanceof OperationFailure) return error.code;
@@ -202,5 +203,42 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   registerProcess('process_start', 'Launch one exact absolute .exe path with an argument array (no shell). Runs under the Host Windows account; returns PID and creation-time identity when still running.', z.object({ executablePath: z.string().min(1).max(32767), args: z.array(z.string().max(4096)).max(64).default([]), cwd: z.string().min(1).max(32767).optional() }).strict(), (a, op) => launchProcess(a.executablePath, a.args, a.cwd, op));
   registerProcess('process_wait', 'Wait for an exact PID + creation-time identity to exit, for at most 25 seconds. No persistent task is created.', z.object({ pid: z.number().int().min(1).max(0x7fffffff), creationTime: z.string().min(1).max(64), timeoutMs: z.number().int().min(0).max(25_000).default(10_000) }).strict(), (a, op) => waitForProcess(a.pid, a.creationTime, a.timeoutMs, op), 30_000);
   registerProcess('process_terminate', 'Request termination of one exact PID + creation-time identity. Graceful taskkill is default; force=true requests forced termination. Zone MCP Host and its direct parent Tunnel Client are protected.', z.object({ pid: z.number().int().min(1).max(0x7fffffff), creationTime: z.string().min(1).max(64), force: z.boolean().default(false) }).strict(), (a, op) => terminateProcess(a.pid, a.creationTime, a.force, op));
+
+  const registerResource = (name: string, description: string, schema: z.ZodType, handler: (args: any, operation: import('./operations/context.js').OperationContext) => Promise<unknown>, timeoutMs = 20_000) => {
+    server.registerTool(name, { description, inputSchema: schema }, async (args: any, request) => {
+      let release: (() => void) | undefined;
+      let activeOperation: import('./operations/context.js').OperationContext | undefined;
+      try {
+        release = lifecycle?.beginOperation();
+        const result = await runBoundedOperation(async (operation) => {
+          activeOperation = operation;
+          operation.throwIfAborted();
+          return handler(args, operation);
+        }, {
+          timeoutMs, requestSignal: request.mcpReq.signal,
+          ...(lifecycle === undefined ? {} : { shutdownSignal: lifecycle.signal }), tracker,
+          ...(release === undefined ? {} : { onSettled: release })
+        });
+        return { content: [{ type: 'text' as const, text: JSON.stringify(result) }] };
+      } catch (error) {
+        const code = activeOperation?.sideEffectState === 'STARTED' ? 'OUTCOME_UNKNOWN' : errorCode(error);
+        return { isError: true, content: [{ type: 'text' as const, text: code }] };
+      }
+    });
+  };
+  registerResource('resource_cpu', 'Return bounded Windows CPU metadata and current load telemetry.', z.object({}).strict(), (_a, op) => getCpuResources(op));
+  registerResource('resource_memory', 'Return physical and virtual memory totals, availability and utilization.', z.object({}).strict(), (_a, op) => getMemoryResources(op));
+  registerResource('resource_storage', 'List physical disks and volumes with capacity, free-space and health metadata; read-only.', z.object({}).strict(), (_a, op) => getStorageResources(op));
+  registerResource('resource_network_interfaces', 'List Windows network adapters and IP/DNS configuration; read-only and bounded.', z.object({}).strict(), (_a, op) => getNetworkInterfaces(op));
+  registerResource('resource_network_connections', 'List bounded TCP and UDP local/remote endpoints and owning process IDs; read-only.', z.object({ limit: z.number().int().min(1).max(200).default(100) }).strict(), (a, op) => getNetworkConnections(a.limit, op));
+  registerResource('service_list', 'List Windows services with state, start mode and process ID; read-only and bounded.', z.object({ nameContains: z.string().max(128).default(''), limit: z.number().int().min(1).max(200).default(100) }).strict(), (a, op) => listServices(a.nameContains, a.limit, op));
+  registerResource('service_details', 'Inspect one exact Windows service by service name; read-only.', z.object({ serviceName: z.string().min(1).max(256) }).strict(), (a, op) => getServiceDetails(a.serviceName, op));
+  registerResource('environment_list', 'List process, user or machine environment variable names and non-sensitive values; secret-like names are redacted.', z.object({ scope: z.enum(['process', 'user', 'machine']), limit: z.number().int().min(1).max(200).default(100) }).strict(), (a, op) => listEnvironment(a.scope, a.limit, op));
+  registerResource('environment_get', 'Read one exact process, user or machine environment variable; secret-like names are redacted.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256) }).strict(), (a, op) => getEnvironmentVariable(a.scope, a.name, op));
+  registerResource('service_control', 'Start, stop or restart one exact Windows service under the Host account; respects Windows service permissions and protects Zone MCP/Tunnel Client.', z.object({ serviceName: z.string().min(1).max(256), action: z.enum(['start', 'stop', 'restart']) }).strict(), (a, op) => controlService(a.serviceName, a.action, op));
+  registerResource('environment_set', 'Set one exact process, user or machine environment variable; value is never returned or logged.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256), value: z.string().max(32767) }).strict(), (a, op) => setEnvironmentVariable(a.scope, a.name, a.value, op));
+  registerResource('environment_delete', 'Delete one exact process, user or machine environment variable.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256) }).strict(), (a, op) => deleteEnvironmentVariable(a.scope, a.name, op));
+  registerResource('system_config', 'Return non-sensitive Windows OS, hardware, uptime, time-zone and current-account information.', z.object({}).strict(), (_a, op) => getSystemConfig(op));
+
   return server;
 }

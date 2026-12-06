@@ -23,13 +23,13 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate'];
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config'];
   if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
   if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.1.0') throw new Error('system_info returned an invalid status.');
-  for (const capability of ['filesystem', 'commands', 'processes', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
+  for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
   console.log('[PASS] system_info: status, service, version and declared capabilities');
 
   const root = process.cwd();
@@ -59,6 +59,52 @@ try {
   if (!protectedTarget.isError) throw new Error('process_terminate did not protect its caller process.');
   console.log('[PASS] process_list/details: PID + creation-time identity and bounded metadata');
   console.log('[PASS] process_start/terminate/wait: exact child process lifecycle; caller protection');
+
+  const cpu = jsonOf(await client.callTool({ name: 'resource_cpu', arguments: {} }), 'resource_cpu');
+  if (!Array.isArray(cpu.processors) || cpu.logicalProcessorCount < 1) throw new Error('resource_cpu returned invalid processor metadata.');
+  const memory = jsonOf(await client.callTool({ name: 'resource_memory', arguments: {} }), 'resource_memory');
+  if (!(memory.physicalTotalBytes > 0) || !(memory.physicalAvailableBytes > 0)) throw new Error('resource_memory returned invalid totals.');
+  const storage = jsonOf(await client.callTool({ name: 'resource_storage', arguments: {} }), 'resource_storage');
+  if (!Array.isArray(storage.disks) || !Array.isArray(storage.volumes)) throw new Error('resource_storage returned invalid arrays.');
+  const network = jsonOf(await client.callTool({ name: 'resource_network_interfaces', arguments: {} }), 'resource_network_interfaces');
+  if (!Array.isArray(network.interfaces)) throw new Error('resource_network_interfaces returned invalid array.');
+  const connections = jsonOf(await client.callTool({ name: 'resource_network_connections', arguments: { limit: 20 } }), 'resource_network_connections');
+  if (!Array.isArray(connections.tcp) || !Array.isArray(connections.udp) || connections.tcp.length > 20 || connections.udp.length > 20) throw new Error('resource_network_connections exceeded its bounds.');
+  const services = jsonOf(await client.callTool({ name: 'service_list', arguments: { limit: 20 } }), 'service_list');
+  if (!Array.isArray(services.services) || services.services.length > 20) throw new Error('service_list exceeded its bounds.');
+  if (services.services.length > 0) {
+    const service = jsonOf(await client.callTool({ name: 'service_details', arguments: { serviceName: services.services[0].name } }), 'service_details');
+    if (service.found !== true || service.name !== services.services[0].name) throw new Error('service_details identity mismatch.');
+  }
+  const envList = jsonOf(await client.callTool({ name: 'environment_list', arguments: { scope: 'process', limit: 50 } }), 'environment_list');
+  if (!Array.isArray(envList.variables) || envList.variables.length > 50) throw new Error('environment_list exceeded its bounds.');
+  const envPath = jsonOf(await client.callTool({ name: 'environment_get', arguments: { scope: 'process', name: 'PATH' } }), 'environment_get');
+  if (envPath.found !== true || envPath.redacted !== false || typeof envPath.value !== 'string') throw new Error('environment_get PATH response invalid.');
+  const systemConfig = jsonOf(await client.callTool({ name: 'system_config', arguments: {} }), 'system_config');
+  if (typeof systemConfig.computerName !== 'string' || typeof systemConfig.osVersion !== 'string') throw new Error('system_config returned invalid metadata: ' + JSON.stringify(systemConfig));
+  console.log('[PASS] resource_cpu/memory/storage: bounded Windows telemetry and disk inventory');
+  console.log('[PASS] network interfaces/connections: adapter inventory and bounded TCP/UDP endpoints');
+  console.log('[PASS] service list/details, environment list/get and system_config: read-only inventory');
+
+  const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'ZoneMcpHost', action: 'stop' } });
+  if (!protectedService.isError) throw new Error('service_control did not protect the Zone MCP service name.');
+  const markerName = 'ZONE_MCP_SMOKE_MARKER';
+  try {
+    const setEnv = jsonOf(await client.callTool({ name: 'environment_set', arguments: { scope: 'process', name: markerName, value: 'smoke-value' } }), 'environment_set');
+    if (setEnv.changed !== true || setEnv.name !== markerName) throw new Error('environment_set did not confirm the exact process variable.');
+    const getEnv = jsonOf(await client.callTool({ name: 'environment_get', arguments: { scope: 'process', name: markerName } }), 'environment_get');
+    if (getEnv.found !== true || getEnv.value !== 'smoke-value') throw new Error('environment_set value was not visible to the Host child process.');
+    const deleteEnv = jsonOf(await client.callTool({ name: 'environment_delete', arguments: { scope: 'process', name: markerName } }), 'environment_delete');
+    if (deleteEnv.deleted !== true) throw new Error('environment_delete did not confirm deletion.');
+    const missingEnv = jsonOf(await client.callTool({ name: 'environment_get', arguments: { scope: 'process', name: markerName } }), 'environment_get');
+    if (missingEnv.found !== false) throw new Error('environment_delete did not remove the exact process variable.');
+  } finally {
+    await client.callTool({ name: 'environment_delete', arguments: { scope: 'process', name: markerName } });
+  }
+  console.log('[PASS] service_control: protects Zone MCP service identity');
+  console.log('[PASS] environment_set/get/delete: exact process-scope round trip; no value in mutation result');
+
+
 
 
   const fixture = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-acceptance-'));
