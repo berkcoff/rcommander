@@ -3,7 +3,7 @@ import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { initializeUserStorageAt } from './journal.js';
 import { StorageError } from './contracts.js';
-import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
+import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
 
 export type ManagedArea = 'config' | 'prompts' | 'skills';
 
@@ -16,6 +16,13 @@ async function managedLocation(): Promise<Awaited<ReturnType<typeof resolveUserD
   }
   try { return await locationPromise; }
   catch (error) { locationPromise = undefined; throw error; }
+}
+
+async function managedRootIsAbsent(): Promise<boolean> {
+  const localAppData = process.env.LOCALAPPDATA;
+  if (!localAppData || !path.win32.isAbsolute(localAppData) || /^\\\\/.test(localAppData) || /^\\\\\?\\/.test(localAppData)) return false;
+  try { await lstat(path.win32.join(localAppData, 'ZoneMCP')); return false; }
+  catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
 }
 
 function validateSegment(segment: string): void {
@@ -31,6 +38,7 @@ function validateSegment(segment: string): void {
 async function getManagedParent(area: ManagedArea, segments: readonly string[], createParents: boolean): Promise<{ location: Awaited<ReturnType<typeof resolveUserDataLocation>>; parent: string; target: string } | undefined> {
   if (segments.length === 0) throw new StorageError('MANAGED_PATH_INVALID', 'A managed file path is required.');
   for (const segment of segments) validateSegment(segment);
+  if (!createParents && await managedRootIsAbsent()) return undefined;
   const location = await managedLocation();
 
   if (createParents) {
@@ -123,7 +131,10 @@ export async function writeManagedTextAtomic(area: ManagedArea, segments: readon
     const handle = await open(temporary, 'wx', 0o600);
     try { await handle.writeFile(bytes); await handle.sync(); }
     finally { await handle.close(); }
-    await applyAndVerifyAcl(temporary, 'file', location.userSid);
+    await applyAndVerifyAcls([
+      { path: lockPath, kind: 'file' },
+      { path: temporary, kind: 'file' }
+    ], location.userSid);
     await rename(temporary, target);
     temporary = undefined;
     await assertNoReparsePoints(target);

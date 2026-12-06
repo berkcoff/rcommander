@@ -717,7 +717,7 @@ export function registerMcpServerManagerTools(server: McpServer, lifecycle?: Hos
     });
   };
 
-  register('mcp_server_list', 'List configured MCP servers, transport, enabled state and live connection status. Secret values are never returned.', z.object({}).strict(), (_a, op) => manager.list(op), 45_000);
+  register('mcp_server_list', 'List configured MCP servers, transport, enabled state and live connection status. Secret values are never returned.', z.object({}).strict(), (_a, op) => manager.list(op), 90_000);
   register('mcp_server_configure', 'Create or update one MCP server entry in protected mcp.json. New entries default to disabled and are never launched by configuration.', z.object({ serverId: z.string().regex(SERVER_ID), config: serverConfigSchema }).strict(), (a) => manager.configure(a.serverId, a.config), 90_000);
   register('mcp_server_enable', 'Enable one configured MCP server for explicit start; does not launch a process.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a) => manager.setEnabled(a.serverId, true));
   register('mcp_server_disable', 'Disable one stopped MCP server; does not terminate a running process.', z.object({ serverId: z.string().regex(SERVER_ID) }).strict(), (a) => manager.setEnabled(a.serverId, false));

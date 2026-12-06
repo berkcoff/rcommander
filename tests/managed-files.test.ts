@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { deleteManagedText, readManagedText, writeManagedTextAtomic } from '../src/storage/managed-files.js';
@@ -16,6 +17,16 @@ afterEach(async () => {
 });
 
 describe('managed files', () => {
+  it('returns a missing read-only catalog without resolving or creating protected storage', async () => {
+    const previous = process.env.LOCALAPPDATA;
+    process.env.LOCALAPPDATA = path.join(tmpdir(), `zone-mcp-absent-${randomUUID()}`);
+    try { expect(await readManagedText('config', ['mcp.json'])).toBeUndefined(); }
+    finally {
+      if (previous === undefined) delete process.env.LOCALAPPDATA;
+      else process.env.LOCALAPPDATA = previous;
+    }
+  });
+
   it('writes and reads a bounded file atomically, including replacement', async () => {
     const name = `test-${randomUUID()}.json`;
     created.push({ area: 'config', segments: [name] });
