@@ -16,14 +16,19 @@
 | `fs_move` | Implemented / live stdio verified | Moves one exact path; destination must not exist; interruption after mutation begins may report OUTCOME_UNKNOWN. |
 | `fs_delete` | Implemented / live stdio verified | Deletes one exact path; non-empty directory requires recursive=true; interruption after mutation begins may report OUTCOME_UNKNOWN. |
 | `fs_hash` | Implemented / live stdio verified | Streaming SHA-256; maximum 64 MiB; returns digest and byte count, never contents. |
+| `process_list` | Implemented / stdio tested | Bounded process inventory; PID, parent PID, name, executable path and creation-time identity; omits command lines. |
+| `process_details` | Implemented / stdio tested | Exact PID inspection; executable metadata, creation time, working-set memory and CPU time. |
+| `process_start` | Implemented / stdio tested | Launches an absolute `.exe` with an argument array and no shell; no environment override or elevation. |
+| `process_wait` | Implemented / stdio tested | Bounded wait (maximum 25 seconds) for exact PID + creation-time identity; no durable task. |
+| `process_terminate` | Implemented / stdio tested | Targets exact PID + creation time; graceful by default, force only when explicitly requested; protects Host and direct parent Tunnel Client. |
 
 ## Current acceptance evidence
 
-All ten registered tools were discovered over MCP stdio and invoked against the built Host. Filesystem acceptance uses a disposable temporary directory and checks returned values plus negative cases (duplicate create, destination collision, non-recursive deletion of a non-empty directory, and relative-path rejection). PowerShell acceptance checks stdout and non-zero exit-code propagation. The Host SIGTERM smoke checks clean shutdown and protocol stdout. ChatGPT live tunnel currently exposes system_info in this session; that call confirms the live Host registration list. Other tools were exercised through an MCP SDK stdio client against the same built Host entrypoint.
+All fifteen registered tools were discovered over MCP stdio and invoked against the built Host. Filesystem acceptance uses a disposable temporary directory and checks returned values plus negative cases (duplicate create, destination collision, non-recursive deletion of a non-empty directory, and relative-path rejection). PowerShell acceptance checks stdout and non-zero exit-code propagation. Process acceptance lists and inspects the smoke client, launches a disposable child Node process, terminates it by PID + creation time, waits for exit, and verifies caller-process protection. The Host SIGTERM smoke checks clean shutdown and protocol stdout. The connected ChatGPT tunnel currently has the previously deployed ten-tool schema set. The five new process schemas have passed local stdio acceptance but still require the rebuilt Host to restart and the ChatGPT plugin connection to refresh before live ChatGPT invocation.
 
 ## Later dedicated interfaces
 
-Process/application tools: list processes, inspect process details, launch and terminate exact processes, and bounded process control. Windows resource tools: CPU, memory, storage, network, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
+Process/application tools are implemented: `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. No durable queue or automatic replay exists. Windows resource tools: CPU, memory, storage, network, services and environment/system configuration. Development tools: Git status/diff/log/branches and project checks. PowerShell remains the universal interface for operations not yet covered by dedicated tools.
 
 ## Common behavior
 

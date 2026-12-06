@@ -1,8 +1,8 @@
 # Zone MCP
 
-## Latest integration validation - 2026-12-05
+## Current implementation validation - 2026-12-06
 
-The first controlled OpenAI Secure MCP Tunnel connection is now verified end to end for the existing stdio `system_info` tool only: local tunnel-client v0.0.22 reports `/healthz` live and `/readyz` ready, ChatGPT shows `mcp_zone` connected, and a real ChatGPT-side `system_info` invocation returned `status: ok`, service `zone-mcp`, version `0.1.0`. All reported Windows capability flags remain disabled (`filesystem`, `commands`, `secrets`, `processes`, `desktop`, `git` = `false`). This is a diagnostic connectivity proof, not production readiness or authorization to expose Windows resources. The test used ChatGPT `No authentication`; human identity propagation and production authentication remain unresolved.
+The connected ChatGPT tunnel was live-verified for the ten filesystem/command tools. Stage 3 now adds five process-management tools locally: `process_list`, `process_details`, `process_start`, `process_wait`, and `process_terminate`. The updated Host binary passed local MCP SDK stdio smoke with all 15 tools, including a disposable child-process launch/termination/wait test. The new five process tool schemas still require live tunnel exposure verification after restarting the local Host and refreshing the ChatGPT connection if needed. Production authentication/identity remains a separate open gate.
 
 **Credential caution:** the initial broad Runtime API key created with `All` permissions was subsequently revoked. A replacement runtime key was created and stored only in Windows Credential Manager under the exact target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`. Never put key material in this repository, chat, screenshots or logs.
 
@@ -26,9 +26,9 @@ Historical Relay documents are retained with explicit supersession notices and a
 
 - Windows 10 local PC is the only validated target.
 - Node.js/npm manage the local package and runtime.
-- The current MCP server registers only the diagnostic `system_info` tool; all operating-system capabilities remain disabled.
+- The MCP server registers 15 tools: system diagnostics, eight filesystem tools, PowerShell execution, and five process-management tools. Dedicated Windows resource and Git tools remain future stages.
 - The development HTTP endpoint is loopback-only at `http://127.0.0.1:32145/mcp`. It is not authenticated and is **not tunnel-ready**. Do not connect it to a live ChatGPT tunnel until transport-specific authentication and local process trust gates are implemented and verified.
-- The stdio path is verified end to end for `system_info` only. Local stdio Host shutdown now has a tested 10-second bound. Production authentication/identity and external tunnel-client supervision/reconnect behavior remain OPEN. The unauthenticated development HTTP endpoint remains a separate, unapproved candidate and is not tunnel-ready.
+- Local stdio smoke verifies all 15 registered tools, including process listing/details/start/wait/termination and bounded shutdown. Production authentication/identity and external tunnel-client supervision/reconnect behavior remain OPEN. The unauthenticated development HTTP endpoint remains a separate, unapproved candidate and is not tunnel-ready.
 - The CLI provides help/version, read-only diagnostics, protected per-user storage inspection/initialization and a first-run wizard that writes only a deny-by-default HTTP Host bootstrap configuration. That bootstrap configuration is not yet consumed by a production Host.
 
 ## CLI

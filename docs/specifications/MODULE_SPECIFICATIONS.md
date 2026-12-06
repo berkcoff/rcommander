@@ -9,8 +9,8 @@ Current: all eight filesystem tools are implemented and registered: fs_list, fs_
 ## 3. PowerShell / command execution
 Current: `powershell_execute` in `src/powershell.ts`; executes through `powershell.exe` under the Host account, bounded script length/output and 90-second maximum. It is the universal route for Windows functionality not yet covered by dedicated tools. No elevation or separate command authorization layer.
 
-## 4. Process management ? planned
-Dedicated process listing/details, launch and termination. Identify targets robustly (PID plus creation time where available); bound output and deadlines; do not imply durable task management. Termination must target an exact process and must not silently terminate the Zone MCP Host or tunnel client as a side effect.
+## 4. Process management — implemented
+`src/processes.ts` provides `process_list`, `process_details`, `process_start`, `process_wait` and `process_terminate`. Process identity is PID plus Windows creation time; list output is capped at 200 and omits command lines; details include executable path, working-set memory and CPU time. Launch requires an absolute existing `.exe`, passes an argument array directly to `spawn` with `shell:false`, and does not elevate or replace the inherited environment. Wait is bounded to 25 seconds and is request-scoped (no durable task queue). Termination requires the matching creation-time token, is graceful by default, and only uses force when explicitly requested. The Host PID, its direct parent Tunnel Client PID, and a process named `tunnel-client.exe` are protected. All calls use operation deadlines/cancellation and report unknown outcomes after an interrupted mutation. Windows ACL/UAC remain authoritative.
 
 ## 5. Windows resources ? planned
 Read and manage CPU/memory/storage/network/service/environment/system settings using available Windows APIs or PowerShell. Every operation remains subject to the Host account's Windows permissions and bounded execution.

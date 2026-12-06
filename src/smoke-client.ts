@@ -23,7 +23,7 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash'];
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate'];
   if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
   console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
 
@@ -44,6 +44,22 @@ try {
   const psFailure = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: 'exit 7' } }), 'powershell_execute(exit 7)');
   if (psFailure.exitCode !== 7) throw new Error('PowerShell non-zero exit code was not preserved.');
   console.log('[PASS] powershell_execute: stdout/version command and non-zero exit-code propagation');
+
+  const processList = jsonOf(await client.callTool({ name: 'process_list', arguments: { nameContains: 'node.exe', limit: 100 } }), 'process_list');
+  if (!Array.isArray(processList.processes) || !processList.processes.some((item: any) => item.pid === process.pid)) throw new Error('process_list did not include the smoke client Node process.');
+  const processDetails = jsonOf(await client.callTool({ name: 'process_details', arguments: { pid: process.pid } }), 'process_details');
+  if (processDetails.pid !== process.pid || !processDetails.creationTime || !processDetails.name.toLowerCase().includes('node')) throw new Error('process_details identity/metadata mismatch.');
+  const launched = jsonOf(await client.callTool({ name: 'process_start', arguments: { executablePath: process.execPath, args: ['-e', 'setTimeout(() => {}, 30000)'], cwd: process.cwd() } }), 'process_start');
+  if (!Number.isInteger(launched.pid) || !launched.creationTime) throw new Error('process_start did not return a live process identity: ' + JSON.stringify(launched));
+  const terminated = jsonOf(await client.callTool({ name: 'process_terminate', arguments: { pid: launched.pid, creationTime: launched.creationTime, force: true } }), 'process_terminate');
+  if (terminated.pid !== launched.pid || terminated.terminationRequested !== true || terminated.status !== 'exited') throw new Error('process_terminate did not confirm the exact target.');
+  const waited = jsonOf(await client.callTool({ name: 'process_wait', arguments: { pid: launched.pid, creationTime: launched.creationTime, timeoutMs: 5000 } }), 'process_wait');
+  if (waited.status !== 'exited') throw new Error('process_wait did not observe process exit: ' + JSON.stringify(waited));
+  const protectedTarget = await client.callTool({ name: 'process_terminate', arguments: { pid: process.pid, creationTime: processDetails.creationTime, force: true } });
+  if (!protectedTarget.isError) throw new Error('process_terminate did not protect its caller process.');
+  console.log('[PASS] process_list/details: PID + creation-time identity and bounded metadata');
+  console.log('[PASS] process_start/terminate/wait: exact child process lifecycle; caller protection');
+
 
   const fixture = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-acceptance-'));
   try {
