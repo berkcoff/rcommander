@@ -164,11 +164,9 @@ function protectChocolateyPackage(packageId: string): void {
   const id = packageId.toLowerCase();
   if (id === 'chocolatey' || id.startsWith('chocolatey-')) throw new PackageManagementError('PROTECTED_PACKAGE');
   if (['nodejs', 'nodejs-lts', 'nodejs.install', 'nodejs-lts.install'].includes(id)) {
-    const activeNode = path.resolve(process.execPath).toLowerCase();
-    const protectedRoot = path.resolve('C:\\Program Files\\nodejs').toLowerCase();
-    if (activeNode.startsWith(protectedRoot + path.sep.toLowerCase()) || activeNode === path.join(protectedRoot, 'node.exe')) {
-      throw new PackageManagementError('NODE_RUNTIME_IN_USE');
-    }
+    // Chocolatey Node packages can replace PATH/system Node state even when CI or
+    // a launcher uses a version-manager executable outside Program Files.
+    throw new PackageManagementError('NODE_RUNTIME_IN_USE');
   }
 }
 

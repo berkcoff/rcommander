@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createOperationContext } from '../src/operations/context.js';
 import {
   PackageManagementError, validateNpmPackageSpec, validateChocolateyId,
   discoverPackageManagers, listNpmPackages, listChocolateyPackages,
-  installNpmPackages, installChocolateyPackage
+  installNpmPackages, installChocolateyPackage, upgradeChocolateyPackages, uninstallChocolateyPackage
 } from '../src/package-management.js';
 
 const roots: string[] = [];
@@ -53,7 +53,7 @@ describe('npm package management', () => {
   it.skipIf(process.platform !== 'win32')('lists a project dependency tree without changing package files', async () => {
     const root = await npmProject();
     const result = await listNpmPackages('project', root, 0, operation());
-    expect(result.project).toBe(root);
+    expect(result.project).toBe(await realpath(root));
     expect(result.packages).toBeTruthy();
     expect(result.exitCode).toBe(0);
   });
@@ -83,11 +83,12 @@ describe('installed package managers', () => {
     expect(result.exitCode).toBe(0);
     expect(result.stdout.toLowerCase()).toContain('chocolatey');
   });
-  it.skipIf(process.platform !== 'win32')('blocks Chocolatey operations that would replace the active Host Node runtime', async () => {
-    await expect(installChocolateyPackage('nodejs-lts', undefined, operation()))
-      .rejects.toMatchObject({ code: 'NODE_RUNTIME_IN_USE' });
-    await expect(installChocolateyPackage('nodejs.install', undefined, operation()))
-      .rejects.toMatchObject({ code: 'NODE_RUNTIME_IN_USE' });
+  it.skipIf(process.platform !== 'win32')('blocks Chocolatey Node runtime packages on every Windows host', async () => {
+    for (const id of ['nodejs', 'nodejs-lts', 'nodejs.install', 'nodejs-lts.install']) {
+      await expect(installChocolateyPackage(id, undefined, operation())).rejects.toMatchObject({ code: 'NODE_RUNTIME_IN_USE' });
+      await expect(upgradeChocolateyPackages([id], operation())).rejects.toMatchObject({ code: 'NODE_RUNTIME_IN_USE' });
+      await expect(uninstallChocolateyPackage(id, operation())).rejects.toMatchObject({ code: 'NODE_RUNTIME_IN_USE' });
+    }
   });
 });
 

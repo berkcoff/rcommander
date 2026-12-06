@@ -181,4 +181,4 @@ npm run check
 The GitHub repository is public. The npm package remains `private: true` and unpublished. Repository visibility does not itself grant a software license; no npm publication or registry distribution is authorized by this change.
 ## CI and security checks
 
-The repository runs Windows CI on Node.js 20, 22 and 24, including typecheck, tests, build, MCP SDK smoke and npm audit. CodeQL scans TypeScript/JavaScript, Dependency Review checks pull requests, and Dependabot updates npm and GitHub Actions dependencies. GitHub Secret Scanning and push protection are enabled. See [SECURITY.md](SECURITY.md) and [the automation specification](docs/SECURITY_AUTOMATION.md).
+The repository runs Windows CI checks Node.js 20 runtime compatibility (typecheck/build/smoke/audit) and runs the full test suite on Node.js 22, 24 and 26; Vitest 5 requires Node.js 22.12 or newer. CodeQL scans TypeScript/JavaScript, Dependency Review checks pull requests, and Dependabot updates npm and GitHub Actions dependencies. GitHub Secret Scanning and push protection are enabled. See [SECURITY.md](SECURITY.md) and [the automation specification](docs/SECURITY_AUTOMATION.md).

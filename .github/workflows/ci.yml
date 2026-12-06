@@ -1,4 +1,4 @@
-﻿name: CI
+name: CI
 
 on:
   push:
@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [20, 22, 24]
+        node-version: [22, 24, 26]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -32,10 +32,47 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Prepare secure Local AppData ACL for Windows integration tests
+        shell: pwsh
+        run: |
+          $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
+          $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          & icacls.exe $localAppData /reset /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not reset the ephemeral runner Local AppData ACL.' }
+          & icacls.exe $localAppData /inheritance:r /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not disable inherited Local AppData permissions.' }
+          $grants = @("*$($userSid):(OI)(CI)F", '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+          & icacls.exe $localAppData /grant:r $grants /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not grant the restricted Local AppData ACL.' }
+          & icacls.exe $localAppData /setowner "*$userSid" /C | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not set the Local AppData owner to the current runner account.' }
+          & icacls.exe $localAppData
       - name: Typecheck
         run: npm run typecheck
       - name: Unit and integration tests
         run: npm test -- --no-file-parallelism
+      - name: Build
+        run: npm run build
+      - name: MCP SDK smoke test
+        run: npm run smoke
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+
+  node20-runtime:
+    name: Windows / Node 20 runtime compatibility
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Typecheck
+        run: npm run typecheck
       - name: Build
         run: npm run build
       - name: MCP SDK smoke test

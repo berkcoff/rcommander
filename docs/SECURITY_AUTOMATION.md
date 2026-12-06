@@ -1,10 +1,10 @@
-﻿# GitHub security automation
+# GitHub security automation
 
 The public `berkcoff/zone-mcp` repository uses GitHub-hosted checks on `main` and pull requests.
 
 ## Workflows
 
-- **CI** (`.github/workflows/ci.yml`): Windows runners on Node.js 20, 22 and 24; `npm ci`, TypeScript typecheck, full Vitest suite, build, MCP SDK smoke, and `npm audit --audit-level=high`.
+- **CI** (`.github/workflows/ci.yml`): Windows runners: Node.js 22, 24 and 26 run the full Vitest suite, typecheck, build, MCP SDK smoke and `npm audit --audit-level=high`; a separate Node.js 20 job verifies runtime compatibility with typecheck, build, smoke and audit. Vitest 5 requires Node.js 22.12 or newer.
 - **CodeQL** (`.github/workflows/codeql.yml`): JavaScript/TypeScript code scanning on pushes, pull requests and a weekly schedule; uploads results to GitHub code scanning.
 - **Dependency Review** (`.github/workflows/dependency-review.yml`): pull-request dependency diff; fails on high or critical severity.
 - **Dependabot** (`.github/dependabot.yml`): weekly npm and GitHub Actions dependency update PRs; repository-level Dependabot security updates are enabled.
