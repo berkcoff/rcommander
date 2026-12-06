@@ -44,7 +44,7 @@ describe.runIf(process.platform === 'win32')('CLI-3 protected setup wizard', () 
       policy: { defaultDecision: 'deny', profiles: [], pathRules: [], commandProfiles: [], secretAccess: { enabled: false } }
     });
     expect(await inspectSetupConfigAt(location)).toMatchObject({ state: 'READY' });
-    expect(Object.values(getBootstrapStatus().capabilities).every((enabled) => enabled === false)).toBe(true);
+    expect(getBootstrapStatus().capabilities.filesystem).toBe(true);
 
     const journal = await loadSetupJournalAt(location);
     expect(journal.state).toBe('VALID');

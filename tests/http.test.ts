@@ -46,7 +46,7 @@ describe('loopback Streamable HTTP host', () => {
     });
   }
 
-  it('serves the read-only tool surface over the official Streamable HTTP client', async () => {
+  it('serves the local filesystem and PowerShell tool surface over the official Streamable HTTP client', async () => {
     const endpoint = await startHost();
     const client = new Client({
       name: 'zone-mcp-http-test-client',
@@ -58,7 +58,7 @@ describe('loopback Streamable HTTP host', () => {
       await client.connect(transport);
 
       const listed = await client.listTools();
-      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search']);
+      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search', 'powershell_execute']);
 
       const result = await client.callTool({
         name: 'system_info',
@@ -80,16 +80,14 @@ describe('loopback Streamable HTTP host', () => {
       expect(status.status).toBe('ok');
       expect(status.service).toBe('zone-mcp');
       expect(status.capabilities).toBeDefined();
-      expect(Object.values(status.capabilities ?? {}).every((enabled) => enabled === false)).toBe(true);
+      expect(status.capabilities?.filesystem).toBe(true);
 
-      for (const [name, args] of [['fs_list', { path: process.cwd() }], ['fs_search', { root: process.cwd(), query: 'package' }]] as const) {
-        const denied = await client.callTool({ name, arguments: args });
-        const denial = denied.content.find((item) => item.type === 'text');
-        expect(denied.isError).toBe(true);
-        expect(denial?.type).toBe('text');
-        if (!denial || denial.type !== 'text') throw new Error(`${name} did not return a text denial.`);
-        expect(denial.text).toBe('FILESYSTEM_ROOTS_NOT_CONFIGURED');
-      }
+      const listedFs = await client.callTool({ name: 'fs_list', arguments: { path: process.cwd() } });
+      expect(listedFs.isError).not.toBe(true);
+      const searchedFs = await client.callTool({ name: 'fs_search', arguments: { root: process.cwd(), query: 'package' } });
+      expect(searchedFs.isError).not.toBe(true);
+      const command = await client.callTool({ name: 'powershell_execute', arguments: { script: '$PSVersionTable.PSVersion.ToString()' } });
+      expect(command.isError).not.toBe(true);
     } finally {
       await client.close();
     }

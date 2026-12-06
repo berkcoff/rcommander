@@ -7,12 +7,12 @@ export interface BootstrapStatus {
   service: 'zone-mcp';
   version: string;
   capabilities: {
-    filesystem: false;
-    commands: false;
+    filesystem: true;
+    commands: true;
     secrets: false;
-    processes: false;
+    processes: true;
     desktop: false;
-    git: false;
+    git: true;
   };
   note: string;
 }
@@ -23,13 +23,13 @@ export function getBootstrapStatus(): BootstrapStatus {
     service: 'zone-mcp',
     version: ZONE_MCP_VERSION,
     capabilities: {
-      filesystem: false,
-      commands: false,
+      filesystem: true,
+      commands: true,
       secrets: false,
-      processes: false,
+      processes: true,
       desktop: false,
-      git: false
+      git: true
     },
-    note: 'system_info, fs_list and fs_search are registered. Filesystem access remains disabled until local roots are configured.'
+    note: 'system_info, fs_list, fs_search and powershell_execute are registered. Filesystem and command execution run under the Zone MCP Windows process account and remain subject to Windows permissions.'
   };
 }

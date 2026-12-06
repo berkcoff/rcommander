@@ -47,22 +47,21 @@ try {
     throw new Error('Unexpected system_info response.');
   }
 
-  if (!status.capabilities || Object.values(status.capabilities).some(Boolean)) {
-    throw new Error('A capability was unexpectedly enabled during bootstrap.');
+  if (!status.capabilities?.filesystem || !status.capabilities?.commands) {
+    throw new Error('Expected filesystem and command capabilities were not reported.');
   }
 
   console.log('MCP handshake: OK');
   console.log('Tools discovered:', names.join(', '));
   for (const [name, args] of [['fs_list', { path: process.cwd() }], ['fs_search', { root: process.cwd(), query: 'package' }]] as const) {
-    const denied = await client.callTool({ name, arguments: args });
-    const denial = denied.content.find((item) => item.type === 'text');
-    if (!denied.isError || !denial || denial.type !== 'text' || denial.text !== 'FILESYSTEM_ROOTS_NOT_CONFIGURED') {
-      throw new Error(name + ' did not fail closed while no roots are configured.');
-    }
+    const result = await client.callTool({ name, arguments: args });
+    if (result.isError) throw new Error(name + ' failed for the current working directory.');
   }
+  const powershell = await client.callTool({ name: 'powershell_execute', arguments: { script: '$PSVersionTable.PSVersion.ToString()' } });
+  if (powershell.isError) throw new Error('PowerShell execution smoke failed.');
   console.log('system_info call: OK');
-  console.log('fs_list / fs_search fail closed without configured roots: OK');
-  console.log('All OS capabilities remain disabled.');
+  console.log('fs_list / fs_search current-account access: OK');
+  console.log('PowerShell execution: OK');
 } finally {
   await client.close();
 }

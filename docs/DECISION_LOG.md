@@ -650,3 +650,27 @@ This is an architecture/trust decision only. It does not authorize implementatio
 - Validation: typecheck passed; full suite passed (17 files / 120 tests; 2 files / 2 tests skipped); build and stdio smoke passed; `git diff --check` passed.
 
 **R2 scope clarification:** this owner-directed `fs_list` + `fs_search` package supersedes the historical R0-R5 package table above (which placed `fs_stat` in R2 and `fs_search` in R4). Directory enumeration is streamed and bounded: `fs_list` examines at most `offset + limit + 1` names; `total` is `null` when more entries exist beyond the bounded scan. `fs_search` reads no more than the remaining visit budget plus one entry per directory to detect truncation. After this final bounded-enumeration refinement, the focused filesystem suite passed (5/5), typecheck/build/stdio smoke passed, and `git diff --check` passed. The earlier full-suite run passed 120 tests with 2 skipped before this final refinement; a full-suite rerun after the refinement was not recorded as complete.
+## ZM-017 - user-launched Zone MCP grants trusted ChatGPT client full local-PC access - 2026-12-06
+
+**STATUS: OWNER_APPROVED.** The owner directs that launching Zone MCP and connecting the trusted ChatGPT client is sufficient trust for the AI to use the local PC with the full capabilities available to the Windows account running Zone MCP. This decision supersedes the ZM-016 explicit filesystem-root allowlist/no-root-selection restriction and its read-only-only tool boundary, as well as any earlier statement that future command or resource tool classes require a separate trust/consent decision.
+
+### Approved capability scope
+
+1. **Filesystem:** read, enumerate, search, create, modify, rename, move and delete files/directories throughout locations accessible to the Zone MCP Windows process account; no manually configured per-directory roots or separate local path grants.
+2. **PowerShell / commands:** execute PowerShell commands and scripts, including multi-step workflows, with the process account's effective Windows permissions.
+3. **Processes:** inspect, start, control and terminate processes where permitted by Windows.
+4. **PC resources and configuration:** inspect and manage available system resources/settings to the extent permitted by the same Windows account and installed system interfaces.
+5. **Development tools:** use available Git, runtimes, package managers, build/test tools and project files under the same local permission boundary.
+
+### Trust and privilege boundary
+
+- Zone MCP does not add local Allow/Deny prompts, per-operation consent, a local owner-consent mode, OAuth/OIDC, a server principal, or Security Engine authorization. ChatGPT plugin capability settings remain the product-level capability controls.
+- The Host runs under the Windows token of the account/process that launched it. This grants the AI the permissions that process already has; it does not bypass NTFS ACLs, UAC, application control, or other Windows protections and does not silently elevate to Administrator/SYSTEM.
+- If the owner starts Zone MCP elevated, the Host inherits the elevated token; no separate elevation or privilege escalation mechanism is introduced.
+- Retain ordinary engineering safeguards: strict argument parsing, correct quoting, bounded request/output sizes and operation deadlines, cancellation where supported, process lifecycle handling, clear errors, and protection against accidental tool/runtime corruption. These are reliability controls, not user-consent or path-authorization gates. Do not silently impose a reduced filesystem root allowlist or command allowlist that contradicts this decision.
+- Mutating operations must report completion accurately; timeouts/disconnects may leave an unknown outcome and must not trigger automatic replay. Do not persist raw commands, arguments, file contents, secrets or tool results in audit/logs.
+- No automatic background persistence, service installation, scheduled task, startup registration, or change to external tunnel-client lifecycle is authorized by this decision.
+
+### Implementation status and migration
+
+This is an owner-approved architecture and implementation direction, not a claim that the capabilities already exist. Implementation update (2026-12-06): `fs_list` and `fs_search` now resolve absolute paths directly and rely on the effective Windows account permissions instead of a configured-root allowlist. Both remain bounded metadata/name operations and skip symbolic links. `powershell_execute` is registered and runs scripts through `powershell.exe` as the Host process account, with a 90-second operation deadline and a 64 KiB combined-per-stream output cap. The Host does not elevate privileges. Direct dedicated write/process/resource tools are not yet implemented; PowerShell is the approved universal route for those tasks. Validation: typecheck passed; focused filesystem/health/HTTP tests passed (9/9); CLI diagnostics tests passed (14/14) after updating the old capability invariant; build and stdio smoke passed, including real `powershell_execute`, `fs_list`, `fs_search` calls and clean SIGTERM shutdown. The full suite run completed with 118 passed, 2 skipped and 1 failure caused by that now-corrected stale CLI diagnostic invariant; the affected CLI file was rerun and passed 14/14. A full-suite rerun after that diagnostic-only correction remains outstanding. The live tunnel/Host was not changed or restarted.

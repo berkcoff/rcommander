@@ -74,10 +74,11 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
     config.detail,
     config.state === 'NOT_CONFIGURED' ? 'Run the interactive zone-mcp setup wizard.' : undefined));
   checks.push(check('security.policy', 'NOT_VERIFIED', 'No effective runtime policy has been loaded by the CLI.', 'The existing Security Engine is not started or configured by doctor.', 'Do not interpret this diagnostic as an authorization grant.'));
-  const capabilitiesDisabled = Object.values(getBootstrapStatus().capabilities).every((enabled) => enabled === false);
-  checks.push(capabilitiesDisabled
-    ? check('security.capabilities', 'READY', 'All operating-system capabilities remain disabled in the current bootstrap.', 'The current MCP bootstrap reports filesystem, commands, secrets, processes, desktop and git as false.')
-    : check('security.capabilities', 'BLOCKED', 'An operating-system capability is enabled unexpectedly.', 'The current MCP bootstrap capability invariant failed.'));
+  const capabilities = getBootstrapStatus().capabilities;
+  const localAccessAvailable = capabilities.filesystem && capabilities.commands && capabilities.processes && capabilities.git;
+  checks.push(localAccessAvailable
+    ? check('security.capabilities', 'READY', 'Local filesystem, PowerShell command, process and Git capabilities are registered under the Host process account.', 'Windows account permissions remain the effective privilege boundary; no local consent or path-grant layer is used.')
+    : check('security.capabilities', 'BLOCKED', 'Expected local-PC capabilities are not registered.', 'The current MCP bootstrap capability invariant failed.'));
   checks.push(check('host.process', 'NOT_CONFIGURED', 'Managed Host supervisor is not implemented.', 'No canonical Host supervisor or authenticated lifecycle query exists.', 'Host lifecycle remains gated by OD-ACT decisions and the local activation design.'));
   checks.push(check('host.endpoint', 'BLOCKED', 'The development HTTP endpoint is not approved for tunnel exposure.', 'OAuth Resource Server verification and local endpoint authentication are not implemented.', 'Keep the endpoint loopback-only until both authentication gates are implemented and reviewed.'));
   checks.push(check('tunnel.binary', 'NOT_CONFIGURED', 'No verified tunnel-client installation is managed by Zone MCP.', 'CLI-1 does not search for or execute arbitrary tunnel-client binaries.', 'Tunnel-client acquisition is deferred until the transport security gates close.'));
