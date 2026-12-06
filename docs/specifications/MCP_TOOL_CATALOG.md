@@ -28,7 +28,7 @@
 | `resource_network_connections` | Implemented / live tunnel verified | Bounded TCP/UDP endpoint inventory with owning process IDs. |
 | `service_list` | Implemented / live tunnel verified | Bounded service inventory and state/start mode. |
 | `service_details` | Implemented / live tunnel verified | Exact service inspection and dependencies. |
-| `service_control` | Implemented / live tunnel verified | Exact-service start/stop/restart; protects Zone MCP/Tunnel Client; OS permissions apply. |
+| `service_control` | Live tunnel verified; Stop/Restart transition pending | No-op start and protected-service guard passed; real state transitions await a disposable service fixture. |
 | `environment_list` | Implemented / live tunnel verified | Process/user/machine variables; secret-like names redacted. |
 | `environment_get` | Implemented / live tunnel verified | Exact variable lookup; secret-like names redacted. |
 | `environment_set` | Implemented / live tunnel verified | Exact variable set in process/user/machine scope; value never echoed. |

@@ -1,6 +1,6 @@
 # ZM-017 Stage 4 — Windows resource management
 
-**Status: COMPLETE / LIVE ACCEPTED (2026-12-06).**
+**Status: LIVE ACCEPTED тАФ real service Stop/Restart state-transition edge pending.**
 
 ## 1. Owner-approved scope
 
@@ -88,3 +88,6 @@ The Host ran as the ordinary account HOME-PC\evgeny on Windows 10 Pro build 1904
 - ResourceToolError maps to its stable code at the MCP boundary; live protected-service rejection returned PROTECTED_SERVICE.
 - No service was stopped/restarted, no disk/network settings were changed, and no persistent environment variable was retained. Real Stop/Restart transitions were not exercised live.
 - typecheck, targeted Windows resource tests (5/5), build, 28-tool SDK stdio smoke and full regression (20 files passed, 2 skipped; 133 tests passed, 2 skipped) passed.
+
+
+**Open acceptance edge:** service_control has live acceptance for an already-running service no-op and protected-service rejection. Actual Stop/Restart transitions are intentionally not performed against real OS services. Close this subarea only with a disposable, non-production service fixture and verified cleanup; do not install persistent service infrastructure as a shortcut.

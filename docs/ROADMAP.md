@@ -1,6 +1,6 @@
 # ZM-017 Stage 4 acceptance and Stage 5 implementation - 2026-12-06
 
-**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: COMPLETE / LIVE ACCEPTED. Stage 5 Git and development workflows: IN PROGRESS / 13 TOOLS IMPLEMENTED LOCALLY. Stage 6 installation and operations: PLANNED. Stage 7 desktop input automation: OWNER-REQUESTED FUTURE STAGE.**
+**Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: LIVE ACCEPTED / SERVICE TRANSITION EDGE PENDING. Stage 5 Git and development workflows: IN PROGRESS / 13 TOOLS IMPLEMENTED LOCALLY. Stage 6 installation and operations: PLANNED. Stage 7 desktop input automation: OWNER-REQUESTED FUTURE STAGE.**
 
 - Added five dedicated tools: `process_list`, `process_details`, `process_start`, `process_wait`, `process_terminate`.
 - Process identity uses PID plus Windows creation time. Inventory is bounded to 200 entries and omits command lines. Details expose executable path, working-set memory and CPU time.
@@ -688,7 +688,7 @@ The target separates the reusable core from Windows platform adapters, MCP Host/
 
 ## Current execution update - 2026-12-06
 
-**Stage 4: COMPLETE / LIVE ACCEPTED.** All 13 resource tools are visible in the refreshed ChatGPT registry and were invoked through the Secure MCP Tunnel. PowerShell child-process stdout now explicitly uses UTF-8. Live network-interface names, Russian service display names and Russian Windows system strings round-trip correctly. Process, User and Machine environment variables each passed temporary set/get/delete checks with final absence confirmed. Secret-like variable redaction passed. Service details and a no-op start on an already-running service passed; protected-service rejection returned the stable PROTECTED_SERVICE code. No service state, network setting, disk layout or persistent environment value was changed. Stop/restart transitions were not exercised against a real Windows service.
+**Stage 4: LIVE ACCEPTED WITH ONE CONTROL EDGE PENDING.** All 13 resource tools are visible in the refreshed ChatGPT registry and were invoked through the Secure MCP Tunnel. PowerShell child-process stdout now explicitly uses UTF-8. Live network-interface names, Russian service display names and Russian Windows system strings round-trip correctly. Process, User and Machine environment variables each passed temporary set/get/delete checks with final absence confirmed. Secret-like variable redaction passed. Service details and a no-op start on an already-running service passed; protected-service rejection returned the stable PROTECTED_SERVICE code. No service state, network setting, disk layout or persistent environment value was changed. Real service Stop/Restart transitions remain pending until a disposable service fixture can be used safely.
 
 **Stage 5: IN PROGRESS.** Thirteen local tools cover Git status/diff/history/branches/explicit staging/commits and Node.js/npm/tool discovery plus allowlisted package-script execution. Contract: docs/specifications/STAGE5_DEVELOPMENT_WORKFLOWS.md.
 
