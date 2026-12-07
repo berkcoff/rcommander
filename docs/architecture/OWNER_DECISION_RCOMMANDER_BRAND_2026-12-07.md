@@ -37,6 +37,11 @@ The public name of the ChatGPT plugin/app and the local AI platform is RCommande
 - Do not publish the npm package.
 - The ChatGPT app/connector display label is managed in ChatGPT's UI. Local MCP server metadata can be renamed here; if the existing connection retains its old UI label, the owner must refresh or recreate that connection in ChatGPT.
 
+
+## Implementation note — 2026-12-07
+
+On the owner environment, Windows returned EPERM when the legacy data-root directory rename was attempted. The implementation now attempts the atomic rename first and falls back only for EPERM, EACCES or EBUSY: Robocopy copies the validated tree into a new protected RCommander root, ACLs are reapplied and verified on all entries, and the complete directory/file manifest plus every file's SHA-256 are compared. The old ZoneMCP root is retained untouched as a rollback backup; the fallback never deletes the source.
+
 ## Acceptance
 
 The rename is complete only after typecheck, full tests, production build, MCP stdio smoke, new CLI diagnostics, storage migration verification, Tunnel Client doctor/status, MCP tool discovery and representative live calls succeed. Existing user data and the pre-existing uncommitted/untracked repository artifacts must remain intact.

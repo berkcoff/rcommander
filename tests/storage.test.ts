@@ -3,7 +3,7 @@ import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
 import { JOURNAL_VERSION, MANAGED_STORAGE_DIRECTORIES, SetupJournalSchema, StorageError, type SetupJournal, type UserDataLocation } from '../src/storage/contracts.js';
-import { initializeUserStorageAt, inspectUserStorageAt, loadSetupJournalAt, persistSetupJournalAt } from '../src/storage/journal.js';
+import { initializeUserStorageAt, inspectUserStorageAt, loadSetupJournalAt, persistSetupJournalAt, setLegacyRootRenameForTests } from '../src/storage/journal.js';
 import { assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from '../src/storage/windows.js';
 
 const temporaryRoots: string[] = [];
@@ -14,6 +14,7 @@ async function createLocation(): Promise<UserDataLocation> {
   return { root: path.join(parent, 'RCommander'), localAppData: parent, userSid: identity.userSid };
 }
 afterEach(async () => {
+  setLegacyRootRenameForTests(undefined);
   for (const root of temporaryRoots.splice(0)) await rm(root, { recursive: true, force: true });
 });
 
@@ -79,6 +80,29 @@ describe.runIf(process.platform === 'win32')('protected Windows storage integrat
     expect(await readFile(path.join(location.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
     await expect(readFile(path.join(legacyLocation.root, 'setup-journal.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   }, 30000);
+
+  it('uses a verified copy fallback when Windows blocks the legacy-root rename and retains the source backup', async () => {
+    const location = await createLocation();
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'ZoneMCP') };
+    const initial = await initializeUserStorageAt(legacyLocation);
+    const config = JSON.stringify({ mcpServers: { serena: { cwd: 'C:\\Users\\evgeny\\rcommander' } } });
+    await writeFile(path.join(legacyLocation.root, 'config', 'mcp.json'), config, 'utf8');
+    setLegacyRootRenameForTests(async () => {
+      const error = new Error('simulated Windows sharing violation') as NodeJS.ErrnoException;
+      error.code = 'EPERM';
+      throw error;
+    });
+
+    const migrated = await initializeUserStorageAt(location);
+    expect(migrated.created).toBe(false);
+    expect(migrated.journal.installationId).toBe(initial.journal.installationId);
+    expect(await readFile(path.join(location.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
+    expect(await readFile(path.join(legacyLocation.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
+    await verifyAcl(location.root, 'directory', location.userSid);
+    await verifyAcl(path.join(location.root, 'config', 'mcp.json'), 'file', location.userSid);
+    expect((await inspectUserStorageAt(location)).state).toBe('READY');
+    expect(await readFile(path.join(legacyLocation.root, 'setup-journal.json'), 'utf8')).toContain(initial.journal.installationId);
+  }, 60000);
 
   it('refuses legacy-root migration while Tunnel Client state exists and preserves the source', async () => {
     const location = await createLocation();

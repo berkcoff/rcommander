@@ -1,6 +1,6 @@
-import { open, lstat, mkdir, readdir, rename, rm, type FileHandle } from 'node:fs/promises';
+import { open, lstat, mkdir, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   JOURNAL_MAX_BYTES,
   JOURNAL_VERSION,
@@ -12,7 +12,7 @@ import {
   type StorageStatus,
   type UserDataLocation
 } from './contracts.js';
-import { applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
+import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, copyManagedDirectoryTreeWithRobocopy, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
 
 const JOURNAL_NAME = 'setup-journal.json';
 const AUDIT_FILE_NAME = 'security-audit.jsonl';
@@ -25,6 +25,13 @@ const TEMP_PREFIX = 'setup-journal.';
 const KNOWN_FILES = new Set([JOURNAL_NAME, ...AUDIT_OWNED_FILES, 'security-config.json', 'host-rendezvous.json', 'host-stop.request']);
 const KNOWN_LOCKS = new Set([LOCK_NAME, 'security-config.lock', `${AUDIT_FILE_NAME}.lock`]);
 const KNOWN_DIRECTORIES = new Set<string>(MANAGED_STORAGE_DIRECTORIES);
+
+let renameLegacyRoot: typeof rename = rename;
+
+/** @internal Test-only seam for exercising the Windows copy fallback. */
+export function setLegacyRootRenameForTests(implementation?: typeof rename): void {
+  renameLegacyRoot = implementation ?? rename;
+}
 
 function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT';
@@ -263,6 +270,75 @@ export async function initializeUserStorage(): Promise<{ root: string; journal: 
   return initializeUserStorageAt(await getLocation());
 }
 
+type LegacyTreeEntry =
+  | { kind: 'directory'; relativePath: string }
+  | { kind: 'file'; relativePath: string; size: number; sha256: string };
+
+async function collectLegacyTree(root: string): Promise<{
+  manifest: LegacyTreeEntry[];
+  aclTargets: { path: string; kind: 'directory' | 'file' }[];
+}> {
+  const manifest: LegacyTreeEntry[] = [];
+  const aclTargets: { path: string; kind: 'directory' | 'file' }[] = [{ path: root, kind: 'directory' }];
+  const visit = async (directory: string): Promise<void> => {
+    for (const entry of await readdir(directory)) {
+      const fullPath = path.win32.join(directory, entry);
+      const info = await lstat(fullPath);
+      if (info.isSymbolicLink()) throw new StorageError('STORAGE_REPARSE_POINT', 'A reparse point was found in the legacy data tree; the source was preserved.');
+      const relativePath = path.win32.relative(root, fullPath);
+      if (info.isDirectory()) {
+        manifest.push({ kind: 'directory', relativePath });
+        aclTargets.push({ path: fullPath, kind: 'directory' });
+        await visit(fullPath);
+      } else if (info.isFile()) {
+        const contents = await readFile(fullPath);
+        manifest.push({
+          kind: 'file',
+          relativePath,
+          size: info.size,
+          sha256: createHash('sha256').update(contents).digest('hex')
+        });
+        aclTargets.push({ path: fullPath, kind: 'file' });
+      } else {
+        throw new StorageError('STORAGE_DIRECTORY_ENTRY_UNSAFE', 'The legacy data tree contains an unsupported filesystem entry; the source was preserved.');
+      }
+    }
+  };
+  await visit(root);
+  manifest.sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+  return { manifest, aclTargets };
+}
+
+async function copyLegacyUserDataRoot(legacyRoot: string, location: UserDataLocation): Promise<void> {
+  let destinationCreated = false;
+  try {
+    await mkdir(location.root);
+    destinationCreated = true;
+    await applyAndVerifyAcl(location.root, 'directory', location.userSid);
+    await copyManagedDirectoryTreeWithRobocopy(legacyRoot, location.root);
+    await assertNoReparsePoints(location.root);
+    await verifyManagedDirectoryContents(location.root);
+
+    const [sourceTree, destinationTree] = await Promise.all([
+      collectLegacyTree(legacyRoot),
+      collectLegacyTree(location.root)
+    ]);
+    if (JSON.stringify(sourceTree.manifest) !== JSON.stringify(destinationTree.manifest)) {
+      throw new StorageError('STORAGE_LEGACY_COPY_VERIFY_FAILED', 'The copied RCommander data tree does not match the legacy source; the source was preserved.');
+    }
+
+    for (let index = 0; index < destinationTree.aclTargets.length; index += 64) {
+      await applyAndVerifyAcls(destinationTree.aclTargets.slice(index, index + 64), location.userSid);
+    }
+    for (let index = 0; index < destinationTree.aclTargets.length; index += 64) {
+      await verifyAcls(destinationTree.aclTargets.slice(index, index + 64), location.userSid);
+    }
+  } catch (error) {
+    if (destinationCreated) await rm(location.root, { recursive: true, force: true }).catch(() => undefined);
+    throw error;
+  }
+}
+
 async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<boolean> {
   const legacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
   if (path.win32.normalize(legacyRoot).toLowerCase() === path.win32.normalize(location.root).toLowerCase()) return false;
@@ -299,9 +375,22 @@ async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<bo
     directories.push({ path: directory, kind: 'directory' });
   }
   await verifyAcls(directories, location.userSid);
-  try { await rename(legacyRoot, location.root); }
-  catch { throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', 'The previous ZoneMCP data root could not be moved atomically; all original data was preserved.'); }
-  return true;
+  try {
+    await renameLegacyRoot(legacyRoot, location.root);
+    return true;
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') {
+      throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', 'The previous ZoneMCP data root could not be moved atomically; all original data was preserved.');
+    }
+    try {
+      await copyLegacyUserDataRoot(legacyRoot, location);
+      return true;
+    } catch (copyError) {
+      const detail = copyError instanceof Error ? copyError.message : 'Unknown copy verification failure.';
+      throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', `Atomic rename was blocked and the verified copy fallback failed: ${detail} The original ZoneMCP data remains intact at ${legacyRoot}.`);
+    }
+  }
 }
 
 export async function initializeUserStorageAt(location: UserDataLocation): Promise<{ root: string; journal: SetupJournal; created: boolean }> {

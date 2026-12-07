@@ -777,4 +777,7 @@ Existing %LOCALAPPDATA%\ZoneMCP data must be preserved and migrated atomically t
 
 Persisted tunnel identifiers zone-mcp-local.yaml, zone-mcp-install-manifest.json and ZoneMCP-OpenAI-Tunnel-RuntimeKey remain compatibility identifiers until a separate safe profile/credential migration is implemented. Cursor import/export remains excluded; no new capabilities, services, scheduled tasks, startup persistence, privilege escalation or npm publication are authorized. Zone Stalker is unaffected.
 
+
+Implementation update (2026-12-07): Windows returned EPERM for the atomic legacy-root rename on the owner environment. The implementation now falls back only on EPERM/EACCES/EBUSY to a Robocopy copy into a new protected RCommander root, reapplies and verifies ACLs on all entries, verifies the complete path/content SHA-256 manifest, and retains the old ZoneMCP root untouched as a rollback backup. No source deletion occurs.
+
 Binding record: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-12-07.md.

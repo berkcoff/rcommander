@@ -210,6 +210,31 @@ async function runPowerShell(script: string, extraEnvironment: NodeJS.ProcessEnv
   }
 }
 
+export async function copyManagedDirectoryTreeWithRobocopy(source: string, destination: string): Promise<void> {
+  const systemRoot = process.env.SystemRoot;
+  if (systemRoot === undefined || !path.win32.isAbsolute(systemRoot) || /^\\\\/.test(systemRoot)) {
+    throw new StorageError('STORAGE_PLATFORM_INVALID', 'Windows system directory could not be verified for the legacy data copy.');
+  }
+  const executable = path.win32.join(systemRoot, 'System32', 'robocopy.exe');
+  try {
+    const binary = await lstat(executable);
+    if (!binary.isFile() || binary.isSymbolicLink()) throw new Error('binary type');
+    await execFileAsync(executable, [
+      source, destination, '/E', '/COPY:DAT', '/DCOPY:DAT', '/R:0', '/W:0', '/XJ',
+      '/NP', '/NFL', '/NDL', '/NJH', '/NJS'
+    ], {
+      windowsHide: true,
+      timeout: 120000,
+      maxBuffer: 1024 * 1024,
+      encoding: 'utf8'
+    });
+  } catch (error) {
+    const exitCode = (error as NodeJS.ErrnoException).code;
+    if (typeof exitCode === 'number' && exitCode >= 0 && exitCode < 8) return;
+    throw new StorageError('STORAGE_LEGACY_COPY_FAILED', 'Windows could not copy the legacy data tree; the original data remains in place.');
+  }
+}
+
 export async function assertNoReparsePoints(targetPath: string): Promise<void> {
   const parsed = path.win32.parse(targetPath);
   if (!parsed.root || !path.win32.isAbsolute(targetPath) || /^\\\\/.test(targetPath) || /^\\\\\?\\/.test(targetPath)) {

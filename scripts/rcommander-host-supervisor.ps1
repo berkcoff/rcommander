@@ -8,6 +8,15 @@ param(
     [int]$Port = 0
 )
 $ErrorActionPreference = 'Stop'
+# These scripts run under Windows PowerShell 5.1. Do not inherit PowerShell 7
+# module directories: their same-named security module can shadow the 5.1
+# module and break ACL inspection (for example, Get-Acl auto-loading).
+$windowsPowerShellModulePaths = @(
+    (Join-Path $env:USERPROFILE 'Documents\WindowsPowerShell\Modules'),
+    (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'),
+    (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\Modules')
+) | Where-Object { Test-Path -LiteralPath $_ }
+$env:PSModulePath = $windowsPowerShellModulePaths -join ';'
 Set-Location -LiteralPath $PSScriptRoot
 Add-Type -Path (Join-Path $PSScriptRoot 'RCommanderSupervisorNative.cs')
 

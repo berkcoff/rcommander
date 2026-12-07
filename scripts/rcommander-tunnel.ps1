@@ -6,6 +6,15 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# These scripts run under Windows PowerShell 5.1. Do not inherit PowerShell 7
+# module directories: their same-named security module can shadow the 5.1
+# module and break ACL inspection (for example, Get-Acl auto-loading).
+$windowsPowerShellModulePaths = @(
+    (Join-Path $env:USERPROFILE 'Documents\WindowsPowerShell\Modules'),
+    (Join-Path $env:ProgramFiles 'WindowsPowerShell\Modules'),
+    (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\Modules')
+) | Where-Object { Test-Path -LiteralPath $_ }
+$env:PSModulePath = $windowsPowerShellModulePaths -join ';'
 $root = Join-Path $env:LOCALAPPDATA 'RCommander'
 $stateDirectory = Join-Path $root 'state'
 $logDirectory = Join-Path $root 'logs'
@@ -248,14 +257,34 @@ function Assert-Profile {
         $updatedText = $text.Replace($commandLines[0], $updatedCommandLine)
         $tempPath = $profilePath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
         $backupPath = $profilePath + '.' + [guid]::NewGuid().ToString('N') + '.bak'
-        $originalAcl = Get-Acl -LiteralPath $profilePath
-        $expectedSddl = $originalAcl.Sddl
+        $originalAcl = [System.IO.File]::GetAccessControl($profilePath)
+        $sections = [System.Security.AccessControl.AccessControlSections]::Owner -bor [System.Security.AccessControl.AccessControlSections]::Group -bor [System.Security.AccessControl.AccessControlSections]::Access
+        $expectedSddl = $originalAcl.GetSecurityDescriptorSddlForm($sections)
+        $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+        $originalOwner = $originalAcl.GetOwner([System.Security.Principal.SecurityIdentifier])
+        if ($originalOwner.Value -ne $userSid.Value) {
+            throw 'Tunnel profile owner does not match the current Windows account; the profile was not changed.'
+        }
+        $profileAcl = [System.Security.AccessControl.FileSecurity]::new()
+        $profileAcl.SetAccessRuleProtection($true, $false)
+        $profileAcl.SetOwner($userSid)
+        $profileAcl.SetGroup($originalAcl.GetGroup([System.Security.Principal.SecurityIdentifier]))
+        $fullControl = [System.Security.AccessControl.FileSystemRights]::FullControl
+        foreach ($sid in @(
+            $userSid,
+            [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18'),
+            [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
+        )) {
+            $rule = [System.Security.AccessControl.FileSystemAccessRule]::new($sid, $fullControl, [System.Security.AccessControl.AccessControlType]::Allow)
+            $profileAcl.AddAccessRule($rule)
+        }
         try {
             [IO.File]::WriteAllText($tempPath, $updatedText, [Text.UTF8Encoding]::new($false))
-            Set-Acl -LiteralPath $tempPath -AclObject $originalAcl
+            [System.IO.File]::SetAccessControl($tempPath, $profileAcl)
             Assert-ManagedPath $tempPath 'file'
             [IO.File]::Replace($tempPath, $profilePath, $backupPath)
-            $actualSddl = (Get-Acl -LiteralPath $profilePath).Sddl
+            $actualAcl = [System.IO.File]::GetAccessControl($profilePath)
+            $actualSddl = $actualAcl.GetSecurityDescriptorSddlForm($sections)
             if ($actualSddl -ne $expectedSddl) {
                 [IO.File]::Replace($backupPath, $profilePath, $null)
                 throw 'Tunnel profile ACL changed during the RCommander entrypoint migration; the original profile was restored.'
