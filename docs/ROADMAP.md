@@ -71,7 +71,8 @@ The official tunnel-client supports Windows release bundles and local MCP over s
 Binding record: `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
 
 ---
-# Zone MCP Roadmap and Delivery Gates
+# RCommander Roadmap and Delivery Gates
+> Current product name: **RCommander**. **Zone MCP** is the former brand; dated decisions, audits and historical execution records retain their original wording for traceability.
 
 ## Current architecture and execution baseline ? 2026-12-06
 
