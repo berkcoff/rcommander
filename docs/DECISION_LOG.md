@@ -794,3 +794,24 @@ The parent UserProfile ACL must be protected and contain exactly three full-cont
 Release gate: focused/full tests, build, smoke test, real migration, hash/ACL verification, Tunnel Client restart and live ChatGPT App verification must pass before raising the package version to 0.3.0 or publishing.
 
 Binding record: docs/architecture/OWNER_DECISION_RCOMMANDER_STORAGE_ROOT_2026-12-07.md.
+
+
+## ZM-023 - MCP Bridge and Go tunnel-client catalog synchronization - 2026-12-07
+
+**STATUS: OWNER_APPROVED ARCHITECTURAL DIRECTION; TECHNICAL CONTRACT DOCUMENTED; PRODUCTION IMPLEMENTATION NOT AUTHORIZED.**
+
+The owner approves the architecture direction of a Node.js / TypeScript MCP Bridge based on the existing RCommander MCP Manager, together with a separate correction to the Go tunnel-client's actual working stdio session.
+
+Binding architecture:
+- Bridge is a distinct logical subsystem responsible for upstream MCP connections, subscriptions, complete catalog snapshots, aggregation and tool-call routing.
+- RCommander Host remains the canonical configuration and lifecycle owner and remains the MCP Server connected to OpenAI Secure MCP Tunnel.
+- The production tunnel-client connects to Host over stdio. If Bridge is extracted into a separate process, Host remains between tunnel-client and Bridge: Host connects to Bridge as an MCP client, mirrors the Bridge catalog into its own MCP Server, and publishes Host-side tools/list_changed.
+- There are two distinct subscription hops: upstream MCP servers -> Bridge, and Host -> Go tunnel-client.
+- Go tunnel-client must subscribe on the actual working stdio session, support concurrent ordinary requests and subscription lifecycle, refresh the complete Host tools/list catalog, and propagate catalog changes using the verified downstream tunnel mechanism.
+- The existing src/mcp-manager.ts is the starting point. Do not create a parallel independent MCP Manager or a second mcp.json configuration writer.
+- Node.js / TypeScript is the approved Bridge technology.
+- A separate Bridge OS process is conditional on demonstrated isolation, independent lifecycle, multiple-consumer, reuse or operational/security requirements. It is not required merely to implement subscriptions.
+
+The implementation contract, component boundaries, data models, sequencing, failure semantics, test matrix and open source-verification gates are recorded in docs/architecture/ADR_MCP_BRIDGE_AND_GO_TUNNEL_CLIENT_2026-12-07.md.
+
+This decision authorizes architecture and documentation only. It does not authorize production source/test/dependency changes, runtime configuration changes, process restarts, deployment or publication. The exact downstream tunnel catalog-publication mechanism remains a mandatory source/integration verification gate; no claim of remote live catalog refresh is made until proven.
