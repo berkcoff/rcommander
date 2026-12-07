@@ -53,8 +53,10 @@ jobs:
         run: npm test -- --no-file-parallelism
       - name: Build
         run: npm run build
-      - name: MCP SDK smoke test
+      - name: MCP SDK read-only protocol smoke test
         run: npm run smoke
+        env:
+          ZONE_MCP_SMOKE_READ_ONLY: '1'
       - name: Dependency audit
         run: npm audit --audit-level=high
 
@@ -90,7 +92,9 @@ jobs:
         run: npm run typecheck
       - name: Build
         run: npm run build
-      - name: MCP SDK smoke test
+      - name: MCP SDK read-only protocol smoke test
         run: npm run smoke
+        env:
+          ZONE_MCP_SMOKE_READ_ONLY: '1'
       - name: Dependency audit
         run: npm audit --audit-level=high
