@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 const serverPath = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
-const client = new Client({ name: 'zone-mcp-smoke-client', version: '0.2.0' });
+const client = new Client({ name: 'rcommander-smoke-client', version: '0.2.0' });
 const transport = new StdioClientTransport({ command: process.execPath, args: [serverPath] });
 function textOf(result: any, name: string): string {
   if (result.isError) throw new Error(name + ' returned isError: ' + JSON.stringify(result.content));
@@ -37,7 +37,7 @@ try {
 
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
-  if (status.status !== 'ok' || status.service !== 'zone-mcp' || status.version !== '0.2.0') throw new Error('system_info returned an invalid status.');
+  if (status.status !== 'ok' || status.service !== 'rcommander' || status.version !== '0.2.0') throw new Error('system_info returned an invalid status.');
   for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'desktop', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
   console.log('[PASS] system_info: status, service, version and declared capabilities');
 
@@ -62,8 +62,8 @@ try {
   if (!search.matches?.some((entry: any) => entry.path.toLowerCase().includes('package.json'))) throw new Error('fs_search did not find package.json.');
   console.log('[PASS] fs_list: project entry metadata; fs_search: recursive filename match');
 
-  const ps = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: "Write-Output 'zone-mcp-powershell-ok'; $PSVersionTable.PSVersion.ToString()" } }), 'powershell_execute');
-  if (ps.exitCode !== 0 || !ps.stdout.includes('zone-mcp-powershell-ok') || ps.timedOut !== false || ps.truncated !== false) throw new Error('PowerShell success response invalid: ' + JSON.stringify(ps));
+  const ps = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: "Write-Output 'rcommander-powershell-ok'; $PSVersionTable.PSVersion.ToString()" } }), 'powershell_execute');
+  if (ps.exitCode !== 0 || !ps.stdout.includes('rcommander-powershell-ok') || ps.timedOut !== false || ps.truncated !== false) throw new Error('PowerShell success response invalid: ' + JSON.stringify(ps));
   const psFailure = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: 'exit 7' } }), 'powershell_execute(exit 7)');
   if (psFailure.exitCode !== 7) throw new Error('PowerShell non-zero exit code was not preserved.');
   console.log('[PASS] powershell_execute: stdout/version command and non-zero exit-code propagation');
@@ -145,7 +145,7 @@ try {
   const protectedChocolatey = await client.callTool({ name: 'choco_package_uninstall', arguments: { packageId: 'chocolatey' } });
   if (!protectedChocolatey.isError) throw new Error('choco_package_uninstall did not protect Chocolatey.');
   console.log('[PASS] package mutation guards: reject npm flags/global path ambiguity and protect active Node/Chocolatey packages.');
-  if (process.env.ZONE_MCP_SMOKE_READ_ONLY !== '1') {
+  if (process.env.RCOMMANDER_SMOKE_READ_ONLY !== '1') {
   const fixturePath = join(root, 'tests', 'fixtures', 'stdio-echo-server.mjs');
   const managerId = 'smoke-' + randomUUID().slice(0, 8);
   let managerConfigured = false;
@@ -207,13 +207,13 @@ try {
     console.log('[SKIP] protected-storage CRUD and adapter rendering: CI smoke is read-only because GitHub-hosted Windows ACL/WMI latency is nondeterministic; full CRUD/rendering is covered by the complete local regression and integration tests.');
   }
 
-  const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'ZoneMcpHost', action: 'stop' } });
-  if (!protectedService.isError) throw new Error('service_control did not protect the Zone MCP service name.');
-  console.log('[PASS] service_control: protects Zone MCP service identity');
+  const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'RCommanderHost', action: 'stop' } });
+  if (!protectedService.isError) throw new Error('service_control did not protect the RCommander service name.');
+  console.log('[PASS] service_control: protects RCommander service identity');
   if (headlessCi) {
     console.log('[SKIP] process-scope environment mutation round trip: GitHub-hosted runner PowerShell latency is nondeterministic; mutation behavior is covered by unit and interactive-host acceptance.');
   } else {
-    const markerName = 'ZONE_MCP_SMOKE_MARKER';
+    const markerName = 'RCOMMANDER_SMOKE_MARKER';
     try {
       const setEnv = jsonOf(await client.callTool({ name: 'environment_set', arguments: { scope: 'process', name: markerName, value: 'smoke-value' } }), 'environment_set');
       if (setEnv.changed !== true || setEnv.name !== markerName) throw new Error('environment_set did not confirm the exact process variable.');
@@ -232,12 +232,12 @@ try {
 
 
 
-  const fixture = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-acceptance-'));
+  const fixture = await mkdtemp(path.join(os.tmpdir(), 'rcommander-acceptance-'));
   try {
     const original = path.join(fixture, 'original.txt');
     const moved = path.join(fixture, 'moved.txt');
     const nested = path.join(fixture, 'nested');
-    const content = 'Zone MCP filesystem acceptance: UTF-8 ✓';
+    const content = 'RCommander filesystem acceptance: UTF-8 ✓';
     const bytes = Buffer.byteLength(content, 'utf8');
     const expectedHash = createHash('sha256').update(content, 'utf8').digest('hex');
 

@@ -4,7 +4,7 @@
 
 ## Purpose and boundary
 
-Provide typed, request-scoped access to the current user's interactive Windows desktop from the Zone MCP Host. The Host must run in a non-zero interactive session and on the ordinary `Default` input desktop. If the session is disconnected, locked, switched to Winlogon/UAC secure desktop, or otherwise unavailable, calls fail closed with `DESKTOP_NOT_INTERACTIVE`. The adapter never attempts to switch desktops or bypass Windows security.
+Provide typed, request-scoped access to the current user's interactive Windows desktop from the RCommander Host. The Host must run in a non-zero interactive session and on the ordinary `Default` input desktop. If the session is disconnected, locked, switched to Winlogon/UAC secure desktop, or otherwise unavailable, calls fail closed with `DESKTOP_NOT_INTERACTIVE`. The adapter never attempts to switch desktops or bypass Windows security.
 
 All calls execute under the Host account and token. Windows ACL/UAC and foreground-window restrictions remain authoritative. No service, scheduled task, startup persistence, background agent, keyboard hook, keylogger, screen polling or durable input queue is permitted.
 

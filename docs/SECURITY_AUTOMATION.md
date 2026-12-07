@@ -1,6 +1,6 @@
 # GitHub security automation
 
-Repository: https://github.com/berkcoff/zone-mcp (public).
+Repository: https://github.com/berkcoff/rcommander (public).
 
 ## Workflows
 

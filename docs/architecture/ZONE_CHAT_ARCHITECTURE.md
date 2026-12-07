@@ -1,12 +1,14 @@
 # Zone Chat — Local AI Conversation Architecture
 
+> Current parent platform name: RCommander. Zone Chat remains the name of this planned chat feature/workstream; historical Zone MCP references identify the previous platform brand.
+
 **Status:** OWNER-APPROVED ARCHITECTURAL DIRECTION / DOCUMENTATION ONLY.  
 **Implementation status:** NOT STARTED / NOT AUTHORIZED.  
 **Date:** 2026-12-06
 
 ## 1. Purpose
 
-Zone Chat is a proposed local user-facing AI conversation capability within the Zone MCP ecosystem. It allows a user to enter prompts and receive model responses directly on the Windows PC, without using the ChatGPT web UI for every interaction.
+Zone Chat is a proposed local user-facing AI conversation capability within the RCommander ecosystem. It allows a user to enter prompts and receive model responses directly on the Windows PC, without using the ChatGPT web UI for every interaction.
 
 The approved direction is a hybrid product with two clients sharing one conversation core:
 
@@ -26,7 +28,7 @@ Zone Chat is an additional product capability. It does not replace the MCP Host,
 - Shared conversation/session core.
 - OpenAI API integration through documented APIs.
 - Provider abstraction so other compatible providers can be assessed later.
-- MCP tool orchestration through Zone MCP.
+- MCP tool orchestration through RCommander.
 - Persistent local conversation history.
 - Context-window monitoring and automatic/manual conversation compaction.
 - Recovery, cancellation, streaming output and clear operation state.
@@ -37,7 +39,7 @@ Zone Chat is an additional product capability. It does not replace the MCP Host,
 - Reusing a ChatGPT Free/Plus/Pro subscription as API billing or as an undocumented authentication mechanism for a third-party desktop client.
 - Browser automation, private ChatGPT endpoints, cookie/session extraction, request interception or reverse-engineered interfaces.
 - Replacing the existing ChatGPT UI integration.
-- Changing the currently approved Zone MCP execution order or adding Zone Chat to an active implementation stage.
+- Changing the currently approved RCommander execution order or adding Zone Chat to an active implementation stage.
 - Production code, tests, dependencies, package metadata, runtime configuration, deployment, npm publication or live Host/Tunnel changes under this documentation-only authorization.
 - Selecting Electron versus Tauri before a separate technical comparison.
 - Treating a provider's opaque compaction payload as a human-readable summary or as the canonical local transcript.
@@ -58,7 +60,7 @@ Conceptual components:
 5. **AI Provider Adapter**
    - Normalizes model discovery/configuration, requests, streaming events, usage, errors, cancellation and provider-specific context capabilities.
 6. **Tool Orchestrator**
-   - Coordinates model tool calls with the Zone MCP Host / MCP Server Manager and returns bounded tool results to the model.
+   - Coordinates model tool calls with the RCommander Host / MCP Server Manager and returns bounded tool results to the model.
 7. **Conversation Store**
    - Persists the canonical local transcript, conversation metadata, semantic summaries and provider continuation state.
 8. **Credential Adapter**
@@ -83,15 +85,15 @@ PowerShell Client                 Windows Desktop Client
         |              |
         +------- Tool Orchestrator
                        |
-               Zone MCP Host /
+               RCommander Host /
                MCP Server Manager
                        |
               Local Windows PC
 ```
 
-The existing Zone MCP Host remains the execution boundary for local-PC tools. Zone Chat must not implement a parallel filesystem/process/PowerShell execution system merely for the chat UI. Tool calls must use the supported MCP path and existing Host semantics.
+The existing RCommander Host remains the execution boundary for local-PC tools. Zone Chat must not implement a parallel filesystem/process/PowerShell execution system merely for the chat UI. Tool calls must use the supported MCP path and existing Host semantics.
 
-The precise connection between an API-driven Zone Chat session and the local Zone MCP Host through Secure MCP Tunnel requires a dedicated compatibility/credential/transport validation before implementation. The currently verified ChatGPT connector path must not be assumed to prove the API-client path automatically.
+The precise connection between an API-driven Zone Chat session and the local RCommander Host through Secure MCP Tunnel requires a dedicated compatibility/credential/transport validation before implementation. The currently verified ChatGPT connector path must not be assumed to prove the API-client path automatically.
 
 ## 4. Provider and account model
 
@@ -111,7 +113,7 @@ The Responses API and Conversations API are API products. API usage is billed se
 
 ### ChatGPT product UI
 
-The existing ChatGPT custom MCP / Secure MCP Tunnel integration remains a separate supported route: ChatGPT is the user-facing model client and Zone MCP provides local tools.
+The existing ChatGPT custom MCP / Secure MCP Tunnel integration remains a separate supported route: ChatGPT is the user-facing model client and RCommander provides local tools.
 
 There is no documented general-purpose mechanism in the reviewed OpenAI API documentation to embed the user's existing ChatGPT subscription session into an arbitrary local chat client. Zone Chat must not depend on private browser endpoints, cookies or reverse-engineered authentication.
 
@@ -134,9 +136,9 @@ Unsupported capabilities must be reported explicitly rather than simulated as if
 
 ## 5. Conversation and local persistence model
 
-The canonical transcript is owned by Zone Chat and stored locally under the existing Zone MCP per-user data root, provisionally:
+The canonical transcript is owned by Zone Chat and stored locally under the existing RCommander per-user data root, provisionally:
 
-`%LOCALAPPDATA%\ZoneMCP\conversations\`
+`%LOCALAPPDATA%\RCommander\conversations\`
 
 This is a proposed location, not an implemented directory or finalized storage schema.
 
@@ -258,14 +260,14 @@ Automatic compaction must not silently summarize away an active user request or 
 
 ## 9. Tool orchestration and MCP integration
 
-- The model may request MCP tools; Zone Chat's Tool Orchestrator maps those requests to the configured Zone MCP Host / MCP Server Manager.
+- The model may request MCP tools; Zone Chat's Tool Orchestrator maps those requests to the configured RCommander Host / MCP Server Manager.
 - MCP tool definitions and results consume context tokens and must be included in context accounting.
 - Large tool outputs should be bounded and, where appropriate, written to local artifacts with a concise excerpt and durable reference rather than copied wholesale into every later turn.
 - The model must receive the result of a tool call before the turn is treated as complete.
 - Tool calls must retain their call identifiers and ordering according to the provider protocol.
-- Do not automatically replay mutating tool calls after timeout, disconnect or ambiguous completion. Respect the existing Zone MCP `OUTCOME_UNKNOWN`, cancellation and reconciliation semantics.
-- Do not create a second tool permission system, local Allow/Deny prompts or a parallel execution path. The current Zone MCP owner-approved trust boundary and Windows process-account permissions remain authoritative.
-- The API client's ability to connect to the local Zone MCP Host through Secure MCP Tunnel, including supported transport, endpoint configuration, authentication and lifecycle, is a mandatory research/verification gate before implementation.
+- Do not automatically replay mutating tool calls after timeout, disconnect or ambiguous completion. Respect the existing RCommander `OUTCOME_UNKNOWN`, cancellation and reconciliation semantics.
+- Do not create a second tool permission system, local Allow/Deny prompts or a parallel execution path. The current RCommander owner-approved trust boundary and Windows process-account permissions remain authoritative.
+- The API client's ability to connect to the local RCommander Host through Secure MCP Tunnel, including supported transport, endpoint configuration, authentication and lifecycle, is a mandatory research/verification gate before implementation.
 
 ## 10. Client UX
 
@@ -317,7 +319,7 @@ Electron versus Tauri remains OPEN. Select only after comparing Windows integrat
 
 ## 12. Proposed delivery decomposition (not scheduled)
 
-This is a future work breakdown, not a change to the approved Zone MCP roadmap or execution order.
+This is a future work breakdown, not a change to the approved RCommander roadmap or execution order.
 
 1. **Research and architecture closure:** API/provider capabilities, API-to-MCP tunnel compatibility, credentials, data retention and compaction behavior.
 2. **Conversation Core specification:** local transcript schema, session lifecycle, context assembly, provider interface and error model.
@@ -493,7 +495,7 @@ These criteria are architectural requirements for future acceptance, not tests r
 
 The owner approves a user-operated recovery workflow for an existing conversation in the official ChatGPT product when ChatGPT indicates that the conversation has reached its context limit and the user can no longer send another message in that conversation.
 
-This is an external recovery workflow, not an integration that controls the official ChatGPT UI. Zone MCP / Zone Chat must not claim that it can detect, intercept or programmatically receive the official ChatGPT context-limit notice, inspect hidden ChatGPT context, or continue/compact the blocked official ChatGPT conversation in place. No undocumented browser automation, cookie/session extraction, request interception or reverse-engineered ChatGPT endpoints may be used.
+This is an external recovery workflow, not an integration that controls the official ChatGPT UI. RCommander / Zone Chat must not claim that it can detect, intercept or programmatically receive the official ChatGPT context-limit notice, inspect hidden ChatGPT context, or continue/compact the blocked official ChatGPT conversation in place. No undocumented browser automation, cookie/session extraction, request interception or reverse-engineered ChatGPT endpoints may be used.
 
 The recovery workflow deliberately places the required preservation actions on the user.
 
@@ -516,7 +518,7 @@ The original official ChatGPT conversation remains separate. Zone Chat cannot gu
 Installation / first-run onboarding must display a dedicated, detailed, actionable notice explaining this limitation and the user's obligations before the user relies on Zone Chat for recovery.
 
 The notice must explain, in plain language:
-- Zone MCP cannot monitor the official ChatGPT UI or automatically detect its context-limit notice.
+- RCommander cannot monitor the official ChatGPT UI or automatically detect its context-limit notice.
 - If ChatGPT blocks further messages, the user must preserve/export the current conversation before opening a new conversation or switching workflows.
 - The user must verify that the saved artifact exists and contains the conversation content they need.
 - The user must then open a new conversation and use Zone Chat's recovery/compaction action to import the saved artifact.

@@ -61,7 +61,7 @@ Final schemas and output contracts are to be recorded in the module specificatio
 ## 5. Acceptance
 
 - Unit tests cover path validation, repo-root verification, output bounds, dirty-worktree protections, no-force branch deletion, explicit staging, commit-from-index-only behavior and npm script allowlisting.
-- Integration tests use disposable temporary Git repositories and package.json fixtures; never use the Zone MCP repository as a destructive test fixture.
+- Integration tests use disposable temporary Git repositories and package.json fixtures; never use the RCommander repository as a destructive test fixture.
 - Live tunnel acceptance lists all new tools and invokes read-only operations against a disposable repository/project.
 - Mutating Git acceptance uses a disposable repository, explicit file paths, a temporary branch and a test commit; it verifies index/worktree preservation and cleanup.
 - Development script acceptance runs harmless fixture scripts and verifies timeout/non-zero-exit behavior.

@@ -1,4 +1,4 @@
-﻿import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -22,9 +22,9 @@ import { createProtectedJsonAt, CONFIG_FILE_NAME } from '../src/storage/secure-j
 
 const roots: string[] = [];
 async function fixture(): Promise<UserDataLocation> {
-  const localAppData = await mkdtemp(path.join(tmpdir(), 'zone-mcp-temp-preserve-'));
+  const localAppData = await mkdtemp(path.join(tmpdir(), 'rcommander-temp-preserve-'));
   roots.push(localAppData);
-  return { root: path.join(localAppData, 'ZoneMCP'), localAppData, userSid: 'S-1-5-21-1-2-3-1001' };
+  return { root: path.join(localAppData, 'RCommander'), localAppData, userSid: 'S-1-5-21-1-2-3-1001' };
 }
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
 

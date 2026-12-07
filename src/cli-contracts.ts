@@ -16,7 +16,7 @@ export interface DiagnosticCheck {
 }
 export interface DiagnosticReport {
   schemaVersion: 1;
-  service: 'zone-mcp';
+  service: 'rcommander';
   version: string;
   generatedAt: string;
   platform: { os: string; architecture: string; nodeVersion: string };

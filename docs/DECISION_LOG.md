@@ -16,6 +16,7 @@
 | ZM-012 | Three local owner-consent modes fully cancelled; capability categories are configured only in ChatGPT plugin settings; local process runs under launching Windows account privileges with ordinary application safeguards | SUPERSEDED / OWNER DECISION 2026-12-05 |
 | ZM-013 | Former OAuth 2.1 Resource Server direction for ChatGPT-to-MCP authentication | HISTORICAL / AUTH FLOW REASSESSMENT REQUIRED (ZM-015) |
 | ZM-014 | Former local Sign in with ChatGPT account-pairing requirement | HISTORICAL / NOT A CURRENT REQUIREMENT UNLESS RE-ESTABLISHED (ZM-015) |
+| ZM-021 | RCommander public ChatGPT app/plugin and local AI platform brand; package, CLI, server, repository and per-user paths migrate to RCommander | OWNER APPROVED 2026-12-07 |
 
 ## ZM-012 Р Р†Р вЂљРІР‚Сњ approved authorization model
 
@@ -764,3 +765,16 @@ Imported visible conversation content cannot restore hidden system/developer ins
 This decision extends ZM-018 and ZM-019. It does not change the approved Zone MCP execution order. Scope remains analysis and documentation only: no production code, tests, dependencies, package/runtime configuration, deployment, Host/Tunnel lifecycle or npm publication changes are authorized.
 
 Binding architecture document: docs/architecture/ZONE_CHAT_ARCHITECTURE.md, Section 16.
+
+
+## ZM-021 — RCommander public brand and technical rename — 2026-12-07
+
+**OWNER APPROVED.** The public ChatGPT app/plugin and local AI platform name is **RCommander**. Exact spelling: one word, uppercase R and C. MCP remains the integration protocol, not the product identity.
+
+Approved technical names: npm package rcommander (private, unpublished), global CLI rcommander, MCP server/service ID rcommander, GitHub repository berkcoff/rcommander, local checkout C:\Users\evgeny\rcommander, data root %LOCALAPPDATA%\RCommander, and launcher %USERPROFILE%\RCommander\Start-RCommander.ps1.
+
+Existing %LOCALAPPDATA%\ZoneMCP data must be preserved and migrated atomically to %LOCALAPPDATA%\RCommander only after stopping the old Host/Tunnel Client and only when ACLs, known directory layout and absence of runtime/lock state are verified. Unknown entries or an existing destination block migration; no merge or deletion is allowed. Preserve setup journal, mcp.json, third-party MCP settings, Tunnel Client binaries/manifests, logs, cache, Prompts and Skills. Remove the old launcher only when it exactly matches the generated template; preserve modified/unrecognized files.
+
+Persisted tunnel identifiers zone-mcp-local.yaml, zone-mcp-install-manifest.json and ZoneMCP-OpenAI-Tunnel-RuntimeKey remain compatibility identifiers until a separate safe profile/credential migration is implemented. Cursor import/export remains excluded; no new capabilities, services, scheduled tasks, startup persistence, privilege escalation or npm publication are authorized. Zone Stalker is unaffected.
+
+Binding record: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-12-07.md.

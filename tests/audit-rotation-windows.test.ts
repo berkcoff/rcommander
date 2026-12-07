@@ -1,4 +1,4 @@
-﻿import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root,
 describe.runIf(process.platform === 'win32')('D5-C Windows ACL integration', () => {
   it('creates protected ACLs on the audit directory, segment and manifest', async () => {
     const identity = await resolveUserDataLocation();
-    const root = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-audit-acl-'));
+    const root = await mkdtemp(path.join(os.tmpdir(), 'rcommander-audit-acl-'));
     roots.push(root);
     const file = path.join(root, 'security-audit.jsonl');
     await new FileAuditWriter(file).append({ toolName: 'security-engine', action: 'read', decision: 'allow', outcome: 'success' });

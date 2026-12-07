@@ -9,7 +9,7 @@ import {
   FileAuditWriter,
   authorizePath,
   evaluatePolicy,
-  parseZoneConfig,
+  parseRCommanderConfig,
   redactText,
   redactValue,
   validateCommandInvocation,
@@ -17,13 +17,13 @@ import {
   type CommandProfile,
   type PathRule,
   type TrustedApprovalChannel,
-  type ZoneConfig
+  type RCommanderConfig
 } from '../src/security/index.js';
 
 const tempDirectories: string[] = [];
 
 async function makeTempDirectory(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-security-'));
+  const directory = await mkdtemp(path.join(os.tmpdir(), 'rcommander-security-'));
   tempDirectories.push(directory);
   return directory;
 }
@@ -32,10 +32,10 @@ afterEach(async () => {
   await Promise.all(tempDirectories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
-function makeConfig(overrides: Partial<ZoneConfig> = {}): ZoneConfig {
-  const base: ZoneConfig = {
+function makeConfig(overrides: Partial<RCommanderConfig> = {}): RCommanderConfig {
+  const base: RCommanderConfig = {
     schemaVersion: 1,
-    server: { name: 'zone-mcp', transport: 'stdio', http: { host: '127.0.0.1', port: 0 } },
+    server: { name: 'rcommander', transport: 'stdio', http: { host: '127.0.0.1', port: 0 } },
     policy: {
       defaultDecision: 'deny',
       profiles: [
@@ -81,22 +81,22 @@ const scope: ApprovalScope = {
 describe('configuration schema', () => {
   it('accepts a strict deny-by-default configuration with empty allowlists', () => {
     const config = makeConfig();
-    const result = parseZoneConfig(config);
+    const result = parseRCommanderConfig(config);
     expect(result.ok).toBe(true);
   });
 
   it('accepts the loopback HTTP transport without changing the deny-by-default policy', () => {
     const config = makeConfig({
-      server: { name: 'zone-mcp', transport: 'http', http: { host: '127.0.0.1', port: 32145 } }
+      server: { name: 'rcommander', transport: 'http', http: { host: '127.0.0.1', port: 32145 } }
     });
-    const result = parseZoneConfig(config);
+    const result = parseRCommanderConfig(config);
     expect(result.ok).toBe(true);
     expect(config.policy.defaultDecision).toBe('deny');
   });
 
   it('rejects attempts to change defaultDecision to allow', () => {
     const config = makeConfig();
-    const result = parseZoneConfig({
+    const result = parseRCommanderConfig({
       ...config,
       policy: { ...config.policy, defaultDecision: 'allow' }
     });
@@ -105,8 +105,8 @@ describe('configuration schema', () => {
 
   it('rejects unknown keys and dangling profile references', () => {
     const config = makeConfig();
-    const unknownKey = parseZoneConfig({ ...config, unexpected: true });
-    const dangling = parseZoneConfig({
+    const unknownKey = parseRCommanderConfig({ ...config, unexpected: true });
+    const dangling = parseRCommanderConfig({
       ...config,
       policy: { ...config.policy, profiles: [{ ...config.policy.profiles[0]!, pathRuleIds: ['missing'] }] }
     });
@@ -199,7 +199,7 @@ describe('filesystem path guard', () => {
     await mkdir(root);
     await mkdir(outside);
     const target = path.join(outside, 'secret.txt');
-    await writeFile(target, 'not for Zone MCP');
+    await writeFile(target, 'not for RCommander');
     const link = path.join(root, 'escape');
     try {
       await (await import('node:fs/promises')).symlink(outside, link, 'junction');
@@ -436,10 +436,10 @@ describe('configuration boundary hardening', () => {
       ...config,
       audit: { ...config.audit, directory: '../outside-logs' }
     };
-    expect(parseZoneConfig(unc).ok).toBe(false);
+    expect(parseRCommanderConfig(unc).ok).toBe(false);
     const reservedRoot = { ...config, policy: { ...config.policy, pathRules: [{ id: 'reserved', root: 'C:\\work\\CON.txt', operations: ['read'] as const }] } };
-    expect(parseZoneConfig(reservedRoot).ok).toBe(false);
-    expect(parseZoneConfig(escapedAudit).ok).toBe(false);
+    expect(parseRCommanderConfig(reservedRoot).ok).toBe(false);
+    expect(parseRCommanderConfig(escapedAudit).ok).toBe(false);
   });
 
   it('keeps system-secret access disabled even when other policy profiles exist', () => {
@@ -451,6 +451,6 @@ describe('configuration boundary hardening', () => {
         secretAccess: { ...config.policy.secretAccess, enabled: true }
       }
     };
-    expect(parseZoneConfig(attemptedEnable).ok).toBe(false);
+    expect(parseRCommanderConfig(attemptedEnable).ok).toBe(false);
   });
 });

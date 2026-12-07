@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { initializeUserStorageAt, loadSetupJournalAt, persistSetupJournalAt } from '../storage/journal.js';
 import { CONFIG_FILE_NAME, createProtectedJsonAt, readProtectedJsonAt } from '../storage/secure-json.js';
-import { parseZoneConfig } from '../security/config.js';
+import { parseRCommanderConfig } from '../security/config.js';
 import { SetupError, type SetupPromptPort, type SetupResult } from './contracts.js';
-import { createDefaultZoneConfig } from './defaults.js';
+import { createDefaultRCommanderConfig } from './defaults.js';
 import type { UserDataLocation } from '../storage/contracts.js';
 
 function parseConfig(value: unknown): void {
-  const result = parseZoneConfig(value);
+  const result = parseRCommanderConfig(value);
   if (!result.ok) throw new SetupError('SETUP_CONFIG_INVALID', 'The existing protected configuration is malformed or incompatible; it was preserved.');
   if (result.config.server.transport !== 'http' || result.config.policy.defaultDecision !== 'deny' || result.config.policy.secretAccess.enabled !== false ||
       result.config.policy.profiles.length !== 0 || result.config.policy.pathRules.length !== 0 || result.config.policy.commandProfiles.length !== 0) {
@@ -56,11 +56,11 @@ export async function runSetupWizardAt(
   }
 
   const confirmation = await prompts.ask(
-    'Create the protected deny-by-default Zone MCP Host configuration? Capability categories are configured separately in ChatGPT plugin settings. Local Windows setup does not ask for a separate owner-consent step. [y/N]'
+    'Create the protected deny-by-default RCommander Host configuration? Capability categories are configured separately in ChatGPT plugin settings. Local Windows setup does not ask for a separate owner-consent step. [y/N]'
   );
   if (!/^(y|yes)$/i.test(confirmation.trim())) return { state: 'CANCELLED', root: location.root };
 
-  await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultZoneConfig());
+  await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultRCommanderConfig());
   await advanceJournal(location);
   return { state: 'COMPLETED', root: location.root, createdConfig: true };
 }

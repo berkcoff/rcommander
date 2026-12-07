@@ -22,11 +22,11 @@ function operation() {
   return created.context;
 }
 async function gitRepo(): Promise<string> {
-  const root = await mkdtemp(path.join(tmpdir(), 'zone-mcp-git-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'rcommander-git-'));
   roots.push(root);
   execFileSync('git.exe', ['init', '-q', root]);
-  execFileSync('git.exe', ['-C', root, 'config', 'user.name', 'Zone MCP Test']);
-  execFileSync('git.exe', ['-C', root, 'config', 'user.email', 'zone-mcp-test@example.invalid']);
+  execFileSync('git.exe', ['-C', root, 'config', 'user.name', 'RCommander Test']);
+  execFileSync('git.exe', ['-C', root, 'config', 'user.email', 'rcommander-test@example.invalid']);
   execFileSync('git.exe', ['-C', root, 'config', 'core.autocrlf', 'false']);
   await writeFile(path.join(root, 'tracked.txt'), 'initial' + String.fromCharCode(10), 'utf8');
   execFileSync('git.exe', ['-C', root, 'add', '--', 'tracked.txt']);
@@ -92,10 +92,10 @@ describe('Node.js and npm workflows', () => {
     expect(typeof env.versions.npm).toBe('string');
     expect(typeof env.versions.git).toBe('string');
 
-    const root = await mkdtemp(path.join(tmpdir(), 'zone-mcp-npm-'));
+    const root = await mkdtemp(path.join(tmpdir(), 'rcommander-npm-'));
     roots.push(root);
     await writeFile(path.join(root, 'package.json'), JSON.stringify({
-      name: 'zone-mcp-fixture',
+      name: 'rcommander-fixture',
       version: '1.0.0',
       private: true,
       scripts: { fixture: 'node -e "process.stdout.write(\'fixture-ok\')"' }

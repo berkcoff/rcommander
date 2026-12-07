@@ -9,13 +9,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
-Add-Type -Path (Join-Path $PSScriptRoot 'ZoneMcpSupervisorNative.cs')
+Add-Type -Path (Join-Path $PSScriptRoot 'RCommanderSupervisorNative.cs')
 
 $RecordPath = Join-Path $Root 'host-rendezvous.json'
 $StopPath = Join-Path $Root 'host-stop.request'
 $SupervisorScriptPath = $MyInvocation.MyCommand.Path
 $MutexHash = ([BitConverter]::ToString(([Security.Cryptography.SHA256]::Create()).ComputeHash([Text.Encoding]::UTF8.GetBytes($UserSid)))).Replace('-','').Substring(0,16).ToLowerInvariant()
-$MutexName = 'Global\ZoneMCP-Host-' + $InstallationId.Replace('-','') + '-' + $MutexHash
+$MutexName = 'Global\RCommander-Host-' + $InstallationId.Replace('-','') + '-' + $MutexHash
 
 function Get-Sddl([string]$sid) { return "O:$sid" + "D:P(A;;0x001F0001;;;$sid)(A;;0x001F0001;;;SY)(A;;0x001F0001;;;BA)" }
 function Test-ProtectedAcl([string]$path,[string]$kind) {
@@ -50,14 +50,14 @@ function Verify-Root {
     if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $UserSid) { throw 'Windows owner SID changed between CLI and supervisor.' }
     if(-not [IO.Path]::IsPathRooted($Root) -or $Root.StartsWith('\\') -or $Root.StartsWith('\\?\')) { throw 'User data root is not a supported local path.' }
     $local=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
-    $expected=[IO.Path]::GetFullPath((Join-Path $local 'ZoneMCP')).TrimEnd('\')
+    $expected=[IO.Path]::GetFullPath((Join-Path $local 'RCommander')).TrimEnd('\')
     $actual=[IO.Path]::GetFullPath($Root).TrimEnd('\')
-    if(-not [string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)) { throw 'User data root does not match the current Windows Local AppData ZoneMCP directory.' }
+    if(-not [string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)) { throw 'User data root does not match the current Windows Local AppData RCommander directory.' }
     if(-not (Test-Path -LiteralPath $Root -PathType Container)) { throw 'Protected user storage is not initialized.' }
     $pathRoot=[IO.Path]::GetPathRoot($actual)
     $current=$pathRoot
     foreach($segment in $actual.Substring($pathRoot.Length).Split([char]92) | Where-Object { $_ }) { $current=Join-Path $current $segment; $part=Get-Item -LiteralPath $current -Force; if(($part.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A reparse point exists in the protected user-data path.' } }
-    foreach($executable in @($NodeExe,$HostScript,$SupervisorScriptPath,(Join-Path $PSScriptRoot 'ZoneMcpSupervisorNative.cs'))) { if(-not [IO.Path]::IsPathRooted($executable) -or $executable.StartsWith('\\') -or -not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'A required local Host executable/script is missing or unsafe.' }; $binary=Get-Item -LiteralPath $executable -Force; if(($binary.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A required Host executable/script is a reparse point.' } }
+    foreach($executable in @($NodeExe,$HostScript,$SupervisorScriptPath,(Join-Path $PSScriptRoot 'RCommanderSupervisorNative.cs'))) { if(-not [IO.Path]::IsPathRooted($executable) -or $executable.StartsWith('\\') -or -not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'A required local Host executable/script is missing or unsafe.' }; $binary=Get-Item -LiteralPath $executable -Force; if(($binary.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { throw 'A required Host executable/script is a reparse point.' } }
     Test-ProtectedAcl $Root 'directory'
     foreach($candidate in @($RecordPath,$StopPath)) {
         if(Test-Path -LiteralPath $candidate) {
@@ -100,7 +100,7 @@ function Read-Rendezvous {
 }
 function Test-ProcessIdentity($pidValue,$creation,$image) {
     try {
-        $actual=[ZoneMcpSupervisorNative]::GetProcessIdentity([uint32]$pidValue)
+        $actual=[RCommanderSupervisorNative]::GetProcessIdentity([uint32]$pidValue)
         if(-not $actual.IsAlive) { return $false }
         if($actual.CreationFileTime -ne [UInt64]$creation) { return $false }
         if([string]::IsNullOrWhiteSpace($actual.ImagePath)) { throw "Process image path cannot be verified for PID $pidValue." }
@@ -117,7 +117,7 @@ function Write-Rendezvous($record) {
     try {
         [IO.File]::WriteAllText($tmp,($record | ConvertTo-Json -Depth 4),[Text.UTF8Encoding]::new($false))
         Set-ProtectedFileAcl $tmp
-        if(Test-Path -LiteralPath $RecordPath -PathType Leaf) { [ZoneMcpSupervisorNative]::AtomicReplaceFile($tmp,$RecordPath) } else { [IO.File]::Move($tmp,$RecordPath) }
+        if(Test-Path -LiteralPath $RecordPath -PathType Leaf) { [RCommanderSupervisorNative]::AtomicReplaceFile($tmp,$RecordPath) } else { [IO.File]::Move($tmp,$RecordPath) }
         Test-ProtectedAcl $RecordPath 'file'
         $check=Read-Rendezvous
         if($check.hostPid -ne $record.hostPid -or $check.hostInstanceId -ne $record.hostInstanceId) { throw 'Rendezvous read-back mismatch.' }
@@ -137,15 +137,15 @@ function Read-StopRequest {
 function Get-MutexState {
     $handle=[IntPtr]::Zero
     try {
-        try { $handle=[ZoneMcpSupervisorNative]::OpenMutexHandle($MutexName) }
+        try { $handle=[RCommanderSupervisorNative]::OpenMutexHandle($MutexName) }
         catch [System.ComponentModel.Win32Exception] { if($_.Exception.NativeErrorCode -eq 2) { return 'NONE' }; throw }
-        [ZoneMcpSupervisorNative]::VerifyMutexDacl($handle,$UserSid)
-        $wait=[ZoneMcpSupervisorNative]::WaitMutex($handle,0)
+        [RCommanderSupervisorNative]::VerifyMutexDacl($handle,$UserSid)
+        $wait=[RCommanderSupervisorNative]::WaitMutex($handle,0)
         if($wait -eq 258) { return 'LOCKED' }
-        if($wait -eq 128) { [ZoneMcpSupervisorNative]::ReleaseMutexHandle($handle); return 'ABANDONED' }
-        if($wait -eq 0) { [ZoneMcpSupervisorNative]::ReleaseMutexHandle($handle); return 'FREE' }
+        if($wait -eq 128) { [RCommanderSupervisorNative]::ReleaseMutexHandle($handle); return 'ABANDONED' }
+        if($wait -eq 0) { [RCommanderSupervisorNative]::ReleaseMutexHandle($handle); return 'FREE' }
         throw "Unexpected mutex wait result: $wait"
-    } finally { if($handle -ne [IntPtr]::Zero) { [ZoneMcpSupervisorNative]::Close($handle) } }
+    } finally { if($handle -ne [IntPtr]::Zero) { [RCommanderSupervisorNative]::Close($handle) } }
 }
 function Get-Status {
     Verify-Root
@@ -173,7 +173,7 @@ function Get-Status {
 }
 function Wait-HostReady($hostInfo) {
     for($i=0;$i -lt 200;$i++) {
-        if([ZoneMcpSupervisorNative]::IsSignaled($hostInfo.ProcessHandle)) { throw "Host exited before readiness; PID=$($hostInfo.ProcessId), code=$([ZoneMcpSupervisorNative]::ExitCode($hostInfo.ProcessHandle))" }
+        if([RCommanderSupervisorNative]::IsSignaled($hostInfo.ProcessHandle)) { throw "Host exited before readiness; PID=$($hostInfo.ProcessId), code=$([RCommanderSupervisorNative]::ExitCode($hostInfo.ProcessHandle))" }
         $listener=@(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.OwningProcess -eq $hostInfo.ProcessId })
         if($listener.Count -eq 1) { return }
         Start-Sleep -Milliseconds 100
@@ -183,15 +183,15 @@ function Wait-HostReady($hostInfo) {
 function Start-HostProcess($job) {
     $instance=[Guid]::NewGuid().ToString('N')
     $generation=[Guid]::NewGuid().ToString('N')
-    $env:ZONE_MCP_HTTP_PORT=[string]$Port
-    $env:ZONE_MCP_INSTALLATION_ID=$InstallationId
-    $env:ZONE_MCP_HOST_INSTANCE_ID=$instance
-    $env:ZONE_MCP_HOST_GENERATION=$generation
-    $process=[ZoneMcpSupervisorNative]::StartHost($NodeExe,$HostScript,$job)
+    $env:RCOMMANDER_HTTP_PORT=[string]$Port
+    $env:RCOMMANDER_INSTALLATION_ID=$InstallationId
+    $env:RCOMMANDER_HOST_INSTANCE_ID=$instance
+    $env:RCOMMANDER_HOST_GENERATION=$generation
+    $process=[RCommanderSupervisorNative]::StartHost($NodeExe,$HostScript,$job)
     return [pscustomobject]@{process=$process;instance=$instance;generation=$generation}
 }
 function New-HostRecord($hostState) {
-    $supervisor=[ZoneMcpSupervisorNative]::CurrentProcessIdentity()
+    $supervisor=[RCommanderSupervisorNative]::CurrentProcessIdentity()
     return [pscustomobject][ordered]@{
         schemaVersion=1
         installationId=$InstallationId
@@ -229,8 +229,8 @@ function Start-Supervisor {
     if($Port -lt 1 -or $Port -gt 65535) { throw 'A non-zero HTTP port is required to start the Host.' }
     Verify-Root
     if(Test-Path -LiteralPath $StopPath) { throw 'A stop request is already present; automatic Host start is blocked.' }
-    $mutex=[ZoneMcpSupervisorNative]::AcquireMutex($MutexName,(Get-Sddl $UserSid),$UserSid)
-    if(-not $mutex.Acquired) { [ZoneMcpSupervisorNative]::Close($mutex.Handle); return 3 }
+    $mutex=[RCommanderSupervisorNative]::AcquireMutex($MutexName,(Get-Sddl $UserSid),$UserSid)
+    if(-not $mutex.Acquired) { [RCommanderSupervisorNative]::Close($mutex.Handle); return 3 }
     $job=[IntPtr]::Zero
     $hostState=$null
     $cleanStop=$false
@@ -249,7 +249,7 @@ function Start-Supervisor {
             $oldHost=Test-ProcessIdentity $existing.hostPid $existing.hostCreationFileTime $existing.hostImagePath
             if($oldSupervisor -or $oldHost) { throw 'Existing rendezvous references a live process; refusing parallel Host.' }
         }
-        $job=[ZoneMcpSupervisorNative]::CreateKillOnCloseJob()
+        $job=[RCommanderSupervisorNative]::CreateKillOnCloseJob()
         $restartTimes=New-Object 'System.Collections.Generic.List[DateTimeOffset]'
         $hostState=Start-HostProcess $job
         Wait-HostReady $hostState.process
@@ -259,10 +259,10 @@ function Start-Supervisor {
             if(Test-Path -LiteralPath $StopPath -PathType Leaf) {
                 $stop=Read-StopRequest
                 if($null -eq $stop) { throw 'Stop request disappeared during processing.' }
-                [ZoneMcpSupervisorNative]::Close($job);$job=[IntPtr]::Zero
-                $hostStopWait=[ZoneMcpSupervisorNative]::WaitProcess($hostState.process.ProcessHandle,5000)
+                [RCommanderSupervisorNative]::Close($job);$job=[IntPtr]::Zero
+                $hostStopWait=[RCommanderSupervisorNative]::WaitProcess($hostState.process.ProcessHandle,5000)
                 if($hostStopWait -ne 0) { throw 'The Host process did not exit after its Job Object was closed.' }
-                [ZoneMcpSupervisorNative]::Close($hostState.process.ProcessHandle)
+                [RCommanderSupervisorNative]::Close($hostState.process.ProcessHandle)
                 $hostState=$null
                 $current=Read-Rendezvous
                 if($current -and $current.supervisorPid -eq $PID -and $current.recordGeneration -eq $record.recordGeneration) { Remove-Item -LiteralPath $RecordPath -Force }
@@ -270,9 +270,9 @@ function Start-Supervisor {
                 $cleanStop=$true
                 return 0
             }
-            if([ZoneMcpSupervisorNative]::IsSignaled($hostState.process.ProcessHandle)) {
-                $exit=[ZoneMcpSupervisorNative]::ExitCode($hostState.process.ProcessHandle)
-                [ZoneMcpSupervisorNative]::Close($hostState.process.ProcessHandle)
+            if([RCommanderSupervisorNative]::IsSignaled($hostState.process.ProcessHandle)) {
+                $exit=[RCommanderSupervisorNative]::ExitCode($hostState.process.ProcessHandle)
+                [RCommanderSupervisorNative]::Close($hostState.process.ProcessHandle)
                 $hostState=$null
                 $now=[DateTimeOffset]::UtcNow
                 $restartTimes.Add($now)
@@ -287,12 +287,12 @@ function Start-Supervisor {
             Start-Sleep -Milliseconds 200
         }
     } finally {
-        if($job -ne [IntPtr]::Zero) { [ZoneMcpSupervisorNative]::Close($job) }
+        if($job -ne [IntPtr]::Zero) { [RCommanderSupervisorNative]::Close($job) }
         if($hostState -and $hostState.process.ProcessHandle -ne [IntPtr]::Zero) {
-            [ZoneMcpSupervisorNative]::WaitProcess($hostState.process.ProcessHandle,5000) | Out-Null
-            [ZoneMcpSupervisorNative]::Close($hostState.process.ProcessHandle)
+            [RCommanderSupervisorNative]::WaitProcess($hostState.process.ProcessHandle,5000) | Out-Null
+            [RCommanderSupervisorNative]::Close($hostState.process.ProcessHandle)
         }
-        if($mutex -and $mutex.Acquired) { [ZoneMcpSupervisorNative]::ReleaseMutexHandle($mutex.Handle); [ZoneMcpSupervisorNative]::Close($mutex.Handle) }
+        if($mutex -and $mutex.Acquired) { [RCommanderSupervisorNative]::ReleaseMutexHandle($mutex.Handle); [RCommanderSupervisorNative]::Close($mutex.Handle) }
         if($cleanStop) {
             if(Test-Path -LiteralPath $RecordPath) { Remove-Item -LiteralPath $RecordPath -Force -ErrorAction SilentlyContinue }
             if(Test-Path -LiteralPath $StopPath) { Remove-Item -LiteralPath $StopPath -Force -ErrorAction SilentlyContinue }

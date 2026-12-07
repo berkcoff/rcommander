@@ -2,7 +2,7 @@ using System;
 using System.Text;
 using System.Runtime.InteropServices;
 
-public static class ZoneMcpSupervisorNative
+public static class RCommanderSupervisorNative
 {
     const uint WAIT_OBJECT_0 = 0;
     const uint WAIT_ABANDONED = 0x80;

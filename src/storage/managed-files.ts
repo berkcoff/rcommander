@@ -9,8 +9,19 @@ export type ManagedArea = 'config' | 'prompts' | 'skills';
 
 let locationPromise: Promise<Awaited<ReturnType<typeof resolveUserDataLocation>>> | undefined;
 let initializationPromise: Promise<void> | undefined;
+type ManagedLocation = Awaited<ReturnType<typeof resolveUserDataLocation>>;
+let testLocationOverride: ManagedLocation | undefined;
+
+export function setManagedUserDataLocationForTests(location: ManagedLocation | undefined): void {
+  testLocationOverride = location;
+  locationPromise = location ? Promise.resolve(location) : undefined;
+  initializationPromise = undefined;
+}
+
+
 
 async function managedLocation(): Promise<Awaited<ReturnType<typeof resolveUserDataLocation>>> {
+  if (testLocationOverride) return testLocationOverride;
   if (!locationPromise) {
     locationPromise = resolveUserDataLocation();
   }
@@ -19,9 +30,13 @@ async function managedLocation(): Promise<Awaited<ReturnType<typeof resolveUserD
 }
 
 async function managedRootIsAbsent(): Promise<boolean> {
+  if (testLocationOverride) {
+    try { await lstat(testLocationOverride.root); return false; }
+    catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
+  }
   const localAppData = process.env.LOCALAPPDATA;
   if (!localAppData || !path.win32.isAbsolute(localAppData) || /^\\\\/.test(localAppData) || /^\\\\\?\\/.test(localAppData)) return false;
-  try { await lstat(path.win32.join(localAppData, 'ZoneMCP')); return false; }
+  try { await lstat(path.win32.join(localAppData, 'RCommander')); return false; }
   catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
 }
 

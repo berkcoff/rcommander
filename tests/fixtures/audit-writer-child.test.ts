@@ -1,7 +1,7 @@
 import { it } from 'vitest';
 import { FileAuditWriter } from '../../src/security/audit.js';
 
-const target = process.env.ZONE_MCP_AUDIT_CHILD_FILE;
+const target = process.env.RCOMMANDER_AUDIT_CHILD_FILE;
 if (target) {
   it('appends from an independent child process', async () => {
     await new FileAuditWriter(target).append({

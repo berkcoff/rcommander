@@ -9,9 +9,9 @@ import { assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from '../sr
 const temporaryRoots: string[] = [];
 async function createLocation(): Promise<UserDataLocation> {
   const identity = await resolveUserDataLocation();
-  const parent = await mkdtemp(path.join(tmpdir(), 'zone-mcp-storage-test-'));
+  const parent = await mkdtemp(path.join(tmpdir(), 'rcommander-storage-test-'));
   temporaryRoots.push(parent);
-  return { root: path.join(parent, 'ZoneMCP'), localAppData: parent, userSid: identity.userSid };
+  return { root: path.join(parent, 'RCommander'), localAppData: parent, userSid: identity.userSid };
 }
 afterEach(async () => {
   for (const root of temporaryRoots.splice(0)) await rm(root, { recursive: true, force: true });
@@ -36,7 +36,7 @@ describe('setup journal schema', () => {
 
 describe.runIf(process.platform === 'win32')('protected Windows storage integration', () => {
   it('rejects a symlink/junction anywhere in a local path', async () => {
-    const parent = await mkdtemp(path.join(tmpdir(), 'zone-mcp-reparse-test-'));
+    const parent = await mkdtemp(path.join(tmpdir(), 'rcommander-reparse-test-'));
     temporaryRoots.push(parent);
     const target = path.join(parent, 'target');
     const link = path.join(parent, 'junction');
@@ -65,6 +65,33 @@ describe.runIf(process.platform === 'win32')('protected Windows storage integrat
     expect(second.created).toBe(false);
     expect(second.journal.installationId).toBe(first.journal.installationId);
   }, 60000);
+
+  it('atomically migrates the legacy ZoneMCP root and preserves its journal and user configuration', async () => {
+    const location = await createLocation();
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'ZoneMCP') };
+    const initial = await initializeUserStorageAt(legacyLocation);
+    const config = JSON.stringify({ mcpServers: { serena: { cwd: 'C:\\Users\\evgeny\\rcommander' } } });
+    await writeFile(path.join(legacyLocation.root, 'config', 'mcp.json'), config, 'utf8');
+
+    const migrated = await initializeUserStorageAt(location);
+    expect(migrated.created).toBe(false);
+    expect(migrated.journal.installationId).toBe(initial.journal.installationId);
+    expect(await readFile(path.join(location.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
+    await expect(readFile(path.join(legacyLocation.root, 'setup-journal.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 30000);
+
+  it('refuses legacy-root migration while Tunnel Client state exists and preserves the source', async () => {
+    const location = await createLocation();
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'ZoneMCP') };
+    const initial = await initializeUserStorageAt(legacyLocation);
+    const pidPath = path.join(legacyLocation.root, 'state', 'tunnel-client.pid');
+    await writeFile(pidPath, '12345', 'utf8');
+
+    await expect(initializeUserStorageAt(location)).rejects.toMatchObject({ code: 'STORAGE_LEGACY_TUNNEL_ACTIVE' });
+    expect(JSON.parse(await readFile(path.join(legacyLocation.root, 'setup-journal.json'), 'utf8')).installationId).toBe(initial.journal.installationId);
+    expect(await readFile(pidPath, 'utf8')).toBe('12345');
+    await expect(readFile(path.join(location.root, 'setup-journal.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 30000);
 
   it('atomically replaces a journal while preserving installation identity', async () => {
     const location = await createLocation();

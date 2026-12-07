@@ -44,8 +44,8 @@ const commonEnvSchema = z.record(z.string(), z.string().max(4096)).default({}).s
 const HOST_SECRET_ENV_NAMES = new Set(['CONTROL_PLANE_API_KEY', 'OPENAI_API_KEY', 'GITHUB_TOKEN', 'ANTHROPIC_API_KEY']);
 const secretRefsSchema = z.record(z.string(), z.string().min(1).max(256)).default({}).superRefine((refs, ctx) => {
   for (const [name, target] of Object.entries(refs)) {
-    if (!ENV_NAME.test(name) || HOST_SECRET_ENV_NAMES.has(name) || !/^ZoneMCP-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$/.test(target)) {
-      ctx.addIssue({ code: 'custom', message: 'Secret references must use a non-host-reserved environment name and an exact ZoneMCP-MCP credential target.' });
+    if (!ENV_NAME.test(name) || HOST_SECRET_ENV_NAMES.has(name) || !/^RCommander-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$/.test(target)) {
+      ctx.addIssue({ code: 'custom', message: 'Secret references must use a non-host-reserved environment name and an exact RCommander-MCP credential target.' });
     }
   }
 });
@@ -227,31 +227,31 @@ $definition = @'
 using System;
 using System.Runtime.InteropServices;
 [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-public struct ZoneMcpCredential { public UInt32 Flags; public UInt32 Type; public string TargetName; public string Comment; public Int64 LastWritten; public UInt32 CredentialBlobSize; public IntPtr CredentialBlob; public UInt32 Persist; public UInt32 AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName; }
-public static class ZoneMcpCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredRead(string target, UInt32 type, UInt32 flags, out IntPtr credential); [DllImport("Advapi32.dll", EntryPoint="CredFree")] public static extern void CredFree(IntPtr credential); }
+public struct RCommanderCredential { public UInt32 Flags; public UInt32 Type; public string TargetName; public string Comment; public Int64 LastWritten; public UInt32 CredentialBlobSize; public IntPtr CredentialBlob; public UInt32 Persist; public UInt32 AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName; }
+public static class RCommanderCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredRead(string target, UInt32 type, UInt32 flags, out IntPtr credential); [DllImport("Advapi32.dll", EntryPoint="CredFree")] public static extern void CredFree(IntPtr credential); }
 '@
 Add-Type -TypeDefinition $definition
-$target = $env:ZONE_MCP_CREDENTIAL_TARGET
-if ($target -notmatch '^ZoneMCP-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$') { throw 'Credential target rejected.' }
+$target = $env:RCOMMANDER_CREDENTIAL_TARGET
+if ($target -notmatch '^RCommander-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$') { throw 'Credential target rejected.' }
 $pointer = [IntPtr]::Zero
-if (-not [ZoneMcpCredentialApi]::CredRead($target, 1, 0, [ref]$pointer)) { $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($code -eq 1168) { [Console]::WriteLine('MISSING'); exit 0 }; throw "Credential read failed: $code" }
+if (-not [RCommanderCredentialApi]::CredRead($target, 1, 0, [ref]$pointer)) { $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($code -eq 1168) { [Console]::WriteLine('MISSING'); exit 0 }; throw "Credential read failed: $code" }
 try {
-  $credential = [Runtime.InteropServices.Marshal]::PtrToStructure($pointer, [type][ZoneMcpCredential])
+  $credential = [Runtime.InteropServices.Marshal]::PtrToStructure($pointer, [type][RCommanderCredential])
   if ($credential.CredentialBlobSize -lt 2 -or $credential.CredentialBlobSize -gt 2560 -or ($credential.CredentialBlobSize % 2) -ne 0) { throw 'Credential blob size rejected.' }
   $bytes = New-Object byte[] $credential.CredentialBlobSize
   [Runtime.InteropServices.Marshal]::Copy($credential.CredentialBlob, $bytes, 0, $bytes.Length)
   try { [Console]::WriteLine([Convert]::ToBase64String($bytes)) } finally { [Array]::Clear($bytes, 0, $bytes.Length) }
-} finally { [ZoneMcpCredentialApi]::CredFree($pointer) }`;
+} finally { [RCommanderCredentialApi]::CredFree($pointer) }`;
 
 async function readCredential(target: string): Promise<string> {
   if (process.platform !== 'win32') throw new McpManagerError('MCP_CREDENTIAL_MANAGER_UNAVAILABLE');
-  if (!/^ZoneMCP-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$/.test(target)) throw new McpManagerError('MCP_CREDENTIAL_TARGET_INVALID');
+  if (!/^RCommander-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$/.test(target)) throw new McpManagerError('MCP_CREDENTIAL_TARGET_INVALID');
   const safeEnv: NodeJS.ProcessEnv = {};
   for (const name of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'ProgramData', 'PATH']) {
     const value = process.env[name];
     if (value) safeEnv[name] = value;
   }
-  safeEnv.ZONE_MCP_CREDENTIAL_TARGET = target;
+  safeEnv.RCOMMANDER_CREDENTIAL_TARGET = target;
   try {
     const result = await execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', CREDENTIAL_SCRIPT], { windowsHide: true, timeout: 5000, maxBuffer: 8 * 1024, env: safeEnv, encoding: 'utf8' });
     const encoded = result.stdout.trim();
@@ -271,7 +271,7 @@ async function readCredential(target: string): Promise<string> {
 
 function validateConfigForId(id: string, config: ServerConfig): void {
   const refs = config.transport === 'stdio' ? Object.values(config.secretRefs) : Object.values(config.headerSecretRefs);
-  const prefix = `ZoneMCP-MCP-${id}-`;
+  const prefix = `RCommander-MCP-${id}-`;
   if (refs.some((target) => !target.startsWith(prefix))) throw new McpManagerError('MCP_CREDENTIAL_REFERENCE_MISMATCH');
   if (config.transport === 'stdio') {
     if (!path.isAbsolute(config.command) && /[\\/]/.test(config.command)) throw new McpManagerError('MCP_STDIO_COMMAND_MUST_BE_ABSOLUTE');
@@ -413,11 +413,11 @@ export class McpServerManager {
     const placeholder = async () => ({ isError: true, content: [{ type: 'text' as const, text: 'MCP_PROXY_SLOT_INACTIVE' }] });
     for (let index = 0; index < MAX_PROXY_SLOTS; index += 1) {
       const plainName = this.slotName('plain', index);
-      const plain = server.registerTool(plainName, { description: 'Reserved Zone MCP proxy slot (disabled).', inputSchema: EMPTY_PROXY_SCHEMA }, placeholder);
+      const plain = server.registerTool(plainName, { description: 'Reserved RCommander proxy slot (disabled).', inputSchema: EMPTY_PROXY_SCHEMA }, placeholder);
       plain.disable();
       this.plainSlots.push(plain);
       const outputName = this.slotName('output', index);
-      const output = server.registerTool(outputName, { description: 'Reserved Zone MCP proxy slot with output schema (disabled).', inputSchema: EMPTY_PROXY_SCHEMA, outputSchema: z.object({}).passthrough() }, placeholder);
+      const output = server.registerTool(outputName, { description: 'Reserved RCommander proxy slot with output schema (disabled).', inputSchema: EMPTY_PROXY_SCHEMA, outputSchema: z.object({}).passthrough() }, placeholder);
       output.disable();
       this.outputSlots.push(output);
     }
@@ -477,7 +477,7 @@ export class McpServerManager {
     const slot = slots[allocation.index];
     if (!slot) return;
     const placeholder = async () => ({ isError: true, content: [{ type: 'text' as const, text: 'MCP_PROXY_SLOT_INACTIVE' }] });
-    slot.update({ name: this.slotName(allocation.pool, allocation.index), description: 'Reserved Zone MCP proxy slot (disabled).', paramsSchema: EMPTY_PROXY_SCHEMA, callback: placeholder, enabled: false });
+    slot.update({ name: this.slotName(allocation.pool, allocation.index), description: 'Reserved RCommander proxy slot (disabled).', paramsSchema: EMPTY_PROXY_SCHEMA, callback: placeholder, enabled: false });
     owners.delete(allocation.index);
   }
 
@@ -529,7 +529,7 @@ export class McpServerManager {
     if (!entry.enabled) throw new McpManagerError('MCP_SERVER_DISABLED');
     validateConfigForId(id, entry);
     const transport = await this.createTransportFn(id, entry);
-    const client = new Client({ name: 'zone-mcp-manager', version: '0.3.0' });
+    const client = new Client({ name: 'rcommander-manager', version: '0.3.0' });
     const dispose = (transport as Transport & { dispose?: () => Promise<void> }).dispose;
     const active: ActiveServer = { client, transport, config: entry, tools: [], slotIndices: [], stderrTail: '', ...(dispose === undefined ? {} : { dispose }), startedAt: new Date().toISOString(), state: 'running' };
     if (entry.transport === 'stdio') {
@@ -667,7 +667,7 @@ export class McpServerManager {
         state
       });
     }
-    return { configPath: '%LOCALAPPDATA%\\ZoneMCP\\config\\mcp.json', servers };
+    return { configPath: '%LOCALAPPDATA%\\RCommander\\config\\mcp.json', servers };
   }
 
   async shutdown(): Promise<void> {

@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:LOCALAPPDATA 'ZoneMCP'
+$root = Join-Path $env:LOCALAPPDATA 'RCommander'
 $stateDirectory = Join-Path $root 'state'
 $logDirectory = Join-Path $root 'logs'
 $cacheDirectory = Join-Path $root 'cache'
@@ -25,7 +25,7 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-public static class ZoneMcpTunnelNative {
+public static class RCommanderTunnelNative {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   public struct STARTUPINFO {
     public int cb;
@@ -151,7 +151,7 @@ public static class ZoneMcpTunnelNative {
 }
 '@
 
-if (-not ('ZoneMcpTunnelNative' -as [type])) {
+if (-not ('RCommanderTunnelNative' -as [type])) {
     Add-Type -TypeDefinition $nativeDefinition
 }
 
@@ -240,12 +240,36 @@ function Assert-Profile {
         throw 'Tunnel profile must reference CONTROL_PLANE_API_KEY; literal or ambiguous credentials are rejected.'
     }
     if ($commandLines.Count -ne 1 -or $commandLines[0] -notmatch '^\s*command\s*:\s*"node [^"]*dist/index\.js"\s*$') {
-        throw 'Tunnel profile must launch the packaged Zone MCP stdio entrypoint.'
+        throw 'Tunnel profile must launch the packaged RCommander stdio entrypoint.'
+    }
+    $legacyEntrypointPattern = '(?i)(node_modules[\\/]+)zone-mcp([\\/]+dist[\\/]+index\.js)'
+    if ($commandLines[0] -match $legacyEntrypointPattern) {
+        $updatedCommandLine = [regex]::Replace($commandLines[0], $legacyEntrypointPattern, '$1rcommander$2')
+        $updatedText = $text.Replace($commandLines[0], $updatedCommandLine)
+        $tempPath = $profilePath + '.' + [guid]::NewGuid().ToString('N') + '.tmp'
+        $backupPath = $profilePath + '.' + [guid]::NewGuid().ToString('N') + '.bak'
+        $originalAcl = Get-Acl -LiteralPath $profilePath
+        $expectedSddl = $originalAcl.Sddl
+        try {
+            [IO.File]::WriteAllText($tempPath, $updatedText, [Text.UTF8Encoding]::new($false))
+            Set-Acl -LiteralPath $tempPath -AclObject $originalAcl
+            Assert-ManagedPath $tempPath 'file'
+            [IO.File]::Replace($tempPath, $profilePath, $backupPath)
+            $actualSddl = (Get-Acl -LiteralPath $profilePath).Sddl
+            if ($actualSddl -ne $expectedSddl) {
+                [IO.File]::Replace($backupPath, $profilePath, $null)
+                throw 'Tunnel profile ACL changed during the RCommander entrypoint migration; the original profile was restored.'
+            }
+            Remove-Item -LiteralPath $backupPath -Force
+            Assert-ManagedPath $profilePath 'file'
+        } finally {
+            if (Test-Path -LiteralPath $tempPath) { Remove-Item -LiteralPath $tempPath -Force }
+        }
     }
 }
 
 function Get-RuntimeCredential {
-    $encoded = [ZoneMcpTunnelNative]::ReadCredentialBase64($credentialTarget)
+    $encoded = [RCommanderTunnelNative]::ReadCredentialBase64($credentialTarget)
     $bytes = [Convert]::FromBase64String($encoded)
     try {
         $value = [Text.Encoding]::Unicode.GetString($bytes).TrimEnd([char]0)
@@ -384,7 +408,7 @@ function Start-Tunnel($Install) {
         try {
             $env:CONTROL_PLANE_API_KEY = $credential
             $arguments = '"' + $Install.Executable + '" run --profile "' + $profileName + '" --profile-dir "' + $profileDirectory + '" --pid.file "' + $pidPath + '" --log.file "' + $logPath + '" --log.format json'
-            $processId = [ZoneMcpTunnelNative]::StartHiddenProcess($Install.Executable, $arguments, $Install.InstallDirectory)
+            $processId = [RCommanderTunnelNative]::StartHiddenProcess($Install.Executable, $arguments, $Install.InstallDirectory)
         } finally {
             Remove-Item Env:\CONTROL_PLANE_API_KEY -ErrorAction SilentlyContinue
             $credential = $null
@@ -434,7 +458,7 @@ function Start-Tunnel($Install) {
                 ($candidate.CommandLine.IndexOf($profileDirectory, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
                  $candidate.CommandLine.IndexOf($pidPath, [StringComparison]::OrdinalIgnoreCase) -ge 0)) {
                 $ignoredError = 0
-                [ZoneMcpTunnelNative]::SendControlBreak([uint32]$processId, [ref]$ignoredError) | Out-Null
+                [RCommanderTunnelNative]::SendControlBreak([uint32]$processId, [ref]$ignoredError) | Out-Null
                 $cleanupDeadline = [DateTime]::UtcNow.AddSeconds(5)
                 do {
                     Start-Sleep -Milliseconds 200
@@ -473,7 +497,7 @@ function Stop-Tunnel($Install) {
         throw 'Tunnel Client identity changed before stop; no process was signalled.'
     }
     $signalError = 0
-    if (-not [ZoneMcpTunnelNative]::SendControlBreak([uint32]$state.pid, [ref]$signalError)) {
+    if (-not [RCommanderTunnelNative]::SendControlBreak([uint32]$state.pid, [ref]$signalError)) {
         throw ('Graceful Tunnel Client stop signal failed (Win32 ' + $signalError + '). State was preserved.')
     }
 
@@ -515,8 +539,8 @@ function Show-Status($Install) {
     Write-Output ('Tunnel Client: ' + $result.State + '.')
     Write-Output ('Version: ' + $result.Version + '.')
     if ($null -ne $result.Pid) { Write-Output ('PID: ' + $result.Pid + '.') }
-    if ($result.State -eq 'UNMANAGED') { throw 'A matching process exists without a protected ZoneMCP state record; it was not changed.' }
-    if ($result.State -eq 'STOPPED_STALE') { throw 'A stale state record exists; run zone-mcp stop to reconcile it.' }
+    if ($result.State -eq 'UNMANAGED') { throw 'A matching process exists without a protected RCommander state record; it was not changed.' }
+    if ($result.State -eq 'STOPPED_STALE') { throw 'A stale state record exists; run rcommander stop to reconcile it.' }
 }
 
 function Invoke-TunnelDoctor($Install) {
@@ -535,7 +559,7 @@ function Invoke-TunnelDoctor($Install) {
         return
     }
     if ($current.State -eq 'UNMANAGED') { throw ('An unmanaged Tunnel Client process exists (PID ' + $current.Pid + '); refusing to run doctor against it.') }
-    if ($current.State -eq 'STOPPED_STALE') { throw 'A stale managed Tunnel Client state exists; run zone-mcp stop to reconcile it before doctor.' }
+    if ($current.State -eq 'STOPPED_STALE') { throw 'A stale managed Tunnel Client state exists; run rcommander stop to reconcile it before doctor.' }
     $credential = Get-RuntimeCredential
     try {
         $env:CONTROL_PLANE_API_KEY = $credential
@@ -773,10 +797,10 @@ $mutex = $null
 $mutexHeld = $false
 try {
     if ($Mode -in @('start', 'stop', 'restart', 'install', 'rollback')) {
-        $mutex = [Threading.Mutex]::new($false, 'Local\ZoneMCP-TunnelClient-Lifecycle')
+        $mutex = [Threading.Mutex]::new($false, 'Local\RCommander-TunnelClient-Lifecycle')
         try { $mutexHeld = $mutex.WaitOne(0) }
         catch [Threading.AbandonedMutexException] { $mutexHeld = $true }
-        if (-not $mutexHeld) { throw 'Another Zone MCP Tunnel Client lifecycle operation is already in progress.' }
+        if (-not $mutexHeld) { throw 'Another RCommander Tunnel Client lifecycle operation is already in progress.' }
     }
     if ($Mode -eq 'install') {
         Install-TunnelClient

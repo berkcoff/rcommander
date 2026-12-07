@@ -6,7 +6,7 @@ describe('bootstrap status', () => {
     const status = getBootstrapStatus();
 
     expect(status.status).toBe('ok');
-    expect(status.service).toBe('zone-mcp');
+    expect(status.service).toBe('rcommander');
     expect(status.capabilities).toMatchObject({ filesystem: true, commands: true, processes: true });
   });
 });

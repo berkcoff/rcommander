@@ -18,7 +18,7 @@ Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 Add-Type -ReferencedAssemblies @('System.Drawing.dll','System.Windows.Forms.dll') -TypeDefinition @'
 using System; using System.Collections.Generic; using System.Diagnostics; using System.Drawing; using System.Drawing.Imaging; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading; using System.Windows.Forms;
-namespace ZoneMcpDesktop {
+namespace RCommanderDesktop {
  public sealed class Mon { public string device{get;set;} public bool primary{get;set;} public int x{get;set;} public int y{get;set;} public int width{get;set;} public int height{get;set;} public int workX{get;set;} public int workY{get;set;} public int workWidth{get;set;} public int workHeight{get;set;} }
  public sealed class Win { public string hwnd{get;set;} public int pid{get;set;} public string processName{get;set;} public string creationTime{get;set;} public string title{get;set;} public int x{get;set;} public int y{get;set;} public int width{get;set;} public int height{get;set;} }
  public sealed class Shot { public string device{get;set;} public int width{get;set;} public int height{get;set;} public string base64{get;set;} }
@@ -66,13 +66,13 @@ namespace ZoneMcpDesktop {
 $p=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('__PAYLOAD__'))|ConvertFrom-Json
 try {
  switch($p.action){
- 'monitors'{$r=[ZoneMcpDesktop.N]::Monitors()}
- 'windows'{$r=[ZoneMcpDesktop.N]::Windows()}
- 'screenshot'{$r=[ZoneMcpDesktop.N]::Screenshot([string]$p.device,[int]$p.maxWidth,[int]$p.maxHeight)}
- 'focus'{$r=[ZoneMcpDesktop.N]::Focus([string]$p.hwnd,[int]$p.pid,[string]$p.creationTime)}
- 'control'{$r=[ZoneMcpDesktop.N]::Control([string]$p.hwnd,[int]$p.pid,[string]$p.creationTime,[string]$p.windowAction)}
- 'mouse'{$r=[ZoneMcpDesktop.N]::Mouse([string]$p.mouseAction,[int]$p.x,[int]$p.y,[int]$p.x2,[int]$p.y2,[string]$p.button,[int]$p.count,[int]$p.scroll)}
- 'keyboard'{$r=[ZoneMcpDesktop.N]::Keyboard([string]$p.keyboardAction,[string]$p.key,[string[]]$p.keys,[string]$p.text,[int]$p.holdMs)}
+ 'monitors'{$r=[RCommanderDesktop.N]::Monitors()}
+ 'windows'{$r=[RCommanderDesktop.N]::Windows()}
+ 'screenshot'{$r=[RCommanderDesktop.N]::Screenshot([string]$p.device,[int]$p.maxWidth,[int]$p.maxHeight)}
+ 'focus'{$r=[RCommanderDesktop.N]::Focus([string]$p.hwnd,[int]$p.pid,[string]$p.creationTime)}
+ 'control'{$r=[RCommanderDesktop.N]::Control([string]$p.hwnd,[int]$p.pid,[string]$p.creationTime,[string]$p.windowAction)}
+ 'mouse'{$r=[RCommanderDesktop.N]::Mouse([string]$p.mouseAction,[int]$p.x,[int]$p.y,[int]$p.x2,[int]$p.y2,[string]$p.button,[int]$p.count,[int]$p.scroll)}
+ 'keyboard'{$r=[RCommanderDesktop.N]::Keyboard([string]$p.keyboardAction,[string]$p.key,[string[]]$p.keys,[string]$p.text,[int]$p.holdMs)}
  default{throw 'INVALID_DESKTOP_ACTION'}
  }
  @{ok=$true;result=$r}|ConvertTo-Json -Depth 8 -Compress

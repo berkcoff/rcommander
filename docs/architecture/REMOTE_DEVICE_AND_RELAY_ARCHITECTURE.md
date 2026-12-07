@@ -1,22 +1,22 @@
-> **SUPERSEDED — HISTORICAL RESEARCH ONLY (2026-12-05).** Zone MCP does not use a Zone-operated cloud Relay, hosted backend, Remote Device enrollment service, Zone MCP account namespace or cloud job queue. The current baseline is `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`: ChatGPT connects directly to the local Windows Zone MCP installation through the OpenAI Secure MCP Tunnel transport. The D1-D3 account/identity-provider/multi-Device decisions in this document are no longer applicable. D4 remains independently valid. Do not use this document as an implementation specification or current product direction.
+> **SUPERSEDED — HISTORICAL RESEARCH ONLY (2026-12-05).** RCommander does not use a Zone-operated cloud Relay, hosted backend, Remote Device enrollment service, RCommander account namespace or cloud job queue. The current baseline is `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`: ChatGPT connects directly to the local Windows RCommander installation through the OpenAI Secure MCP Tunnel transport. The D1-D3 account/identity-provider/multi-Device decisions in this document are no longer applicable. D4 remains independently valid. Do not use this document as an implementation specification or current product direction.
 
-# Zone MCP Remote Device and Relay Architecture
+# RCommander Remote Device and Relay Architecture
 
 Date: 2026-12-05
 Status: **TECHNICAL DESIGN / PROPOSED BASELINE; OWNER DIRECTION APPROVED, DETAILED CONTRACT NOT YET RATIFIED; NO IMPLEMENTATION AUTHORIZATION**
 
 ## 1. Purpose and governing owner direction
 
-This document translates the approved Desktop Commander-style direction into a Zone MCP architecture proposal. It is not a copy of Desktop Commander's backend or a claim that its security model is a sandbox.
+This document translates the approved Desktop Commander-style direction into a RCommander architecture proposal. It is not a copy of Desktop Commander's backend or a claim that its security model is a sandbox.
 
 Owner-approved constraints:
 
 - The local MCP process executes supported operations under the Windows account/token of the user who launched it.
-- In remote mode, a local Remote Device authenticates outbound to the Zone MCP relay/service using OAuth.
+- In remote mode, a local Remote Device authenticates outbound to the RCommander relay/service using OAuth.
 - The relay forwards requests to the already-running local device process; local execution remains on the Windows PC.
-- The connected AI/MCP client is trusted within ordinary application guardrails. Zone MCP does not try to prove that each request was personally initiated by the human owner or distinguish prompt injection from a compromised client.
+- The connected AI/MCP client is trusted within ordinary application guardrails. RCommander does not try to prove that each request was personally initiated by the human owner or distinguish prompt injection from a compromised client.
 - Capability categories are configured only in ChatGPT plugin settings. There is no second local category selector or local owner-consent ceremony.
-- No Zone MCP proprietary usage metering, arbitrary operation-count quotas, or daily/monthly/per-user/per-device quotas. Local reliability/resource safeguards remain permitted.
+- No RCommander proprietary usage metering, arbitrary operation-count quotas, or daily/monthly/per-user/per-device quotas. Local reliability/resource safeguards remain permitted.
 - Windows 10 on the user's local PC is the only currently validated local target.
 
 The cancelled ZM-012 modes, D3/D4 Named Pipe owner handoff, and former Activation Broker are not dependencies and must not be reintroduced.
@@ -25,22 +25,22 @@ The cancelled ZM-012 modes, D3/D4 Named Pipe owner handoff, and former Activatio
 
 Use two independently authenticated sides converging at one relay:
 
-1. **ChatGPT MCP client -> Zone MCP Relay (HTTPS / Streamable HTTP).** ChatGPT authenticates as an OAuth client to the Zone MCP authorization server. The relay is the public MCP Resource Server and validates the access token on every request.
-2. **Zone MCP Remote Device -> Zone MCP Relay (outbound TLS connection).** The local Device uses a separate device-oriented OAuth authorization flow and maintains an outbound persistent connection. No inbound port forwarding to the user's PC is required.
-3. **Relay -> Device -> Local MCP executor.** The relay routes a validated tool call to the bound device. The Device invokes the local Zone MCP tool executor under the launching Windows user's privileges and returns the result through the relay.
+1. **ChatGPT MCP client -> RCommander Relay (HTTPS / Streamable HTTP).** ChatGPT authenticates as an OAuth client to the RCommander authorization server. The relay is the public MCP Resource Server and validates the access token on every request.
+2. **RCommander Remote Device -> RCommander Relay (outbound TLS connection).** The local Device uses a separate device-oriented OAuth authorization flow and maintains an outbound persistent connection. No inbound port forwarding to the user's PC is required.
+3. **Relay -> Device -> Local MCP executor.** The relay routes a validated tool call to the bound device. The Device invokes the local RCommander tool executor under the launching Windows user's privileges and returns the result through the relay.
 
 The two OAuth identities are different:
 
-- ChatGPT-side access token: identifies the account/principal authorized to call the Zone MCP remote resource.
+- ChatGPT-side access token: identifies the account/principal authorized to call the RCommander remote resource.
 - Device-side access token: identifies one enrolled Remote Device to the relay.
 
 Neither token proves that a human personally initiated a particular tool call. A ChatGPT client certificate, if used, identifies the OpenAI-managed client transport and is not an end-user identity assertion.
 
 ### 2.1 Preferred local execution boundary (proposal)
 
-Prefer a local Remote Device process that owns a child Zone MCP executor over stdio:
+Prefer a local Remote Device process that owns a child RCommander executor over stdio:
 
-- `zone-mcp remote start` starts the Device runtime.
+- `rcommander remote start` starts the Device runtime.
 - The Device starts the local MCP executor as a child process using the existing stdio MCP transport.
 - The Device dispatches validated remote calls to that child through MCP `tools/call` and returns structured results.
 - Both processes run under the same Windows user token; no elevation, impersonation, local TCP listener, Named Pipe owner activation, or public local endpoint is needed.
@@ -54,12 +54,12 @@ This is the preferred design because it preserves the existing stdio server and 
 sequenceDiagram
     participant U as User
     participant C as ChatGPT MCP client
-    participant AS as Zone MCP Authorization Server
-    participant R as Zone MCP Relay / MCP Resource Server
+    participant AS as RCommander Authorization Server
+    participant R as RCommander Relay / MCP Resource Server
     participant D as Local Remote Device
-    participant L as Local Zone MCP executor (stdio)
+    participant L as Local RCommander executor (stdio)
 
-    U->>C: Invoke an enabled Zone MCP tool
+    U->>C: Invoke an enabled RCommander tool
     C->>R: HTTPS MCP request + OAuth access token
     R->>AS: Validate token metadata/signature or introspection
     AS-->>R: Valid principal, audience, scopes, expiry
@@ -84,35 +84,35 @@ The relay must not trust a WebSocket/realtime notification as the authoritative 
 
 - Relay exposes HTTPS MCP endpoint and OAuth 2.0 Protected Resource Metadata (RFC 9728).
 - Authorization server exposes OAuth metadata (RFC 8414 or OIDC Discovery) and supports Authorization Code + PKCE S256.
-- Echo and validate the `resource` parameter throughout the flow; access token audience must be the exact Zone MCP MCP resource.
+- Echo and validate the `resource` parameter throughout the flow; access token audience must be the exact RCommander MCP resource.
 - Validate issuer, audience, expiry, scopes, token status/revocation and the authenticated principal on every MCP request.
 - Use CIMD, DCR or a predefined client only after verifying the current ChatGPT integration requirements. Prefer the stable ChatGPT CIMD route when the issuer requirements are met; do not assume a client secret is available to ChatGPT.
 - Use per-tool `securitySchemes` and return proper OAuth challenges. Never rely on ChatGPT UI visibility alone as authorization.
 
 OpenAI's current plugin authentication documentation describes ChatGPT as an OAuth authorization-code + PKCE client, supports CIMD/DCR, requires resource metadata and per-request token validation, and documents an OpenAI-managed client certificate for transport-level client identification. That certificate is not proof of the human user's ChatGPT account. Source: https://developers.openai.com/plugins/build/auth
 
-**Identity question remains open:** the earlier ZM-014 requirement to verify the actual ChatGPT account must be reassessed against this transport. A Zone MCP account login, external IdP login, OAuth `sub`, or OpenAI-managed mTLS certificate must not be labelled a verified ChatGPT account unless there is a supported cryptographic linkage. The new trust model may not need this identity claim at all; do not silently revive the old Sign in with ChatGPT flow.
+**Identity question remains open:** the earlier ZM-014 requirement to verify the actual ChatGPT account must be reassessed against this transport. A RCommander account login, external IdP login, OAuth `sub`, or OpenAI-managed mTLS certificate must not be labelled a verified ChatGPT account unless there is a supported cryptographic linkage. The new trust model may not need this identity claim at all; do not silently revive the old Sign in with ChatGPT flow.
 
 ### 4.2 Remote Device -> Relay
 
 **Proposed baseline:** OAuth Device Authorization Grant (RFC 8628). Add a PKCE S256 device-binding extension only if the selected authorization server explicitly supports and documents it; do not describe PKCE as a mandatory RFC 8628 parameter:
 
 1. Device generates a high-entropy verifier/challenge and requests a short-lived device authorization transaction.
-2. Device displays a verification URI and user code; browser authentication/approval is performed against the Zone MCP authorization service.
+2. Device displays a verification URI and user code; browser authentication/approval is performed against the RCommander authorization service.
 3. Device polls only within the server-provided interval and expiry; handle `authorization_pending`, `slow_down`, denial and expiry as distinct states.
-4. Token is issued for the Zone MCP device-relay audience and narrow device scopes; no ChatGPT resource scopes are reused.
+4. Token is issued for the RCommander device-relay audience and narrow device scopes; no ChatGPT resource scopes are reused.
 5. Device opens an outbound TLS channel. Prefer a short-lived channel ticket or access token for channel establishment; never send a long-lived refresh token in a URL or log.
 6. Refresh token rotation, replay detection, device revocation and logout are explicit server-side contracts.
 
-The inspected Desktop Commander package snapshot uses a custom `/device/start` and `/device/poll` flow with PKCE S256 and persists a device ID/session. It then uses a Supabase Realtime channel and server-side device records. This is evidence of one implementation pattern, not a standard OAuth endpoint contract to copy. Zone MCP should use a documented grant and own its server-side token lifecycle.
+The inspected Desktop Commander package snapshot uses a custom `/device/start` and `/device/poll` flow with PKCE S256 and persists a device ID/session. It then uses a Supabase Realtime channel and server-side device records. This is evidence of one implementation pattern, not a standard OAuth endpoint contract to copy. RCommander should use a documented grant and own its server-side token lifecycle.
 
 ### 4.3 Device-to-user/account binding
 
 The relay must establish which authenticated ChatGPT-side principal may address which enrolled Device. Proposed initial model:
 
-- One Zone MCP account/tenant can enroll one or more named Devices.
-- The browser approval flow binds the device to the authenticated Zone MCP account.
-- ChatGPT OAuth authorization produces a principal in the same Zone MCP account namespace.
+- One RCommander account/tenant can enroll one or more named Devices.
+- The browser approval flow binds the device to the authenticated RCommander account.
+- ChatGPT OAuth authorization produces a principal in the same RCommander account namespace.
 - Relay policy maps that principal to an explicitly selected/authorized device. No device ID supplied by the model is trusted as authorization.
 - First release may constrain an account to one active Device for simplicity, but this is a product rule to ratify, not an implicit technical quota. It must not be confused with an operation-count quota.
 
@@ -181,13 +181,13 @@ Sources: https://developers.openai.com/plugins/build/chatgpt-ui (MCP Apps UI and
 - Use strict TLS validation, bounded frames, bounded queues, deadlines, cancellation, connection backoff with jitter and heartbeat/readiness checks.
 - Do not send tool arguments, file contents, command output or credentials to analytics/telemetry by default. Audit the minimum required metadata and redact sensitive fields.
 - Define hosting, database, backups, retention, region/data residency, incident response, abuse controls and service cost before operating a production relay.
-- No Zone MCP operation-count billing or artificial daily/monthly/per-device quotas. Hosting/capacity protections must be transparent and must not be repackaged as a usage quota.
+- No RCommander operation-count billing or artificial daily/monthly/per-device quotas. Hosting/capacity protections must be transparent and must not be repackaged as a usage quota.
 
 ## 10. Trust and threat model
 
 | Threat | Treatment |
 |---|---|
-| Stolen ChatGPT/Zone MCP OAuth token | Short-lived audience-bound access tokens, refresh rotation/revocation, per-request validation, TLS, redaction |
+| Stolen ChatGPT/RCommander OAuth token | Short-lived audience-bound access tokens, refresh rotation/revocation, per-request validation, TLS, redaction |
 | Stolen Device refresh token | DPAPI-protected local storage, device-specific scopes, rotation/replay detection, server-side device revoke |
 | Cross-account/device routing | Principal-to-device binding enforced by relay; never trust model-supplied device IDs |
 | Duplicate/replayed delivery | Unique call IDs, atomic claim/lease, dedupe, explicit `OUTCOME_UNKNOWN` after ambiguous crash |
@@ -211,7 +211,7 @@ These are proposals, not current implementation authorization:
 
 ## 12. Open decisions and blockers
 
-- Zone MCP account/identity provider and whether the earlier actual-ChatGPT-account identity requirement remains necessary.
+- RCommander account/identity provider and whether the earlier actual-ChatGPT-account identity requirement remains necessary.
 - ChatGPT OAuth client identification mode: CIMD, DCR or predefined client; OpenAI-managed mTLS/IP allowlisting support and availability must be tested on the intended account/workspace.
 - Device OAuth issuer and exact standard grant profile; the upstream custom `/device/start`/`poll` endpoint is not a drop-in standard.
 - One Device per account vs multiple Devices and how ChatGPT selects the target.

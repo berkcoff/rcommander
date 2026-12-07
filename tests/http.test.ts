@@ -3,10 +3,10 @@ import { once } from 'node:events';
 import { request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createZoneMcpHttpHost } from '../src/http.js';
+import { createRCommanderHttpHost } from '../src/http.js';
 
 describe('loopback Streamable HTTP host', () => {
-  let host: ReturnType<typeof createZoneMcpHttpHost> | undefined;
+  let host: ReturnType<typeof createRCommanderHttpHost> | undefined;
 
   afterEach(async () => {
     if (host) {
@@ -16,7 +16,7 @@ describe('loopback Streamable HTTP host', () => {
   });
 
   async function startHost(): Promise<URL> {
-    host = createZoneMcpHttpHost(0);
+    host = createRCommanderHttpHost(0);
     host.server.listen(0, '127.0.0.1');
     await once(host.server, 'listening');
 
@@ -49,7 +49,7 @@ describe('loopback Streamable HTTP host', () => {
   it('serves the local filesystem and PowerShell tool surface over the official Streamable HTTP client', async () => {
     const endpoint = await startHost();
     const client = new Client({
-      name: 'zone-mcp-http-test-client',
+      name: 'rcommander-http-test-client',
       version: '0.2.0'
     });
     const transport = new StreamableHTTPClientTransport(endpoint);
@@ -78,7 +78,7 @@ describe('loopback Streamable HTTP host', () => {
       };
 
       expect(status.status).toBe('ok');
-      expect(status.service).toBe('zone-mcp');
+      expect(status.service).toBe('rcommander');
       expect(status.capabilities).toBeDefined();
       expect(status.capabilities?.filesystem).toBe(true);
 

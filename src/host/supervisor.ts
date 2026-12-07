@@ -9,8 +9,8 @@ import { assertNoReparsePoints } from '../storage/windows.js';
 const execFileAsync = promisify(execFile);
 const MODULE_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ROOT = path.resolve(MODULE_DIRECTORY, '../..');
-const DEFAULT_SCRIPT_PATH = path.join(PACKAGE_ROOT, 'scripts', 'zone-mcp-host-supervisor.ps1');
-const DEFAULT_NATIVE_HELPER_PATH = path.join(PACKAGE_ROOT, 'scripts', 'ZoneMcpSupervisorNative.cs');
+const DEFAULT_SCRIPT_PATH = path.join(PACKAGE_ROOT, 'scripts', 'rcommander-host-supervisor.ps1');
+const DEFAULT_NATIVE_HELPER_PATH = path.join(PACKAGE_ROOT, 'scripts', 'RCommanderSupervisorNative.cs');
 const DEFAULT_HOST_SCRIPT_PATH = path.resolve(MODULE_DIRECTORY, '../http.js');
 
 export type HostSupervisorState =

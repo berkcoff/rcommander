@@ -10,7 +10,7 @@ import path from 'node:path';
 import { initializeUserStorageAt } from '../src/storage/journal.js';
 import { resolveUserDataLocation } from '../src/storage/windows.js';
 import { CONFIG_FILE_NAME, createProtectedJsonAt } from '../src/storage/secure-json.js';
-import { createDefaultZoneConfig } from '../src/setup/defaults.js';
+import { createDefaultRCommanderConfig } from '../src/setup/defaults.js';
 import type { UserDataLocation } from '../src/storage/contracts.js';
 import type { HostSupervisorPort } from '../src/host/supervisor.js';
 
@@ -62,7 +62,7 @@ describe('read-only diagnostics', () => {
   it('reports the current owner-approved stdio trust model without stale OAuth or local-activation blockers', async () => {
     const report = await collectDiagnostics({ npm_config_user_agent: 'npm/12.2.3 node/v26.13.1 win32 x64' });
     expect(report.schemaVersion).toBe(1);
-    expect(report.service).toBe('zone-mcp');
+    expect(report.service).toBe('rcommander');
     expect(report.summary.overall).toBe('INCOMPLETE');
     expect(report.checks.find((item) => item.id === 'package.cli')?.state).toBe('READY');
     expect(report.checks.find((item) => item.id === 'runtime.npm')?.state).toBe('READY');
@@ -79,12 +79,12 @@ describe('read-only diagnostics', () => {
 });
 
 async function withHostStorageFixture(run: (location: UserDataLocation) => Promise<void>): Promise<void> {
-  const base = await mkdtemp(path.join(tmpdir(), 'zone-mcp-cli-host-'));
+  const base = await mkdtemp(path.join(tmpdir(), 'rcommander-cli-host-'));
   try {
     const resolved = await resolveUserDataLocation();
-    const location: UserDataLocation = { ...resolved, root: path.win32.join(base, 'ZoneMCP'), localAppData: base };
+    const location: UserDataLocation = { ...resolved, root: path.win32.join(base, 'RCommander'), localAppData: base };
     await initializeUserStorageAt(location);
-    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultZoneConfig());
+    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultRCommanderConfig());
     await run(location);
   } finally {
     await rm(base, { recursive: true, force: true });
@@ -147,7 +147,7 @@ describe('CLI execution', () => {
     const stderr = vi.fn();
     const result = await runCli(['--version'], { stdout, stderr });
     expect(result).toBe(CLI_EXIT_CODES.success);
-    expect(stdout).toHaveBeenCalledWith('zone-mcp 0.2.0');
+    expect(stdout).toHaveBeenCalledWith('rcommander 0.2.0');
     expect(stderr).not.toHaveBeenCalled();
   });
   it('requires an interactive terminal for setup when no prompt adapter is supplied', async () => {

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { createOperationContext } from '../src/operations/context.js';
 import { McpServerManager, type ManagerConfig } from '../src/mcp-manager.js';
 
-const enabled = process.env.ZONE_MCP_EXTERNAL_MCP_TESTS === '1';
+const enabled = process.env.RCOMMANDER_EXTERNAL_MCP_TESTS === '1';
 const root = process.cwd();
 const node = process.execPath;
 const globalModules = join(process.env.APPDATA ?? '', 'npm', 'node_modules');
@@ -19,9 +19,9 @@ async function runUpstream(
   config: ManagerConfig['mcpServers'][string],
   verify: (client: Client, tools: Array<{ name: string }>) => Promise<void>
 ): Promise<void> {
-  const host = new McpServer({ name: 'zone-mcp-external-acceptance', version: '0.2.0' });
+  const host = new McpServer({ name: 'rcommander-external-acceptance', version: '0.2.0' });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: 'zone-mcp-external-acceptance-client', version: '1.0.0' });
+  const client = new Client({ name: 'rcommander-external-acceptance-client', version: '1.0.0' });
   const managerConfig: ManagerConfig = { version: 1, mcpServers: { [id]: config } };
   const manager = new McpServerManager(host, { loadConfig: async () => structuredClone(managerConfig) });
   const operation = createOperationContext({ timeoutMs: 90_000 });

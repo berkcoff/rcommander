@@ -1,13 +1,13 @@
 import './security/sanitize-runtime-env.js';
 import { serveStdio } from '@modelcontextprotocol/server/stdio';
-import { createZoneMcpServer } from './mcp-server.js';
+import { createRCommanderServer } from './mcp-server.js';
 import { HostLifecycle } from './operations/host-lifecycle.js';
 
 const lifecycle = new HostLifecycle();
-const handle = serveStdio(() => createZoneMcpServer(lifecycle), {
+const handle = serveStdio(() => createRCommanderServer(lifecycle), {
   onerror(error) {
     // Never write diagnostics to stdout: it is reserved for MCP framing.
-    process.stderr.write('Zone MCP stdio transport error: ' + error.name + '\n');
+    process.stderr.write('RCommander stdio transport error: ' + error.name + '\n');
   }
 });
 let shutdownPromise: Promise<void> | undefined;
@@ -18,11 +18,11 @@ function shutdown(): Promise<void> {
     process.stdin.pause();
     process.stdin.destroy();
     if (forced) {
-      process.stderr.write('Zone MCP Host exceeded its 10-second shutdown grace; terminating without replay.\n');
+      process.stderr.write('RCommander Host exceeded its 10-second shutdown grace; terminating without replay.\n');
       process.exit(1);
     }
   }).catch(() => {
-    process.stderr.write('Zone MCP Host shutdown failed; terminating without replay.\n');
+    process.stderr.write('RCommander Host shutdown failed; terminating without replay.\n');
     process.exit(1);
   });
   return shutdownPromise;

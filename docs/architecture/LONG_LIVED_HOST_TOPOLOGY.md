@@ -1,4 +1,4 @@
-> **SUPERSEDED DESIGN (2026-12-05).** This Host/Activation Broker topology belongs to the former local owner-consent architecture. ZM-012 consent modes and the Activation Broker/Named Pipe owner handoff were cancelled. The current product direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP cloud Relay. Host lifecycle and HTTP-versus-stdio binding require a new direct-local review; do not implement this document as current architecture.
+> **SUPERSEDED DESIGN (2026-12-05).** This Host/Activation Broker topology belongs to the former local owner-consent architecture. ZM-012 consent modes and the Activation Broker/Named Pipe owner handoff were cancelled. The current product direction is direct ChatGPT-to-local RCommander connectivity through OpenAI Secure MCP Tunnel, with no RCommander cloud Relay. Host lifecycle and HTTP-versus-stdio binding require a new direct-local review; do not implement this document as current architecture.
 
 # OD-ACT-01 — Long-Lived MCP Host and Exact-Instance Activation Topology
 
@@ -9,11 +9,11 @@ Date: 2026-12-04
 
 ## 1. Decision
 
-Adopt a **single long-lived Zone MCP Host using a loopback Streamable HTTP MCP endpoint**, with the Secure MCP Tunnel client operating as a separate transport process that forwards the remote ChatGPT connection to that endpoint.
+Adopt a **single long-lived RCommander Host using a loopback Streamable HTTP MCP endpoint**, with the Secure MCP Tunnel client operating as a separate transport process that forwards the remote ChatGPT connection to that endpoint.
 
-The normal local invocation of the installed Zone MCP npm module/CLI is the owner-control entry point, as required by OD-ACT-03. The CLI acts as the local controller: it discovers and authenticates to the authoritative Host through the local Activation Broker, starts the Host only when none is running, and presents the approved ZM-012 interaction. No separate installed Native Launcher or standalone PowerShell activation application is required. It must not create a second active Host when one already exists.
+The normal local invocation of the installed RCommander npm module/CLI is the owner-control entry point, as required by OD-ACT-03. The CLI acts as the local controller: it discovers and authenticates to the authoritative Host through the local Activation Broker, starts the Host only when none is running, and presents the approved ZM-012 interaction. No separate installed Native Launcher or standalone PowerShell activation application is required. It must not create a second active Host when one already exists.
 
-The Host may be running and ChatGPT may already be connected while its authorization state is unactivated or awaiting persistent-consent recovery. A remote connection, tunnel connection, MCP initialize, tool discovery, reconnect, or health check never activates it. The owner's normal local invocation of the installed Zone MCP npm module/CLI is the approved intent signal; internal Windows-context/IPC checks remain mandatory. A fresh mode selection is required only when no valid persistent-consent recovery applies.
+The Host may be running and ChatGPT may already be connected while its authorization state is unactivated or awaiting persistent-consent recovery. A remote connection, tunnel connection, MCP initialize, tool discovery, reconnect, or health check never activates it. The owner's normal local invocation of the installed RCommander npm module/CLI is the approved intent signal; internal Windows-context/IPC checks remain mandatory. A fresh mode selection is required only when no valid persistent-consent recovery applies.
 
 This remains the owner-approved target transport topology. OD-ACT-03 subsequently defines the installed npm module/CLI as the local owner-control entry point; references below to the PowerShell Launcher are superseded by that requirement. This document does not implement or authorize the Host supervisor, HTTP authentication, tunnel, local CLI-to-Host integration, IPC production code, activation state machine, approval UI, persistent consent, or any OS capability.
 
@@ -44,7 +44,7 @@ The installed npm module/CLI uses the local Activation Broker as a stable contro
                     127.0.0.1
                          |
               +----------------------+
-              |  Zone MCP Host      |
+              |  RCommander Host      |
               |  single instance    |
               |                      |
               | MCP HTTP adapter     |
@@ -66,7 +66,7 @@ The diagram is logical. The tunnel-client must be configured to forward only to 
 
 ## 4. Process roles and ownership
 
-### 4.1 Zone MCP Host
+### 4.1 RCommander Host
 
 - One authoritative Host instance per installation/user profile by default.
 - Owns the MCP HTTP endpoint, MCP sessions, Activation Broker, Security Engine, audit writer and authorization state.
@@ -99,7 +99,7 @@ The exact packaging boundary (Host self-supervision versus separate supervisor p
 
 ### 4.4 Installed npm module / local CLI controller
 
-The documented owner entry point is the normal local invocation of the installed Zone MCP npm module. There is no separate installed Native Launcher or standalone PowerShell activation application. The local CLI/controller:
+The documented owner entry point is the normal local invocation of the installed RCommander npm module. There is no separate installed Native Launcher or standalone PowerShell activation application. The local CLI/controller:
 1. Requires an interactive local terminal for the owner-facing ZM-012 mode selection; non-interactive/background invocation cannot silently select a mode.
 2. Discovers the installation's Host using protected local rendezvous metadata.
 3. If exactly one valid Host is running, authenticates to that instance's Activation Broker.
@@ -159,7 +159,7 @@ The Activation Broker should use a separate local IPC channel (Named Pipes remai
 3. Tunnel-client connects to that endpoint; ChatGPT may send MCP initialize/discovery requests and discover harmless tools. The current SDK v2.4.0 protocol path is stateless per request; do not assume a persistent MCP session ID.
 4. Host begins in an unactivated/recovery-pending state; no protected operation is allowed until authorization is established.
 5. The Host may restore persistent consent only after every OD-ACT-02/07 binding is verified; otherwise it remains `REAUTHENTICATION_REQUIRED` and protected operations are denied.
-6. If the owner needs to inspect/control the Host or a fresh consent choice is required, the owner invokes the installed Zone MCP npm module/CLI locally.
+6. If the owner needs to inspect/control the Host or a fresh consent choice is required, the owner invokes the installed RCommander npm module/CLI locally.
 7. The CLI attaches to the exact existing Host over the approved Named Pipe protocol; this local handoff is not required for an already verified persistent-consent recovery.
 8. If no valid persistent-consent recovery applies, the owner selects persistent full, current-session full, or restricted per-operation mode.
 9. The Host transitions its authorization state; the already-established ChatGPT MCP connection continues to target the same process.
@@ -168,7 +168,7 @@ No ChatGPT reconnect is required merely because the owner activates the Host, pr
 
 ### 6.2 No Host running
 
-1. Owner invokes the installed Zone MCP npm module/CLI locally.
+1. Owner invokes the installed RCommander npm module/CLI locally.
 2. The CLI asks the approved lifecycle owner to start the canonical Host.
 3. Host becomes ready but remains unactivated until a valid consent state is established.
 4. The CLI authenticates to that exact Host and presents mode selection if no verified persistent-consent recovery applies.
@@ -198,7 +198,7 @@ The Host is not considered authorized merely because the local CLI started it or
 
 The Host is process-singleton, but authorization still needs a precise principal/session scope. The pinned MCP TypeScript SDK v2.4.0 exposes a stateless per-request handler for the current 2026-07-28 protocol revision; that revision does not use `Mcp-Session-Id`. The Node Host process remains long-lived, but `createMcpHandler` builds a fresh MCP server instance for each HTTP request.
 
-Consequences for Zone MCP:
+Consequences for RCommander:
 - Do not use `Mcp-Session-Id` or a ChatGPT conversation identifier as the authorization-session identity for the current protocol path.
 - Any owner activation and authorization-generation state must live in a Host-owned shared service, not in an individual per-request `McpServer` instance.
 - After OAuth is implemented, each request must carry a verified principal from the Resource Server boundary. Bind authorization state to the verified issuer + subject and the Host activation generation; do not infer identity from tunnel IDs or MCP arguments.
@@ -223,7 +223,7 @@ The following conditions fail closed:
 - audit failure or authorization-state race.
 
 No fallback may:
-- activate all discovered Zone MCP processes;
+- activate all discovered RCommander processes;
 - start a second Host to avoid a failed attach;
 - inherit consent from the old process into a new one;
 - convert transport connectivity into authorization;
@@ -276,4 +276,4 @@ The D3 positive handshake uses a separate PowerShell client process. The server 
 
 ## Current architecture correction — 2026-12-05
 
-The former Remote Device/Relay transport and this long-lived Host/Activation Broker design are superseded. Current direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated Relay. The local ZM-012 consent modes and Activation Broker/Named Pipe owner handoff are cancelled. Host lifecycle and transport binding must be redesigned/reviewed for the direct-local topology; do not treat the old supervisor/rendezvous design as current. See `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.
+The former Remote Device/Relay transport and this long-lived Host/Activation Broker design are superseded. Current direction is direct ChatGPT-to-local RCommander connectivity through OpenAI Secure MCP Tunnel, with no RCommander-operated Relay. The local ZM-012 consent modes and Activation Broker/Named Pipe owner handoff are cancelled. Host lifecycle and transport binding must be redesigned/reviewed for the direct-local topology; do not treat the old supervisor/rendezvous design as current. See `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`.

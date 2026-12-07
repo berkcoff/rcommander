@@ -10,7 +10,7 @@ import { applyAndVerifyAcl, resolveUserDataLocation, verifyAcl } from '../src/st
 const roots: string[] = [];
 const execFileAsync = promisify(execFile);
 async function fixture(): Promise<string> {
-  const root = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-audit-d5b-'));
+  const root = await mkdtemp(path.join(os.tmpdir(), 'rcommander-audit-d5b-'));
   roots.push(root);
   return root;
 }
@@ -54,7 +54,7 @@ describe('D5-B audit writer hardening', () => {
       runner, 'run', 'tests/fixtures/audit-writer-child.test.ts', '--reporter=dot', '--testTimeout=30000'
     ], {
       cwd: process.cwd(), timeout: 30000, maxBuffer: 64 * 1024,
-      env: { ...process.env, ZONE_MCP_AUDIT_CHILD_FILE: file }
+      env: { ...process.env, RCOMMANDER_AUDIT_CHILD_FILE: file }
     });
     const results = await Promise.all([runChild(), runChild()]);
     expect(results).toHaveLength(2);
@@ -73,7 +73,7 @@ describe('D5-B audit writer hardening', () => {
       runner, 'run', 'tests/fixtures/audit-lock-holder.test.ts', '--reporter=dot', '--pool=threads', '--maxWorkers=1'
     ], {
       cwd: process.cwd(), windowsHide: true, stdio: 'ignore',
-      env: { ...process.env, ZONE_MCP_AUDIT_LOCK_HOLDER_PATH: lockPath }
+      env: { ...process.env, RCOMMANDER_AUDIT_LOCK_HOLDER_PATH: lockPath }
     });
     let ready = false;
     try {

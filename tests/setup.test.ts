@@ -8,15 +8,15 @@ import { resolveUserDataLocation } from '../src/storage/windows.js';
 import type { UserDataLocation } from '../src/storage/contracts.js';
 import { getBootstrapStatus } from '../src/health.js';
 import { inspectSetupConfigAt } from '../src/setup/inspect.js';
-import { createDefaultZoneConfig } from '../src/setup/defaults.js';
+import { createDefaultRCommanderConfig } from '../src/setup/defaults.js';
 import { runSetupWizardAt } from '../src/setup/index.js';
 
 const temporaryRoots: string[] = [];
 async function createLocation(): Promise<UserDataLocation> {
   const identity = await resolveUserDataLocation();
-  const parent = await mkdtemp(path.join(tmpdir(), 'zone-mcp-setup-test-'));
+  const parent = await mkdtemp(path.join(tmpdir(), 'rcommander-setup-test-'));
   temporaryRoots.push(parent);
-  return { root: path.join(parent, 'ZoneMCP'), localAppData: parent, userSid: identity.userSid };
+  return { root: path.join(parent, 'RCommander'), localAppData: parent, userSid: identity.userSid };
 }
 afterEach(async () => {
   for (const root of temporaryRoots.splice(0)) await rm(root, { recursive: true, force: true });
@@ -70,7 +70,7 @@ describe.runIf(process.platform === 'win32')('CLI-3 protected setup wizard', () 
   it('recognizes an existing valid config and repairs only the journal checkpoint', async () => {
     const location = await createLocation();
     await initializeUserStorageAt(location);
-    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultZoneConfig());
+    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultRCommanderConfig());
     const result = await runSetupWizardAt(location, prompts([]));
     expect(result).toEqual({ state: 'ALREADY_CONFIGURED', root: location.root });
     const journal = await loadSetupJournalAt(location);
@@ -81,7 +81,7 @@ describe.runIf(process.platform === 'win32')('CLI-3 protected setup wizard', () 
   it('preserves an existing unsafe config and never overwrites it', async () => {
     const location = await createLocation();
     await initializeUserStorageAt(location);
-    const unsafe = { ...createDefaultZoneConfig(), server: { ...createDefaultZoneConfig().server, transport: 'stdio' as const } };
+    const unsafe = { ...createDefaultRCommanderConfig(), server: { ...createDefaultRCommanderConfig().server, transport: 'stdio' as const } };
     await createProtectedJsonAt(location, CONFIG_FILE_NAME, unsafe);
     const original = await readFile(path.join(location.root, CONFIG_FILE_NAME), 'utf8');
     await expect(runSetupWizardAt(location, prompts([]))).rejects.toMatchObject({ code: 'SETUP_CONFIG_UNSAFE' });
@@ -91,7 +91,7 @@ describe.runIf(process.platform === 'win32')('CLI-3 protected setup wizard', () 
   it('does not overwrite an existing protected JSON file', async () => {
     const location = await createLocation();
     await initializeUserStorageAt(location);
-    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultZoneConfig());
-    await expect(createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultZoneConfig())).rejects.toMatchObject({ code: 'STORAGE_FILE_ALREADY_EXISTS' });
+    await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultRCommanderConfig());
+    await expect(createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultRCommanderConfig())).rejects.toMatchObject({ code: 'STORAGE_FILE_ALREADY_EXISTS' });
   }, 30000);
 });

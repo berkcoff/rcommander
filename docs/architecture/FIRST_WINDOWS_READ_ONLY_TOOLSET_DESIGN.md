@@ -1,6 +1,6 @@
-> **SUPERSEDED BY OWNER-APPROVED ZM-017 ? 2026-12-06.** This document is historical only. Its read-only-only boundary, manually configured filesystem roots, Security Engine enforcement, server principal and OAuth/consent-related implementation gates are not current requirements. Do not implement from the historical R0-R5 plan. Current authority: `docs/DECISION_LOG.md` (ZM-017), `docs/ROADMAP.md` (Current architecture and execution baseline), and `docs/specifications/MCP_TOOL_CATALOG.md`. Zone MCP runs as the launching Windows account; ordinary Windows permissions and bounded reliability safeguards apply.
+> **SUPERSEDED BY OWNER-APPROVED ZM-017 ? 2026-12-06.** This document is historical only. Its read-only-only boundary, manually configured filesystem roots, Security Engine enforcement, server principal and OAuth/consent-related implementation gates are not current requirements. Do not implement from the historical R0-R5 plan. Current authority: `docs/DECISION_LOG.md` (ZM-017), `docs/ROADMAP.md` (Current architecture and execution baseline), and `docs/specifications/MCP_TOOL_CATALOG.md`. RCommander runs as the launching Windows account; ordinary Windows permissions and bounded reliability safeguards apply.
 
-> **SUPERSEDED OWNER DIRECTION - 2026-12-06:** The Security Engine authorization layer, fixed server principal, local path-policy enforcement through that engine, and R0-R5 package labels below are no longer the approved implementation direction. The owner has directed that launching Zone MCP and connecting the trusted ChatGPT client is sufficient trust; do not wire Security Engine into MCP calls or add another identity/consent layer. This document remains historical design context only where it conflicts with this update. The first toolset remains read-only and bounded; no filesystem tools or roots are enabled by this notice.
+> **SUPERSEDED OWNER DIRECTION - 2026-12-06:** The Security Engine authorization layer, fixed server principal, local path-policy enforcement through that engine, and R0-R5 package labels below are no longer the approved implementation direction. The owner has directed that launching RCommander and connecting the trusted ChatGPT client is sufficient trust; do not wire Security Engine into MCP calls or add another identity/consent layer. This document remains historical design context only where it conflicts with this update. The first toolset remains read-only and bounded; no filesystem tools or roots are enabled by this notice.
 # First Windows read-only toolset: trust boundary, design and delivery plan
 
 Date: 2026-12-05
@@ -10,9 +10,9 @@ Status: **OWNER_APPROVED TRUST BOUNDARY; DESIGN / IMPLEMENTATION PLAN ONLY; NO O
 
 For the first group of Windows read-only MCP tools, the owner approves the direct-local trust boundary:
 
-`ChatGPT connector access -> OpenAI Secure MCP Tunnel -> local tunnel-client -> local Zone MCP Host -> local Windows read-only adapter`.
+`ChatGPT connector access -> OpenAI Secure MCP Tunnel -> local tunnel-client -> local RCommander Host -> local Windows read-only adapter`.
 
-No separate end-user OAuth/OIDC authentication is required for this first read-only group. This is a scoped product decision, not a claim that the Runtime API key identifies a human ChatGPT user. The Runtime API key authenticates tunnel-client to OpenAI. Zone MCP does not assert verified human identity, ChatGPT account identity, or per-request personal presence.
+No separate end-user OAuth/OIDC authentication is required for this first read-only group. This is a scoped product decision, not a claim that the Runtime API key identifies a human ChatGPT user. The Runtime API key authenticates tunnel-client to OpenAI. RCommander does not assert verified human identity, ChatGPT account identity, or per-request personal presence.
 
 The trust boundary is the configured ChatGPT connector/tunnel/workspace access and the local Host process boundary. The local process runs with the launching Windows user's permissions. Local safeguards remain mandatory and are not an OS sandbox; they do not protect against malicious software running as the same Windows user or a compromised trusted client.
 
@@ -78,7 +78,7 @@ These are initial engineering limits proposed for this read-only group. They may
 - Do not persist search indexes, file snapshots, content hashes as a long-lived inventory, task checkpoints or user file metadata databases.
 - Audit only the D5-approved minimized fields: timestamp, tool/action identifier, policy decision, outcome, fixed error code and duration where applicable. Do not audit file contents, search terms, raw arguments, full paths, filenames or returned data.
 - Audit write/integrity failure blocks the filesystem operation. Do not silently bypass audit.
-- Do not add persistent verbose logging or send filesystem data to a Zone MCP cloud service; no such service exists.
+- Do not add persistent verbose logging or send filesystem data to a RCommander cloud service; no such service exists.
 
 ## 7. Implementation readiness gaps found in current source
 
@@ -123,7 +123,7 @@ The group is eligible for a controlled release only when:
 
 ## 10. Explicit non-goals
 
-No OAuth/OIDC provider, Zone MCP account, Relay, identity broker, local consent UI, local capability selector, filesystem writes, command execution, secret access, process management, desktop automation, Git tools, background tasks, MCP Tasks, persistent indexing, cloud storage, telemetry or npm publication.
+No OAuth/OIDC provider, RCommander account, Relay, identity broker, local consent UI, local capability selector, filesystem writes, command execution, secret access, process management, desktop automation, Git tools, background tasks, MCP Tasks, persistent indexing, cloud storage, telemetry or npm publication.
 
 ## R2 implementation update - 2026-12-06
 
@@ -139,7 +139,7 @@ No OAuth/OIDC provider, Zone MCP account, Relay, identity broker, local consent 
 **R2 scope clarification:** this owner-directed `fs_list` + `fs_search` package supersedes the historical R0-R5 package table above (which placed `fs_stat` in R2 and `fs_search` in R4). Directory enumeration is streamed and bounded: `fs_list` examines at most `offset + limit + 1` names; `total` is `null` when more entries exist beyond the bounded scan. `fs_search` reads no more than the remaining visit budget plus one entry per directory to detect truncation. After this final bounded-enumeration refinement, the focused filesystem suite passed (5/5), typecheck/build/stdio smoke passed, and `git diff --check` passed. The earlier full-suite run passed 120 tests with 2 skipped before this final refinement; a full-suite rerun after the refinement was not recorded as complete.
 ## Superseding owner decision ZM-017 - 2026-12-06
 
-The earlier first-read-only-toolset/root-allowlist plan below is superseded by owner-approved ZM-017 in `docs/DECISION_LOG.md`. Zone MCP launch + trusted ChatGPT connection grants the AI full local filesystem, PowerShell/command, process and PC-resource capabilities available to the launching Windows account. No per-directory root configuration, Security Engine authorization, server principal, OAuth or local consent prompt is required. Windows ACL/UAC and the actual process token remain the privilege boundary. Existing R0-R5 package sequencing and any read-only-only or allowlisted-root statements below are historical and must not be treated as current policy. Current code is not yet fully capable: `fs_list` and `fs_search` still use the empty roots list until the filesystem adapter is updated; write tools, PowerShell, process and resource tools remain unimplemented.
+The earlier first-read-only-toolset/root-allowlist plan below is superseded by owner-approved ZM-017 in `docs/DECISION_LOG.md`. RCommander launch + trusted ChatGPT connection grants the AI full local filesystem, PowerShell/command, process and PC-resource capabilities available to the launching Windows account. No per-directory root configuration, Security Engine authorization, server principal, OAuth or local consent prompt is required. Windows ACL/UAC and the actual process token remain the privilege boundary. Existing R0-R5 package sequencing and any read-only-only or allowlisted-root statements below are historical and must not be treated as current policy. Current code is not yet fully capable: `fs_list` and `fs_search` still use the empty roots list until the filesystem adapter is updated; write tools, PowerShell, process and resource tools remain unimplemented.
 
 ## ZM-017 implementation update - 2026-12-06
 

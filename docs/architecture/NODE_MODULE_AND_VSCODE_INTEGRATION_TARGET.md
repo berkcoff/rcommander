@@ -1,15 +1,15 @@
-# ZoneMCP Node.js Module and Visual Studio Code Integration Target
+# RCommander Node.js Module and Visual Studio Code Integration Target
 
 Date: 2026-12-05
 Status: **OWNER-REQUESTED FUTURE DIRECTION / DOCUMENTED REQUIREMENT.** This document records the requested target architecture. It does not authorize package restructuring, public npm publication, a VS Code extension, new runtime behavior, new MCP tools, or capability activation.
 
 ## 1. Product direction
 
-ZoneMCP is planned to evolve from the current single development package into a properly structured, reusable **Node.js module**. Its architecture, package boundaries, public API, metadata, exports, TypeScript declarations, runtime dependencies, lifecycle and distribution must follow the Node.js package/module conventions documented by Node.js.
+RCommander is planned to evolve from the current single development package into a properly structured, reusable **Node.js module**. Its architecture, package boundaries, public API, metadata, exports, TypeScript declarations, runtime dependencies, lifecycle and distribution must follow the Node.js package/module conventions documented by Node.js.
 
-A second target is the ability to integrate ZoneMCP into **Visual Studio Code** as an optional extension/module. The VS Code integration must consume the same ZoneMCP core and security model; it must not become a separate implementation of policy, permissions, audit or Windows operations.
+A second target is the ability to integrate RCommander into **Visual Studio Code** as an optional extension/module. The VS Code integration must consume the same RCommander core and security model; it must not become a separate implementation of policy, permissions, audit or Windows operations.
 
-The current repository remains a private ESM TypeScript package (`zone-mcp`, `private: true`). This target is prospective. Do not change `package.json`, publish the package, move source files, add workspaces or create a VS Code extension until those steps receive their own implementation/release authorization.
+The current repository remains a private ESM TypeScript package (`rcommander`, `private: true`). This target is prospective. Do not change `package.json`, publish the package, move source files, add workspaces or create a VS Code extension until those steps receive their own implementation/release authorization.
 
 ## 2. Architectural separation
 
@@ -48,7 +48,7 @@ Illustrative target shape only (not an approved `package.json` patch):
 
 ```json
 {
-  "name": "zone-mcp",
+  "name": "rcommander",
   "type": "module",
   "engines": { "node": ">=<approved Node.js baseline>" },
   "types": "./dist/index.d.ts",
@@ -81,9 +81,9 @@ The illustrative placeholder is not a literal supported Node.js engine value. Th
 An illustrative API (names and signatures are proposals, not approved interfaces):
 
 ```ts
-import { createZoneMcpRuntime } from 'zone-mcp';
+import { createRCommanderRuntime } from 'rcommander';
 
-const runtime = await createZoneMcpRuntime({ /* typed, non-secret options */ });
+const runtime = await createRCommanderRuntime({ /* typed, non-secret options */ });
 try {
   await runtime.start();
 } finally {
@@ -107,7 +107,7 @@ The actual API must be designed from concrete lifecycle and security requirement
 A possible layout, to be validated before restructuring:
 
 ```text
-zone-mcp/
+rcommander/
   package.json
   tsconfig.json
   src/
@@ -134,15 +134,15 @@ This is a target proposal, not a commitment to a monorepo or to these exact dire
 
 ## 5. Visual Studio Code integration target
 
-The future VS Code integration is expected to be a separate extension package that consumes ZoneMCP through its supported public module API or a separately approved local Host protocol.
+The future VS Code integration is expected to be a separate extension package that consumes RCommander through its supported public module API or a separately approved local Host protocol.
 
 Potential extension responsibilities:
 
-- commands to inspect ZoneMCP status and run safe diagnostics;
+- commands to inspect RCommander status and run safe diagnostics;
 - a read-only activity/status view;
 - links to the canonical setup and security documentation;
 - presentation of structured, already-redacted diagnostics;
-- optional user-facing workflows that invoke existing public ZoneMCP operations.
+- optional user-facing workflows that invoke existing public RCommander operations.
 
 The extension must not:
 
@@ -159,8 +159,8 @@ The extension must not:
 
 Two broad modes require a later architecture decision:
 
-1. **Embedded mode:** the extension loads the reusable ZoneMCP core module inside the VS Code Extension Host and uses its public API. The design must prevent duplicate runtimes and define lifecycle ownership.
-2. **Connected mode:** the extension is a client of the already-running canonical ZoneMCP Host over a narrowly scoped, authenticated local protocol. The Host remains the single policy/audit authority.
+1. **Embedded mode:** the extension loads the reusable RCommander core module inside the VS Code Extension Host and uses its public API. The design must prevent duplicate runtimes and define lifecycle ownership.
+2. **Connected mode:** the extension is a client of the already-running canonical RCommander Host over a narrowly scoped, authenticated local protocol. The Host remains the single policy/audit authority.
 
 Do not implement both modes by default. Select one only after reviewing Host ownership, authentication, process lifetime, VS Code Extension Host restart behavior, tunnel connectivity and the existing local security boundary.
 
@@ -175,7 +175,7 @@ Extension activation must be minimal and side-effect-safe. Deactivation must rel
 All future module consumers and adapters remain subject to the same binding product constraints:
 
 - local Windows execution remains within the user's trust boundary;
-- no ZoneMCP-operated cloud Relay, hosted queue, hosted identity provider or cloud persistence is introduced by this module direction;
+- no RCommander-operated cloud Relay, hosted queue, hosted identity provider or cloud persistence is introduced by this module direction;
 - the current connected MCP surface remains diagnostic-only until separate capability authorization;
 - ChatGPT plugin settings remain the sole owner of capability-category enable/disable settings;
 - the cancelled local owner-consent modes are not reintroduced;

@@ -70,7 +70,7 @@ const CommandProfileSchema = z.object({
   maxOutputBytes: z.number().int().min(1024).max(10485760)
 }).strict();
 
-export const ZoneConfigSchema = z.object({
+export const RCommanderConfigSchema = z.object({
   schemaVersion: z.literal(1),
   server: z.object({
     name: z.string().min(1).max(64),
@@ -139,21 +139,21 @@ export const ZoneConfigSchema = z.object({
   }
 });
 
-export type ZoneConfig = z.infer<typeof ZoneConfigSchema>;
+export type RCommanderConfig = z.infer<typeof RCommanderConfigSchema>;
 export type Capability = z.infer<typeof CapabilitySchema>;
 export type Action = z.infer<typeof ActionSchema>;
 export type PathOperation = z.infer<typeof PathOperationSchema>;
-export type PathRule = ZoneConfig['policy']['pathRules'][number];
-export type CommandProfile = ZoneConfig['policy']['commandProfiles'][number];
-export type CapabilityProfile = ZoneConfig['policy']['profiles'][number];
+export type PathRule = RCommanderConfig['policy']['pathRules'][number];
+export type CommandProfile = RCommanderConfig['policy']['commandProfiles'][number];
+export type CapabilityProfile = RCommanderConfig['policy']['profiles'][number];
 export type CommandArgumentSpec = z.infer<typeof ArgumentSpecSchema>;
 
 export type ConfigLoadResult =
-  | { ok: true; config: ZoneConfig }
+  | { ok: true; config: RCommanderConfig }
   | { ok: false; reason: 'missing' | 'unreadable' | 'invalid'; issues: string[] };
 
-export function parseZoneConfig(input: unknown): ConfigLoadResult {
-  const parsed = ZoneConfigSchema.safeParse(input);
+export function parseRCommanderConfig(input: unknown): ConfigLoadResult {
+  const parsed = RCommanderConfigSchema.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
@@ -164,7 +164,7 @@ export function parseZoneConfig(input: unknown): ConfigLoadResult {
   return { ok: true, config: parsed.data };
 }
 
-export async function loadZoneConfig(filePath: string): Promise<ConfigLoadResult> {
+export async function loadRCommanderConfig(filePath: string): Promise<ConfigLoadResult> {
   let contents: string;
   try {
     contents = await readFile(filePath, 'utf8');
@@ -178,7 +178,7 @@ export async function loadZoneConfig(filePath: string): Promise<ConfigLoadResult
   }
 
   try {
-    return parseZoneConfig(JSON.parse(contents) as unknown);
+    return parseRCommanderConfig(JSON.parse(contents) as unknown);
   } catch {
     return { ok: false, reason: 'invalid', issues: ['Configuration is not valid JSON; all capabilities remain denied.'] };
   }

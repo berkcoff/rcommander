@@ -1,6 +1,6 @@
 # MCP Tool Catalog - current implementation contract
 
-**Architecture authority:** Owner-approved ZM-017 in `docs/DECISION_LOG.md`. Zone MCP executes locally as the Windows account that launched the Host. Windows permissions are the access boundary. No local consent/Allow-Deny flow, artificial principal, OAuth layer, Security Engine authorization or configured filesystem-root allowlist is used in the MCP execution path.
+**Architecture authority:** Owner-approved ZM-017 in `docs/DECISION_LOG.md`. RCommander executes locally as the Windows account that launched the Host. Windows permissions are the access boundary. No local consent/Allow-Deny flow, artificial principal, OAuth layer, Security Engine authorization or configured filesystem-root allowlist is used in the MCP execution path.
 
 ## Registered tools
 

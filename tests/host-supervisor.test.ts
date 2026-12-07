@@ -8,7 +8,7 @@ import {
 
 const context: HostSupervisorContext = {
   location: {
-    root: 'C:\\Users\\test\\AppData\\Local\\ZoneMCP',
+    root: 'C:\\Users\\test\\AppData\\Local\\RCommander',
     localAppData: 'C:\\Users\\test\\AppData\\Local',
     userSid: 'S-1-5-21-100-200-300-1001'
   },

@@ -7,15 +7,15 @@ import {
   FileAuditWriter,
   SecurityEngine,
   TokenBucketRateLimiter,
-  loadZoneConfig,
+  loadRCommanderConfig,
   type TrustedApprovalChannel,
-  type ZoneConfig
+  type RCommanderConfig
 } from '../src/security/index.js';
 
 const tempDirectories: string[] = [];
 
 async function tempDirectory(): Promise<string> {
-  const value = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-engine-'));
+  const value = await mkdtemp(path.join(os.tmpdir(), 'rcommander-engine-'));
   tempDirectories.push(value);
   return value;
 }
@@ -24,10 +24,10 @@ afterEach(async () => {
   await Promise.all(tempDirectories.splice(0).map((value) => rm(value, { recursive: true, force: true })));
 });
 
-function configFor(root: string): ZoneConfig {
+function configFor(root: string): RCommanderConfig {
   return {
     schemaVersion: 1,
-    server: { name: 'zone-mcp', transport: 'stdio', http: { host: '127.0.0.1', port: 0 } },
+    server: { name: 'rcommander', transport: 'stdio', http: { host: '127.0.0.1', port: 0 } },
     policy: {
       defaultDecision: 'deny',
       profiles: [
@@ -58,7 +58,7 @@ function configFor(root: string): ZoneConfig {
 
 describe('configuration loading', () => {
   it('loads the checked-in example and fails closed for missing or malformed files', async () => {
-    const sample = await loadZoneConfig(path.resolve('config/default.example.json'));
+    const sample = await loadRCommanderConfig(path.resolve('config/default.example.json'));
     expect(sample.ok).toBe(true);
     if (sample.ok) {
       expect(sample.config.policy.defaultDecision).toBe('deny');
@@ -68,12 +68,12 @@ describe('configuration loading', () => {
     }
 
     const directory = await tempDirectory();
-    expect(await loadZoneConfig(path.join(directory, 'missing.json'))).toMatchObject({
+    expect(await loadRCommanderConfig(path.join(directory, 'missing.json'))).toMatchObject({
       ok: false, reason: 'missing'
     });
     const malformed = path.join(directory, 'malformed.json');
     await (await import('node:fs/promises')).writeFile(malformed, '{not json', 'utf8');
-    expect(await loadZoneConfig(malformed)).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(await loadRCommanderConfig(malformed)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });
 

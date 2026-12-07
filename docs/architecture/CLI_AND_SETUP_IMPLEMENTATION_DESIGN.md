@@ -1,6 +1,6 @@
-> **CURRENT-DIRECTION NOTICE (2026-12-05).** This document contains design material from an earlier local Activation Broker and/or Remote Device/Relay proposal. Those parts are historical and superseded. Current product direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated cloud Relay or hosted backend. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff are cancelled. Do not implement old Relay, account, identity-provider, device-enrollment or consent requirements from this document. Use `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` for current boundaries; local Host lifecycle and HTTP-versus-stdio binding remain open.
+> **CURRENT-DIRECTION NOTICE (2026-12-05).** This document contains design material from an earlier local Activation Broker and/or Remote Device/Relay proposal. Those parts are historical and superseded. Current product direction is direct ChatGPT-to-local RCommander connectivity through OpenAI Secure MCP Tunnel, with no RCommander-operated cloud Relay or hosted backend. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff are cancelled. Do not implement old Relay, account, identity-provider, device-enrollment or consent requirements from this document. Use `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` for current boundaries; local Host lifecycle and HTTP-versus-stdio binding remain open.
 
-# Zone MCP - CLI and Setup Implementation Design
+# RCommander - CLI and Setup Implementation Design
 
 Document role: canonical implementation-level design for CLI, protected storage, setup orchestration and diagnostics. User-facing setup requirements are in `NPM_PACKAGE_CLI_AND_SETUP_SPEC.md`; product/distribution rules are in `USER_DISTRIBUTION_AND_SETUP.md`.
 
@@ -10,7 +10,7 @@ The owner-approved product direction and all existing security decisions remain 
 
 ## 1. Purpose and design constraints
 
-The CLI is the local operator interface for installing/configuring and diagnosing Zone MCP. It is not a security authority. The Host and Security Engine remain authoritative for request authentication, policy decisions, activation state and protected operations.
+The CLI is the local operator interface for installing/configuring and diagnosing RCommander. It is not a security authority. The Host and Security Engine remain authoritative for request authentication, policy decisions, activation state and protected operations.
 
 Implementation must preserve these independent trust/readiness dimensions:
 
@@ -346,7 +346,7 @@ This is illustrative. No secret, token, authorization code, credential, personal
 
 ### 7.3 User data root
 
-Continue with `%LOCALAPPDATA%\\ZoneMCP` as the proposed root, but resolve it from the Windows known-folder API or a verified environment mapping. Do not trust an arbitrary current working directory or a user-controlled relative path. The exact ACL and reparse-point strategy requires Windows-specific review and tests.
+Continue with `%LOCALAPPDATA%\\RCommander` as the proposed root, but resolve it from the Windows known-folder API or a verified environment mapping. Do not trust an arbitrary current working directory or a user-controlled relative path. The exact ACL and reparse-point strategy requires Windows-specific review and tests.
 
 Keep these stores distinct:
 
@@ -360,7 +360,7 @@ Do not put Security Engine audit records into the setup journal or disposable ca
 
 ## 8. Configuration loading and ChatGPT capability-settings boundary
 
-The CLI must not invent a second policy/config format that can diverge from `ZoneConfigSchema`. Capability categories and their enable/disable settings belong exclusively in the connected Zone MCP plugin settings on the ChatGPT side. The local CLI/setup layer must not ask for, mirror, or persist a second category-selection list. Local ZM-012 consent remains a separate owner-consent layer, and the Security Engine independently enforces local policy.
+The CLI must not invent a second policy/config format that can diverge from `ZoneConfigSchema`. Capability categories and their enable/disable settings belong exclusively in the connected RCommander plugin settings on the ChatGPT side. The local CLI/setup layer must not ask for, mirror, or persist a second category-selection list. Local ZM-012 consent remains a separate owner-consent layer, and the Security Engine independently enforces local policy.
 
 - Existing `ZoneConfigSchema` is strict and versioned (`schemaVersion: 1`); `defaultDecision` is fixed to `deny`; secret access is fixed disabled.
 - A future `config/defaults.ts` should produce a minimal valid config with empty capability profiles, empty path rules, empty command profiles, secrets disabled, audit enabled and bounded limits.
@@ -436,7 +436,7 @@ Required invariants from OD-ACT-01 and the activation design:
 - tunnel reconnect cannot create, restore or extend authorization;
 - audit/IPC/persistence failures block protected operations.
 
-`zone-mcp host start` must not be implemented as a plain `spawn('node', ['dist/http.js'])` shortcut. It must wait for an authenticated Host readiness response and verify the installation/instance identity from the approved supervisor contract. Until that contract exists, the command is unavailable.
+`rcommander host start` must not be implemented as a plain `spawn('node', ['dist/http.js'])` shortcut. It must wait for an authenticated Host readiness response and verify the installation/instance identity from the approved supervisor contract. Until that contract exists, the command is unavailable.
 
 ## 12. Terminal UX and interaction rules
 
@@ -576,22 +576,22 @@ No later work package may be considered implicitly authorized by completion of a
 - CLI-1 adds read-only `doctor` and `status` commands with text and versioned JSON output. Checks cover Windows/Node runtime, npm invocation metadata, package/bin consistency, bootstrap capability state, and the known unimplemented or gated storage/config/Host/endpoint/tunnel/OAuth/identity/activation dimensions.
 - At CLI-1 completion diagnostics did not spawn child processes; after CLI-2, `doctor` uses a fixed PowerShell process for read-only Known Folder/ACL inspection. It does not enumerate arbitrary processes, probe network endpoints, execute tunnel-client, create directories or write configuration.
 - Unimplemented components are reported as `NOT_CONFIGURED`, `BLOCKED` or `NOT_VERIFIED`; readiness never grants consent or enables Security Engine capabilities. The existing six OS capability flags remain false.
-- `package.json` remains `private: true`; a local `zone-mcp` bin mapping and `npm run cli` development script were added. No dependency, package publication, update, migration or release automation was added.
+- `package.json` remains `private: true`; a local `rcommander` bin mapping and `npm run cli` development script were added. No dependency, package publication, update, migration or release automation was added.
 - Validation on Home-PC: TypeScript typecheck passed; 46 tests passed; build passed; MCP smoke handshake passed; direct help/version/JSON doctor, npm-script status and safe usage-error checks passed.
 - At the time of this CLI-0/CLI-1 update, CLI-2 and later work packages had not been authorized or implemented. CLI-2 was subsequently authorized and is recorded in the next section.
 ## CLI-2 implementation update (2026-12-05)
 
 **Status: IMPLEMENTED LOCALLY; Windows integration tests passed; not committed or published.**
 
-- `zone-mcp storage init` explicitly creates `%LOCALAPPDATA%\ZoneMCP` and a version 1 setup journal. `zone-mcp storage status` verifies existing state without creating or changing files. `doctor` now reports separate user-root and setup-journal readiness checks.
+- `rcommander storage init` explicitly creates `%LOCALAPPDATA%\RCommander` and a version 1 setup journal. `rcommander storage status` verifies existing state without creating or changing files. `doctor` now reports separate user-root and setup-journal readiness checks.
 - The Local AppData path is obtained from the Windows Known Folder API through a fixed, non-interactive Windows PowerShell executable. The current user's SID is obtained from the Windows identity API. The CLI does not trust the current working directory or a user-supplied relative path.
 - Local paths are required; UNC/device paths and symlink/reparse-point path components are rejected. The Local AppData parent ACL is checked: the current user, SYSTEM and Built-in Administrators must retain Full Control; unknown principals may not receive effective write/modify/delete/ownership/ACL-change rights on the parent.
-- The ZoneMCP root and journal files receive a protected, non-inheriting DACL with exactly three Full Control allow entries: current user SID, SYSTEM and Built-in Administrators. The current user is the owner. The ACL is read back and verified; extra or inherited ACEs fail closed.
+- The RCommander root and journal files receive a protected, non-inheriting DACL with exactly three Full Control allow entries: current user SID, SYSTEM and Built-in Administrators. The current user is the owner. The ACL is read back and verified; extra or inherited ACEs fail closed.
 - Setup journal schema v1 is strict and capped at 64 KiB. It stores opaque installation/run UUIDs, timestamp, current step and bounded checkpoint states only. Unknown fields/versions, malformed JSON, oversized files, invalid ACLs and identity replacement are rejected. No token, credential, email, command line or tunnel profile is accepted by the schema.
 - Journal replacement uses an exclusive writer lock, a unique temporary file in the same directory, file flush, protected ACL verification, same-volume rename and read-back verification. The previous journal is not deleted before replacement. Existing locks and orphaned temporary/unknown files are preserved and reported for manual recovery; no automatic stale-lock deletion or migration is performed.
 - Windows integration tests use temporary directories, not the user's real Local AppData. They verify ACL creation/read-back, idempotent initialization, atomic replacement, stale-lock fail-closed behavior, malformed-journal preservation, orphan-temp detection and installation identity immutability.
 - `doctor` and `storage status` perform read-only filesystem/ACL inspection. They invoke only a fixed PowerShell script with data passed through environment variables; no shell, arbitrary command, network access or file writes are used by diagnostics.
-- The real `%LOCALAPPDATA%\ZoneMCP` directory was **not** initialized during development. The owner can initialize it explicitly later with `zone-mcp storage init`.
+- The real `%LOCALAPPDATA%\RCommander` directory was **not** initialized during development. The owner can initialize it explicitly later with `rcommander storage init`.
 - Limitations: Windows 10 Pro Home-PC was tested; Windows 11 has not been tested. Same-user malware/processes can still alter files because the user owns the directory; ACLs are not cryptographic tamper evidence. Power-loss durability and hostile same-user TOCTOU are not claimed. No DPAPI/secret storage, config bootstrap, audit relocation, migration, Host, activation, OAuth, Tunnel or Apps UI was implemented.
 
 **CLI-2 acceptance:** passed locally on Windows 10 Pro with TypeScript typecheck, 55/55 tests, build and MCP smoke handshake. The complete validation record is in the stage handoff.
@@ -599,7 +599,7 @@ No later work package may be considered implicitly authorized by completion of a
 
 **Status: IMPLEMENTED LOCALLY; not committed or published. The original category-picker implementation is superseded.**
 
-- Added `zone-mcp setup`, an interactive local terminal wizard. Non-interactive invocations fail with `CLI_INTERACTIVE_REQUIRED` before touching user data. The prompt adapter is injectable for deterministic tests.
+- Added `rcommander setup`, an interactive local terminal wizard. Non-interactive invocations fail with `CLI_INTERACTIVE_REQUIRED` before touching user data. The prompt adapter is injectable for deterministic tests.
 - The wizard initializes or resumes the protected user-data root and setup journal, validates existing configuration, preserves malformed/unknown files, and advances the journal to `CONFIG_READY` only after the config is verified. Cancellation writes no config.
 - Creates only `security-config.json`, validated with strict `ZoneConfigSchema` v1. The template targets loopback HTTP at `127.0.0.1:32145`, uses `defaultDecision: deny`, empty capability profiles/path rules/command profiles and `secretAccess.enabled: false`. Existing files are never overwritten.
 - The initial local capability-category picker and `setup-preferences.json` were removed after the owner-approved clarification: category enable/disable settings live exclusively in the connected ChatGPT plugin settings. Local ZM-012 modes are a separate owner-consent layer. The CLI does not mirror or persist ChatGPT category choices.
@@ -607,19 +607,19 @@ No later work package may be considered implicitly authorized by completion of a
 - `doctor` validates the protected config read-only and reports `config.parse` as `READY`, `NOT_CONFIGURED` or `BLOCKED`.
 - Resume behavior is idempotent: a valid existing config is preserved; the journal checkpoint may be advanced without rewriting it.
 - This remains a deny-by-default bootstrap template only; the current Host does not load it. `audit.directory` is still a relative placeholder and is not approved for production Host use. Do not start Host until the absolute audit destination and Host integration are separately reviewed.
-- Tests use disposable Windows temporary roots. No real `%LOCALAPPDATA%\ZoneMCP` directory was initialized. No Host, Activation Broker, OAuth, ChatGPT identity pairing, Tunnel, Apps UI, secrets store, migration, update mechanism, npm publication or OS capability was implemented. All capability flags remain false.
+- Tests use disposable Windows temporary roots. No real `%LOCALAPPDATA%\RCommander` directory was initialized. No Host, Activation Broker, OAuth, ChatGPT identity pairing, Tunnel, Apps UI, secrets store, migration, update mechanism, npm publication or OS capability was implemented. All capability flags remain false.
 
 **CLI-3 validation:** refreshed after the category-picker removal; see the latest validation snapshot in `DECISION_LOG.md` and `ROADMAP.md`. Windows 10 Pro only; Windows 11 remains untested.
 
 ## Owner decision supersession - local setup boundary - 2026-12-05
 
-The owner cancelled all local ZM-012 consent modes. The CLI/setup implementation must not add local owner-consent modes, local per-operation Allow/Deny, or a duplicate capability-category selector. Category enable/disable remains exclusively in ChatGPT plugin settings. The current wizard's only write is the protected deny-by-default HTTP bootstrap config; ordinary local Security Engine safeguards remain independent. The former owner-activation IPC/consent lifecycle described in earlier sections is historical. Future Host lifecycle must be redesigned/reviewed for direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel; no Zone MCP Relay is part of the target.
+The owner cancelled all local ZM-012 consent modes. The CLI/setup implementation must not add local owner-consent modes, local per-operation Allow/Deny, or a duplicate capability-category selector. Category enable/disable remains exclusively in ChatGPT plugin settings. The current wizard's only write is the protected deny-by-default HTTP bootstrap config; ordinary local Security Engine safeguards remain independent. The former owner-activation IPC/consent lifecycle described in earlier sections is historical. Future Host lifecycle must be redesigned/reviewed for direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel; no RCommander Relay is part of the target.
 ## ZM-015 supersession addendum - 2026-12-05
 
 This addendum is authoritative over conflicting earlier work-package gates and status statements in this document.
 
-- The approved topology is ChatGPT Custom MCP Server / Plugin -> OpenAI Secure MCP Tunnel -> local Windows tunnel-client -> local Zone MCP Host. Zone MCP operates no cloud infrastructure.
-- The former mandatory OAuth Resource Server, Sign in with ChatGPT pairing, local endpoint identity binding and OD-ACT Activation Broker/Launcher requirements are not automatically prerequisites for the direct stdio candidate. Determine the actual authentication configuration required by the supported ChatGPT Tunnel connection. Do not waive authentication without evidence and do not introduce a Zone MCP identity provider or broker.
+- The approved topology is ChatGPT Custom MCP Server / Plugin -> OpenAI Secure MCP Tunnel -> local Windows tunnel-client -> local RCommander Host. RCommander operates no cloud infrastructure.
+- The former mandatory OAuth Resource Server, Sign in with ChatGPT pairing, local endpoint identity binding and OD-ACT Activation Broker/Launcher requirements are not automatically prerequisites for the direct stdio candidate. Determine the actual authentication configuration required by the supported ChatGPT Tunnel connection. Do not waive authentication without evidence and do not introduce a RCommander identity provider or broker.
 - The three local owner-consent modes, local Allow/Deny UI and local activation ceremony remain cancelled. Keep ordinary Security Engine safeguards and fail-closed behavior.
 - CLI-4's former Launcher/Broker/activation scope and CLI-5's former account-pairing scope are superseded, not implementation tasks. CLI-6 must be re-scoped: first validate the official Windows tunnel-client and existing stdio Host with only `system_info`; no production endpoint exposure, extra OS capabilities or Platform provisioning is implied.
 - The local HTTP endpoint remains unauthenticated and is not approved for tunnel exposure.

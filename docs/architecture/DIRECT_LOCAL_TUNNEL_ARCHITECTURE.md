@@ -1,39 +1,39 @@
-# Zone MCP Direct Local Tunnel Architecture
+# RCommander Direct Local Tunnel Architecture
 
 Date: 2026-12-05
 Status: **CURRENT OWNER-APPROVED ARCHITECTURE ? ZM-017 (2026-12-06); implementation is incremental and recorded in ROADMAP.md**
 
 ## 1. Governing correction
 
-Zone MCP is a local Windows MCP server/plugin integration. The Zone MCP product does **not** operate a cloud backend, hosted Relay, account service, device registry, remote job queue, or cloud database. The ChatGPT plugin connects directly to the user's local Zone MCP installation through the OpenAI Secure MCP Tunnel transport. The tunnel is an external OpenAI transport; it is not a Zone MCP-operated Relay and does not create a Zone MCP cloud architecture.
+RCommander is a local Windows MCP server/plugin integration. The RCommander product does **not** operate a cloud backend, hosted Relay, account service, device registry, remote job queue, or cloud database. The ChatGPT plugin connects directly to the user's local RCommander installation through the OpenAI Secure MCP Tunnel transport. The tunnel is an external OpenAI transport; it is not a RCommander-operated Relay and does not create a RCommander cloud architecture.
 
-This document is the current architecture baseline. It supersedes the proposed Zone MCP Remote Device + Relay architecture and its D1-D3 account/device decisions. Those documents remain in the repository as historical records only; their account, identity-provider, broker, multi-Device, relay, cloud-storage and deployment proposals are not current requirements.
+This document is the current architecture baseline. It supersedes the proposed RCommander Remote Device + Relay architecture and its D1-D3 account/device decisions. Those documents remain in the repository as historical records only; their account, identity-provider, broker, multi-Device, relay, cloud-storage and deployment proposals are not current requirements.
 
 The following distinction is mandatory:
 
-- **Zone MCP local application:** runs on the user's Windows PC and performs all supported local operations under the launching Windows user's security context.
-- **OpenAI Secure MCP Tunnel:** external transport used for the ChatGPT connection; it forwards traffic to the local MCP endpoint/process. Zone MCP does not operate or own this transport service.
-- **No Zone MCP cloud:** no Zone-operated Relay, public MCP service, hosted identity provider, account namespace, remote Device enrollment service, cloud queue/database, cloud backups or cloud telemetry service.
+- **RCommander local application:** runs on the user's Windows PC and performs all supported local operations under the launching Windows user's security context.
+- **OpenAI Secure MCP Tunnel:** external transport used for the ChatGPT connection; it forwards traffic to the local MCP endpoint/process. RCommander does not operate or own this transport service.
+- **No RCommander cloud:** no Zone-operated Relay, public MCP service, hosted identity provider, account namespace, remote Device enrollment service, cloud queue/database, cloud backups or cloud telemetry service.
 
 ## 2. Direct connection topology
 
 ```text
 User
   |
-ChatGPT / Zone MCP plugin connection
+ChatGPT / RCommander plugin connection
   |
 OpenAI Secure MCP Tunnel (external transport)
   |
 local tunnel-client on the user's Windows PC
   |
-local Zone MCP Host / MCP server
+local RCommander Host / MCP server
   |
 ordinary application reliability safeguards
   |
 Windows APIs and local resources, under the launching user's account
 ```
 
-No Zone MCP Relay or remote Device hop exists between ChatGPT and the local Host. No inbound router port forwarding, public Home-PC listener, public DNS name or static public IP is part of the target design. The local machine makes the required outbound tunnel connection.
+No RCommander Relay or remote Device hop exists between ChatGPT and the local Host. No inbound router port forwarding, public Home-PC listener, public DNS name or static public IP is part of the target design. The local machine makes the required outbound tunnel connection.
 
 ## 3. Verified transport and implementation status
 
@@ -45,8 +45,8 @@ No Zone MCP Relay or remote Device hop exists between ChatGPT and the local Host
 ## 4. Local execution and trust boundary
 
 - The local MCP process executes under the Windows account/token of the user who launched it.
-- **OWNER_APPROVED ZM-017:** launching Zone MCP and connecting the trusted ChatGPT client is sufficient trust for AI access to the filesystem, PowerShell/commands, processes, Windows resources and development tools available to that account.
-- Zone MCP does not add local Allow/Deny prompts, per-operation consent, local mode selection, OAuth/OIDC, a server principal, Security Engine authorization, or manually configured filesystem-root allowlists.
+- **OWNER_APPROVED ZM-017:** launching RCommander and connecting the trusted ChatGPT client is sufficient trust for AI access to the filesystem, PowerShell/commands, processes, Windows resources and development tools available to that account.
+- RCommander does not add local Allow/Deny prompts, per-operation consent, local mode selection, OAuth/OIDC, a server principal, Security Engine authorization, or manually configured filesystem-root allowlists.
 - The Host does not bypass Windows ACL/UAC, application control or other Windows protections and does not silently elevate. If launched elevated by the owner, it inherits that token.
 - Ordinary engineering safeguards remain: strict input schemas, quoting, bounded request/output/I/O, deadlines, cooperative cancellation where supported, accurate error/outcome reporting and no automatic replay after an unknown mutation outcome. Do not log raw scripts, file contents, secrets or full tool payloads.
 - These safeguards are reliability controls, not a second permission system or an OS sandbox.
@@ -54,15 +54,15 @@ No Zone MCP Relay or remote Device hop exists between ChatGPT and the local Host
 
 ## 5. Account, identity and OAuth boundary
 
-The former Relay-specific Zone MCP account namespace, managed Identity Provider, Zone MCP OAuth broker, separate ChatGPT Connector and Remote Device grants, Device registry and per-Device revocation model are not part of the direct local architecture. D1-D3 are superseded/inapplicable as a group.
+The former Relay-specific RCommander account namespace, managed Identity Provider, RCommander OAuth broker, separate ChatGPT Connector and Remote Device grants, Device registry and per-Device revocation model are not part of the direct local architecture. D1-D3 are superseded/inapplicable as a group.
 
-This does not authorize an assumption that the tunnel API key, tunnel ID, process identity or arbitrary MCP metadata proves the human ChatGPT identity. The direct transport's actual authentication and any required identity propagation must be verified against current OpenAI documentation and a controlled local prototype. Do not add a Zone MCP-hosted identity service or account system as a workaround.
+This does not authorize an assumption that the tunnel API key, tunnel ID, process identity or arbitrary MCP metadata proves the human ChatGPT identity. The direct transport's actual authentication and any required identity propagation must be verified against current OpenAI documentation and a controlled local prototype. Do not add a RCommander-hosted identity service or account system as a workaround.
 
 The earlier actual-ChatGPT-account pairing research is historical until a direct-architecture requirement establishes whether a separate local identity-pairing feature is needed. No identity provider or OAuth vendor is selected by this document.
 
 ## 6. D5 — local data storage and deletion
 
-D5 is redefined. It is **not** a cloud-hosting or Relay-retention decision. It concerns data that Zone MCP itself stores on the user's Windows PC.
+D5 is redefined. It is **not** a cloud-hosting or Relay-retention decision. It concerns data that RCommander itself stores on the user's Windows PC.
 
 Inventory and specify separate retention/deletion rules for:
 
@@ -75,12 +75,12 @@ Inventory and specify separate retention/deletion rules for:
 
 Required principles:
 
-- Keep data local by default. No Zone MCP cloud persistence, cloud backups, hosted telemetry or remote call-history database.
+- Keep data local by default. No RCommander cloud persistence, cloud backups, hosted telemetry or remote call-history database.
 - Do not log file contents, full command output, secrets, access tokens or unnecessary raw tool arguments.
 - Define bounded local log/audit growth, rotation, deletion, uninstall behavior and the effect of deleting local state.
 - Distinguish security audit records from transient request/result payloads; they need not share one retention period.
 - Keep only the minimum state required for recovery and diagnostics. Do not invent retention periods before auditing the actual data inventory and product needs.
-- Any data sent through the OpenAI Secure MCP Tunnel is part of the external transport/ChatGPT service data flow, not a Zone MCP cloud database. Its handling is governed by OpenAI's applicable product terms and controls, not by a Zone MCP-selected cloud provider.
+- Any data sent through the OpenAI Secure MCP Tunnel is part of the external transport/ChatGPT service data flow, not a RCommander cloud database. Its handling is governed by OpenAI's applicable product terms and controls, not by a RCommander-selected cloud provider.
 
 **D5 status: OWNER_APPROVED / ARCHITECTURE DECISION CLOSED.** Binding retention, rotation, deletion and secret-handling rules are recorded in section 12 and the D5/D6 owner decision in DECISION_LOG.md; implementation remains separately gated.
 
@@ -108,7 +108,7 @@ Proposed direction for review:
 
 - Return short operations synchronously through the originating MCP request.
 - For genuinely long-running operations, use official MCP Tasks only after verifying that the intended ChatGPT client and tunnel path support the required behavior.
-- Do not invent hidden polling, a second remote queue or a Zone MCP-hosted job service.
+- Do not invent hidden polling, a second remote queue or a RCommander-hosted job service.
 - Define local cancellation, timeout, shutdown and crash semantics. Do not promise exactly-once OS side effects; if a process crashes after an external side effect but before recording completion, report an ambiguous/unknown outcome where appropriate.
 
 **D6 status: OWNER_APPROVED / ARCHITECTURE DECISION CLOSED.** Binding synchronous-call, deadline, cancellation, shutdown and unknown-outcome rules are recorded in section 12 and the D5/D6 owner decision in DECISION_LOG.md; implementation remains separately gated.
@@ -119,9 +119,9 @@ Proposed direction for review:
 |---|---|
 | Direct local Windows execution | OWNER-CONFIRMED PRODUCT CONSTRAINT |
 | OpenAI Secure MCP Tunnel as external ChatGPT transport | Existing project direction; direct integration remains subject to transport/authentication verification |
-| Zone MCP-owned cloud / Relay / hosted backend | EXCLUDED |
-| D1 Zone MCP account linking | SUPERSEDED / NOT APPLICABLE |
-| D2 managed Identity Provider + Zone MCP OAuth broker | SUPERSEDED / NOT APPLICABLE |
+| RCommander-owned cloud / Relay / hosted backend | EXCLUDED |
+| D1 RCommander account linking | SUPERSEDED / NOT APPLICABLE |
+| D2 managed Identity Provider + RCommander OAuth broker | SUPERSEDED / NOT APPLICABLE |
 | D3 multiple Remote Devices per account | SUPERSEDED / NOT APPLICABLE |
 | D4 ChatGPT-native capability settings | OWNER_APPROVED / REMAINS VALID |
 | D5 local storage and deletion | OWNER_APPROVED / ARCHITECTURE CLOSED; implementation separately gated |
@@ -141,7 +141,7 @@ This is a documentation and architecture correction only. It does not authorize 
 
 ## 10. Binding owner decision ZM-015 — 2026-12-05
 
-**OWNER_APPROVED:** the owner accepts OpenAI Secure MCP Tunnel as OpenAI-operated external transport. The target path is ChatGPT Custom MCP Server / Plugin → OpenAI Secure MCP Tunnel → local Windows tunnel-client → local Zone MCP Host → local Security Engine and Windows resources. Zone MCP itself has no cloud infrastructure.
+**OWNER_APPROVED:** the owner accepts OpenAI Secure MCP Tunnel as OpenAI-operated external transport. The target path is ChatGPT Custom MCP Server / Plugin → OpenAI Secure MCP Tunnel → local Windows tunnel-client → local RCommander Host → local Security Engine and Windows resources. RCommander itself has no cloud infrastructure.
 
 The binding decision, retained work, superseded Relay-era architecture, official Windows/stdio findings, ChatGPT plan gate and controlled test sequence are recorded in `docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md`.
 
@@ -153,7 +153,7 @@ The former OD-ACT-01 mandatory HTTP Host + Launcher + Activation Broker topology
 
 ## 11. Verified diagnostic tunnel path - 2026-12-05
 
-The owner completed a real ChatGPT-side `system_info` invocation through the OpenAI Secure MCP Tunnel and local stdio Host. The local tunnel-client v0.0.22 fetched the expected tunnel metadata and started; local `/healthz` returned HTTP 200 `live`, and `/readyz` returned HTTP 200 `ready`. ChatGPT displayed `mcp_zone` as connected. The returned `system_info` result was `status=ok`, `service=zone-mcp`, `version=0.1.0`; all six capability flags (`filesystem`, `commands`, `secrets`, `processes`, `desktop`, `git`) were `false`.
+The owner completed a real ChatGPT-side `system_info` invocation through the OpenAI Secure MCP Tunnel and local stdio Host. The local tunnel-client v0.0.22 fetched the expected tunnel metadata and started; local `/healthz` returned HTTP 200 `live`, and `/readyz` returned HTTP 200 `ready`. ChatGPT displayed `mcp_zone` as connected. The returned `system_info` result was `status=ok`, `service=rcommander`, `version=0.1.0`; all six capability flags (`filesystem`, `commands`, `secrets`, `processes`, `desktop`, `git`) were `false`.
 
 This is evidence that stdio works for the current diagnostic-only tool through this tunnel. It does not settle production authentication, verified ChatGPT human identity, HTTP transport, local Host lifecycle, crash/restart behavior, or any Windows resource access. The first ChatGPT connection used `No authentication` strictly for this limited test.
 
@@ -165,13 +165,13 @@ This addendum records a source-level audit of the current repository. It does no
 
 ### D5 - verified repository facts
 
-- **Protected setup state:** `src/storage/windows.ts` resolves the Windows Known Folder `LocalApplicationData` and uses `%LOCALAPPDATA%\\ZoneMCP` as the product data root. It rejects unsupported/non-canonical paths and reparse points, verifies the parent ACL, and applies/read-backs a protected ACL for the current user SID, SYSTEM and Builtin Administrators.
+- **Protected setup state:** `src/storage/windows.ts` resolves the Windows Known Folder `LocalApplicationData` and uses `%LOCALAPPDATA%\\RCommander` as the product data root. It rejects unsupported/non-canonical paths and reparse points, verifies the parent ACL, and applies/read-backs a protected ACL for the current user SID, SYSTEM and Builtin Administrators.
 - **Persisted setup journal:** `setup-journal.json` is versioned, strict-schema, bounded to 64 KiB, and read only after file/ACL checks. Atomic replacement uses a temporary file and an exclusive writer lock. Invalid, unknown or ambiguous entries are preserved and block recovery; they are not silently overwritten.
 - **Protected configuration:** the storage allowlist includes `security-config.json`; the setup/config implementation uses the protected per-user root. No credential value is part of the journal/config schema.
 - **Audit writer:** `src/security/audit.ts` writes redacted JSONL records with an SHA-256 hash chain. Its serialization queue and previous-hash state are per writer instance only. The current implementation does not provide cross-process locking, rotation, size/time bounds, retention/deletion, ACL creation/read-back, or keyed tamper resistance. A hash chain is not proof against an attacker able to rewrite the whole file.
 - **Current MCP runtime:** `src/mcp-server.ts` registers only `system_info`; its handler returns bootstrap status and performs no OS operation. No request arguments, tool results, task checkpoints or temporary task files are deliberately persisted by this tool.
-- **Diagnostics and errors:** the HTTP adapter logs an error type, not request payloads, and returns a generic error. The current production-connected path is stdio, not the development HTTP adapter. The tunnel-client is a separate OpenAI component; its profile/log retention is outside the Zone MCP audit writer and still needs a separate inventory.
-- **Credentials:** the verified tunnel profile is outside the repository and references `env:CONTROL_PLANE_API_KEY`; the key value is supplied to the tunnel-client process environment. Zone MCP does not currently implement a credential vault or persist this runtime key itself.
+- **Diagnostics and errors:** the HTTP adapter logs an error type, not request payloads, and returns a generic error. The current production-connected path is stdio, not the development HTTP adapter. The tunnel-client is a separate OpenAI component; its profile/log retention is outside the RCommander audit writer and still needs a separate inventory.
+- **Credentials:** the verified tunnel profile is outside the repository and references `env:CONTROL_PLANE_API_KEY`; the key value is supplied to the tunnel-client process environment. RCommander does not currently implement a credential vault or persist this runtime key itself.
 - **Backups/uninstall:** no product backup/restore or uninstall/deletion workflow is implemented by the current connected diagnostic Host.
 
 ### D5 - remaining decisions

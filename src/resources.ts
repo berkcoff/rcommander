@@ -204,7 +204,7 @@ export type ServiceAction = 'start' | 'stop' | 'restart';
 
 export async function controlService(serviceName: string, action: ServiceAction, operation: OperationContext) {
   validateServiceName(serviceName);
-  if (/(zone.?mcp|tunnel.?client)/i.test(serviceName)) throw new ResourceToolError('PROTECTED_SERVICE');
+  if (/(rcommander|zone.?mcp|tunnel.?client)/i.test(serviceName)) throw new ResourceToolError('PROTECTED_SERVICE');
   const current = await getServiceDetails(serviceName, operation);
   if (!current.found) throw new ResourceToolError('SERVICE_NOT_FOUND');
   if (current.processId === process.pid || current.processId === process.ppid) throw new ResourceToolError('PROTECTED_SERVICE');

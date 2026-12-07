@@ -52,8 +52,8 @@ function launcherProfilePaths(location: UserDataLocation): readonly { name: stri
   if (location.userProfile === undefined) throw new StorageError('UNINSTALL_PROFILE_UNAVAILABLE', 'The canonical Windows user profile was not resolved.');
   const directory = path.win32.join(location.userProfile, '.config', 'tunnel-client');
   return [
-    { name: 'Start-ZoneMCP.ps1', path: path.win32.join(location.userProfile, 'ZoneMCP', 'Start-ZoneMCP.ps1') },
-    { name: 'Start-ZoneMcpTunnel.ps1', path: path.win32.join(directory, 'Start-ZoneMcpTunnel.ps1') },
+    { name: 'Start-RCommander.ps1', path: path.win32.join(location.userProfile, 'RCommander', 'Start-RCommander.ps1') },
+    { name: 'Start-RCommanderTunnel.ps1', path: path.win32.join(directory, 'Start-RCommanderTunnel.ps1') },
     { name: 'zone-mcp-local.yaml', path: path.win32.join(directory, 'zone-mcp-local.yaml') }
   ];
 }
@@ -61,7 +61,7 @@ function launcherProfilePaths(location: UserDataLocation): readonly { name: stri
 const run = promisify(execFile);
 export async function verifyManagedLauncherContent(filePath: string): Promise<void> {
   const expected = [
-    '# ZoneMCP-Managed-Launcher: v1',
+    '# RCommander-Managed-Launcher: v1',
     '[CmdletBinding()]',
     'param(',
     '    [Parameter(ValueFromRemainingArguments = $true)]',
@@ -69,9 +69,9 @@ export async function verifyManagedLauncherContent(filePath: string): Promise<vo
     ')',
     '',
     "$ErrorActionPreference = 'Stop'",
-    "$cli = Get-Command -Name 'zone-mcp' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
+    "$cli = Get-Command -Name 'rcommander' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1",
     'if ($null -eq $cli) {',
-    "    Write-Error 'Zone MCP CLI was not found on PATH. Open a new PowerShell window or repair the global npm installation.'",
+    "    Write-Error 'RCommander CLI was not found on PATH. Open a new PowerShell window or repair the global npm installation.'",
     '    exit 1',
     '}',
     '& $cli.Source start @Arguments',
@@ -80,15 +80,15 @@ export async function verifyManagedLauncherContent(filePath: string): Promise<vo
   ].join('\r\n');
   const actual = await readFile(filePath, 'utf8');
   if (actual !== expected) {
-    throw new StorageError('UNINSTALL_EXTERNAL_FILE_MODIFIED', 'The per-user Zone MCP launcher was modified; it is preserved during product uninstall.');
+    throw new StorageError('UNINSTALL_EXTERNAL_FILE_MODIFIED', 'The per-user RCommander launcher was modified; it is preserved during product uninstall.');
   }
 }
 
 const windowsPlatform: UninstallPlatform = {
   async verifyRoot(location) {
-    const expected = path.win32.join(location.localAppData, 'ZoneMCP');
+    const expected = path.win32.join(location.localAppData, 'RCommander');
     if (path.win32.normalize(location.root).toLowerCase() !== path.win32.normalize(expected).toLowerCase()) {
-      throw new StorageError('UNINSTALL_ROOT_MISMATCH', 'The product data root does not match the canonical ZoneMCP location.');
+      throw new StorageError('UNINSTALL_ROOT_MISMATCH', 'The product data root does not match the canonical RCommander location.');
     }
     await assertNoReparsePoints(location.root);
     const info = await lstat(location.root);
@@ -125,7 +125,7 @@ const windowsPlatform: UninstallPlatform = {
     await assertNoReparsePoints(filePath);
     const info = await lstat(filePath);
     if (!info.isFile() || info.isSymbolicLink()) throw new StorageError('UNINSTALL_EXTERNAL_FILE_UNSAFE', 'A launcher/profile entry is not a regular file.');
-    const managedLauncher = path.win32.normalize(filePath).toLowerCase() === path.win32.normalize(path.win32.join(location.userProfile!, 'ZoneMCP', 'Start-ZoneMCP.ps1')).toLowerCase();
+    const managedLauncher = path.win32.normalize(filePath).toLowerCase() === path.win32.normalize(path.win32.join(location.userProfile!, 'RCommander', 'Start-RCommander.ps1')).toLowerCase();
     if (managedLauncher) await verifyManagedLauncherContent(filePath);
   },
   async protectExternalFile(filePath, location) {
@@ -144,31 +144,31 @@ const windowsPlatform: UninstallPlatform = {
   removeDirectory: async (directoryPath) => { await rm(directoryPath, { force: false, recursive: true }); },
   removeRoot: async (root) => { await rmdir(root); },
   async credentialPresent(target) {
-    if (process.platform !== 'win32' || target !== RUNTIME_CREDENTIAL_TARGET) throw new StorageError('UNINSTALL_CREDENTIAL_UNAVAILABLE', 'Only the exact ZoneMCP generic credential target can be inspected on Windows.');
+    if (process.platform !== 'win32' || target !== RUNTIME_CREDENTIAL_TARGET) throw new StorageError('UNINSTALL_CREDENTIAL_UNAVAILABLE', 'Only the exact RCommander generic credential target can be inspected on Windows.');
     const script = String.raw`$ErrorActionPreference = 'Stop'
-$definition = 'using System; using System.Runtime.InteropServices; public static class ZoneMcpCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredRead(string target, uint type, uint flags, out IntPtr credential); [DllImport("Advapi32.dll", EntryPoint="CredFree")] public static extern void CredFree(IntPtr credential); }'
+$definition = 'using System; using System.Runtime.InteropServices; public static class RCommanderCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredRead(string target, uint type, uint flags, out IntPtr credential); [DllImport("Advapi32.dll", EntryPoint="CredFree")] public static extern void CredFree(IntPtr credential); }'
 Add-Type -TypeDefinition $definition
-$target = $env:ZONE_MCP_CREDENTIAL_TARGET
+$target = $env:RCOMMANDER_CREDENTIAL_TARGET
 if ($target -ne 'ZoneMCP-OpenAI-Tunnel-RuntimeKey') { throw 'Credential target mismatch' }
 $pointer = [IntPtr]::Zero
-$present = [ZoneMcpCredentialApi]::CredRead($target, 1, 0, [ref]$pointer)
+$present = [RCommanderCredentialApi]::CredRead($target, 1, 0, [ref]$pointer)
 if (-not $present) { $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($code -ne 1168) { throw "Credential lookup failed with Win32 error $code" } }
-if ($pointer -ne [IntPtr]::Zero) { [ZoneMcpCredentialApi]::CredFree($pointer) }
+if ($pointer -ne [IntPtr]::Zero) { [RCommanderCredentialApi]::CredFree($pointer) }
 [pscustomobject]@{ present = $present } | ConvertTo-Json -Compress`;
-    const result = await run('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 10_000, maxBuffer: 16 * 1024, env: { ...process.env, ZONE_MCP_CREDENTIAL_TARGET: target } });
+    const result = await run('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 10_000, maxBuffer: 16 * 1024, env: { ...process.env, RCOMMANDER_CREDENTIAL_TARGET: target } });
     const parsed = JSON.parse(result.stdout.trim()) as { present?: unknown };
     if (typeof parsed.present !== 'boolean') throw new Error('Credential lookup result invalid');
     return parsed.present;
   },
   async deleteCredential(target) {
-    if (process.platform !== 'win32' || target !== RUNTIME_CREDENTIAL_TARGET) throw new StorageError('UNINSTALL_CREDENTIAL_TARGET_INVALID', 'Only the exact ZoneMCP generic credential target can be deleted.');
+    if (process.platform !== 'win32' || target !== RUNTIME_CREDENTIAL_TARGET) throw new StorageError('UNINSTALL_CREDENTIAL_TARGET_INVALID', 'Only the exact RCommander generic credential target can be deleted.');
     const script = String.raw`$ErrorActionPreference = 'Stop'
-$definition = 'using System; using System.Runtime.InteropServices; public static class ZoneMcpCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredDeleteW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredDelete(string target, uint type, uint flags); }'
+$definition = 'using System; using System.Runtime.InteropServices; public static class RCommanderCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredDeleteW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredDelete(string target, uint type, uint flags); }'
 Add-Type -TypeDefinition $definition
-$target = $env:ZONE_MCP_CREDENTIAL_TARGET
+$target = $env:RCOMMANDER_CREDENTIAL_TARGET
 if ($target -ne 'ZoneMCP-OpenAI-Tunnel-RuntimeKey') { throw 'Credential target mismatch' }
-if (-not [ZoneMcpCredentialApi]::CredDelete($target, 1, 0)) { $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($code -ne 1168) { throw "Credential deletion failed with Win32 error $code" } }`;
-    await run('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 10_000, maxBuffer: 16 * 1024, env: { ...process.env, ZONE_MCP_CREDENTIAL_TARGET: target } });
+if (-not [RCommanderCredentialApi]::CredDelete($target, 1, 0)) { $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($code -ne 1168) { throw "Credential deletion failed with Win32 error $code" } }`;
+    await run('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], { encoding: 'utf8', windowsHide: true, timeout: 10_000, maxBuffer: 16 * 1024, env: { ...process.env, RCOMMANDER_CREDENTIAL_TARGET: target } });
   }
 };
 
@@ -278,7 +278,7 @@ export async function inspectUninstallAt(
 
   if (options.checkCredential === true) {
     try { credentialPresent = await platform.credentialPresent(RUNTIME_CREDENTIAL_TARGET) ? 'PRESENT' : 'ABSENT'; }
-    catch { blockers.push('The exact ZoneMCP credential target could not be inspected.'); }
+    catch { blockers.push('The exact RCommander credential target could not be inspected.'); }
   }
 
   return {

@@ -4,7 +4,7 @@
 
 ## 1. Owner-approved scope
 
-Stage 4 covers Windows resource and configuration management through the running Zone MCP Host:
+Stage 4 covers Windows resource and configuration management through the running RCommander Host:
 
 - CPU: processor identity, core/logical-processor counts and bounded utilization telemetry.
 - Memory: physical/virtual memory totals, available/committed values and utilization.
@@ -17,12 +17,12 @@ Stage 4 covers Windows resource and configuration management through the running
 
 ## 2. Execution and safety contract
 
-- Every operation runs as the Windows account that launched the Zone MCP Host. Windows ACL, service-control permissions and UAC remain authoritative.
+- Every operation runs as the Windows account that launched the RCommander Host. Windows ACL, service-control permissions and UAC remain authoritative.
 - Do not add a second authorization engine, local Allow/Deny prompts, artificial privilege limits, elevation or ACL bypass.
 - Dedicated tools use strict Zod schemas, exact resource identifiers, bounded result counts/output, operation deadlines, cancellation and stable error codes.
 - Mutations distinguish confirmed completion from OUTCOME_UNKNOWN; never automatically replay an interrupted mutation.
 - Do not log raw PowerShell scripts, environment values, secrets or full tool arguments. Environment variables whose names indicate credentials/secrets/tokens/keys/passwords are redacted on read; write operations never echo values.
-- Service control must reject the Zone MCP Host process and its direct parent Tunnel Client if a service maps to either process. Do not install/delete services, change service startup configuration, or create scheduled tasks/startup persistence in this stage.
+- Service control must reject the RCommander Host process and its direct parent Tunnel Client if a service maps to either process. Do not install/delete services, change service startup configuration, or create scheduled tasks/startup persistence in this stage.
 - Do not format/partition/initialize disks, disable network adapters, change IP/DNS/firewall configuration, or modify external Tunnel Client lifecycle as incidental side effects of inventory operations. Any future typed disruptive operation must have a specific contract and acceptance test.
 - Read operations must not change system state. Mutations must target one exact service or one exact environment-variable name/scope.
 
@@ -50,7 +50,7 @@ The existing powershell_execute remains available for operations not covered by 
 - Service-control tests use a disposable test service only if one can be created and removed within the test fixture without installing persistent infrastructure; otherwise test exact command construction and state transitions with controlled mocks.
 - Environment mutation tests use a unique disposable variable and restore the prior state in finally; machine-scope tests run only when the current account already has the required Windows permission and must not elevate.
 - MCP stdio smoke must discover and invoke every Stage 4 tool, including negative cases and a clean Host shutdown.
-- Live acceptance requires refreshing the ChatGPT Zone MCP connection, confirming every new tool schema appears, and invoking the tools through ChatGPT → Secure MCP Tunnel → Windows Host.
+- Live acceptance requires refreshing the ChatGPT RCommander connection, confirming every new tool schema appears, and invoking the tools through ChatGPT → Secure MCP Tunnel → Windows Host.
 - Stage 4 is not complete until local tests/build/smoke and live tunnel acceptance both pass.
 
 ## 5. Initial Windows environment inventory (2026-12-06)

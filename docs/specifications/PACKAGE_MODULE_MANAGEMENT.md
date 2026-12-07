@@ -1,4 +1,4 @@
-# Package & Module Management — Zone MCP
+# Package & Module Management — RCommander
 
 **Status: INITIAL IMPLEMENTATION LOCALLY COMPLETE; 10 TOOLS REGISTERED IN LOCAL HOST; LIVE TUNNEL ACCEPTANCE PENDING.**
 
@@ -55,7 +55,7 @@ winget, scoop, corepack, pnpm and yarn are detected when present, but remain dis
 
 ## 4. Safety and execution contract
 
-- Every operation runs as the Windows account running Zone MCP. No elevation, UAC bypass or privilege escalation.
+- Every operation runs as the Windows account running RCommander. No elevation, UAC bypass or privilege escalation.
 - Strict typed schemas; reject unknown fields and malformed package IDs/specifications.
 - npm local operations require one absolute project directory containing a valid package.json. Global npm operations use the configured user-global prefix.
 - Package lists are explicit and bounded to 25 entries. No implicit install-all, update-all or uninstall-all.

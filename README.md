@@ -1,12 +1,12 @@
-# Zone MCP
+# RCommander
 
-Local, policy-governed Model Context Protocol (MCP) server for Windows. Zone MCP runs under the Windows account that launches it and exposes only the capabilities registered and enabled by the connected ChatGPT plugin settings, subject to local validation and safety limits.
+RCommander is a local AI platform for Windows. Its current user-facing integration is a ChatGPT app connected through MCP; MCP is the integration protocol, not the product identity. RCommander exposes local tools, manages explicitly configured third-party MCP servers, and provides protected local context, Prompts and Skills under the Windows account that launches it. ChatGPT capability settings remain authoritative, with local policy and Windows security boundaries enforced.
 
 > **Development status:** public GitHub repository; private, unpublished npm package. Version 0.2.0. Windows 10/11 and Node.js 20+ are the intended runtime baseline. Stage 6 implementation is in progress; the current live validation was performed on the project owner's Windows environment.
 
 ## Install model
 
-Zone MCP is distributed as a Node.js package. During this private development phase, install it from a local checkout or a private package source when one is configured. It is not published to the public npm registry.
+RCommander is distributed as a Node.js package. During this private development phase, install it from a local checkout or a private package source when one is configured. It is not published to the public npm registry.
 
 From a local checkout:
 
@@ -14,35 +14,35 @@ From a local checkout:
 npm install
 npm run build
 npm pack --pack-destination $env:TEMP
-$package = Join-Path $env:TEMP 'zone-mcp-0.2.0.tgz'
+$package = Join-Path $env:TEMP 'rcommander-0.2.0.tgz'
 npm install --global --allow-scripts=file:$package $package
-zone-mcp.cmd --help
-zone-mcp.cmd tunnel doctor
+rcommander.cmd --help
+rcommander.cmd tunnel doctor
 ```
 
 To remove the globally linked local package:
 
 ```powershell
-npm uninstall --global zone-mcp
+npm uninstall --global rcommander
 ```
 
-The global package command is registered by the `bin` entry in `package.json`. A global install runs a bounded `postinstall` step that creates `%USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1`; local installs do not create user files. The launcher is created only when the installed CLI exposes the production `start` command, and existing or user-modified files are never overwritten. The hook performs no network access and does not download Tunnel Client. On npm versions that gate lifecycle scripts, explicitly allow only this package's install script (for a local tarball, use `--allow-scripts=file:<exact-tarball-path>`). Node.js 20 or newer is required. The package is Windows-specific and depends on Windows APIs for desktop and system operations.
+The global package command is registered by the `bin` entry in `package.json`. A global install runs a bounded `postinstall` step that creates `%USERPROFILE%\RCommander\Start-RCommander.ps1`; local installs do not create user files. The launcher is created only when the installed CLI exposes the production `start` command, and existing or user-modified files are never overwritten. The hook performs no network access and does not download Tunnel Client. On npm versions that gate lifecycle scripts, explicitly allow only this package's install script (for a local tarball, use `--allow-scripts=file:<exact-tarball-path>`). Node.js 20 or newer is required. The package is Windows-specific and depends on Windows APIs for desktop and system operations.
 
 The package metadata deliberately retains `"private": true`. Do not run `npm publish`; public or private-registry publication is not currently authorized. The local package can still be installed from a directory using npm.
 
 ## Quick start
 
 ```powershell
-zone-mcp.cmd --help
-zone-mcp.cmd --version
-zone-mcp.cmd storage status
-zone-mcp.cmd tunnel install
-zone-mcp.cmd tunnel doctor
-zone-mcp.cmd start
-zone-mcp.cmd tunnel status
+rcommander.cmd --help
+rcommander.cmd --version
+rcommander.cmd storage status
+rcommander.cmd tunnel install
+rcommander.cmd tunnel doctor
+rcommander.cmd start
+rcommander.cmd tunnel status
 ```
 
-- In PowerShell, use the `zone-mcp.cmd` shim for CLI commands; the generated npm `zone-mcp.ps1` shim may exit the current PowerShell session. The user launcher calls the `.cmd` shim safely.
+- In PowerShell, use the `rcommander.cmd` shim for CLI commands; the generated npm `rcommander.ps1` shim may exit the current PowerShell session. The user launcher calls the `.cmd` shim safely.
 - `doctor` performs read-only environment and readiness diagnostics.
 - `storage init` creates the protected per-user data root and managed directories. `storage status` verifies them.
 - `tunnel doctor` validates the managed Tunnel Client binary, profile and Credential Manager reference.
@@ -57,35 +57,42 @@ zone-mcp.cmd tunnel status
 
 | Command | Purpose | Changes state |
 |---|---|---|
-| `zone-mcp --help` or `zone-mcp help` | Print complete command reference | No |
-| `zone-mcp --version` or `zone-mcp version` | Print package version | No |
-| `zone-mcp doctor` | Full readiness diagnostics | No |
-| `zone-mcp doctor --json` | Versioned JSON diagnostics | No |
-| `zone-mcp status` | Concise readiness summary | No |
-| `zone-mcp status --json` | Versioned JSON status | No |
-| `zone-mcp start` | Start the production stdio tunnel and MCP Host | Yes |
-| `zone-mcp stop` | Gracefully stop the managed Tunnel Client and MCP Host | Yes |
-| `zone-mcp restart` | Restart the production stdio tunnel | Yes |
-| `zone-mcp tunnel install` | Download and verify the latest official Tunnel Client release | Yes; requires GitHub CLI and a stopped Tunnel Client |
-| `zone-mcp tunnel doctor` | Validate Tunnel Client binary, profile and protected credential | No |
-| `zone-mcp tunnel status` | Verify managed Tunnel Client PID and process identity | No |
-| `zone-mcp tunnel rollback` | Switch to the previous verified Tunnel Client version | Yes; requires a stopped Tunnel Client |
-| `zone-mcp setup` | Configure the separate diagnostic HTTP Host | Yes, diagnostic setup data |
+| `rcommander --help` or `rcommander help` | Print complete command reference | No |
+| `rcommander --version` or `rcommander version` | Print package version | No |
+| `rcommander doctor` | Full readiness diagnostics | No |
+| `rcommander doctor --json` | Versioned JSON diagnostics | No |
+| `rcommander status` | Concise readiness summary | No |
+| `rcommander status --json` | Versioned JSON status | No |
+| `rcommander start` | Start the production stdio tunnel and MCP Host | Yes |
+| `rcommander stop` | Gracefully stop the managed Tunnel Client and MCP Host | Yes |
+| `rcommander restart` | Restart the production stdio tunnel | Yes |
+| `rcommander tunnel install` | Download and verify the latest official Tunnel Client release | Yes; requires GitHub CLI and a stopped Tunnel Client |
+| `rcommander tunnel doctor` | Validate Tunnel Client binary, profile and protected credential | No |
+| `rcommander tunnel status` | Verify managed Tunnel Client PID and process identity | No |
+| `rcommander tunnel rollback` | Switch to the previous verified Tunnel Client version | Yes; requires a stopped Tunnel Client |
+| `rcommander setup` | Configure the separate diagnostic HTTP Host | Yes, diagnostic setup data |
 
 ### Protected storage
 
 | Command | Purpose | Changes state |
 |---|---|---|
-| `zone-mcp storage init` | Initialize protected per-user data root and setup journal | Yes |
-| `zone-mcp storage status` | Verify storage, ACL and setup journal | No |
+| `rcommander storage init` | Initialize protected per-user data root and setup journal | Yes |
+| `rcommander storage status` | Verify storage, ACL and setup journal | No |
+
+### Existing ZoneMCP installations
+
+For an existing installation, stop the old Tunnel Client once with zone-mcp stop before switching packages. Install RCommander, then run rcommander storage init. The first initialization atomically migrates %LOCALAPPDATA%\ZoneMCP to %LOCALAPPDATA%\RCommander only when the source ACLs and managed directory structure pass validation and no active Host/Tunnel Client state or writer locks remain. If the destination already exists, the source contains unknown entries, or a safety check fails, migration stops without merging, overwriting or deleting data. The setup journal, mcp.json, third-party MCP server settings, installed Tunnel Client binaries, logs, cache, Prompts and Skills are preserved.
+
+The old generated launcher is removed only when it exactly matches the known ZoneMCP-managed template; a modified or unrecognized launcher is preserved. The persisted Tunnel Client profile filename zone-mcp-local.yaml and Credential Manager target ZoneMCP-OpenAI-Tunnel-RuntimeKey remain compatibility identifiers for the existing connection; they are not public product names.
+
 
 ### Diagnostic HTTP Host
 
 | Command | Purpose | Changes state |
 |---|---|---|
-| `zone-mcp host start` | Start the separate diagnostic-only loopback HTTP Host | Yes |
-| `zone-mcp host status` | Inspect its supervisor and rendezvous state | No |
-| `zone-mcp host stop` | Request its protected shutdown | Yes |
+| `rcommander host start` | Start the separate diagnostic-only loopback HTTP Host | Yes |
+| `rcommander host status` | Inspect its supervisor and rendezvous state | No |
+| `rcommander host stop` | Request its protected shutdown | Yes |
 
 **Important:** these `host` commands manage only the separate diagnostic HTTP Host, which exposes `system_info` only. Production lifecycle is managed by the top-level `start`, `stop` and `restart` commands through the installed Tunnel Client. The diagnostic HTTP endpoint is unauthenticated and must not be exposed through a tunnel or relay.
 
@@ -93,14 +100,14 @@ zone-mcp.cmd tunnel status
 
 | Command | Purpose |
 |---|---|
-| `zone-mcp uninstall` | Dry-run inventory of Zone MCP-owned data; no deletion |
-| `zone-mcp uninstall --confirm` | Delete only verified Zone MCP-owned product data, if all safety checks pass |
-| `zone-mcp reset` | Dry-run inventory for reset; no deletion |
-| `zone-mcp reset --confirm` | Remove verified Zone MCP-owned data while retaining installed npm package files |
-| `zone-mcp uninstall --confirm --delete-runtime-credential` | Additionally delete only the exact Zone MCP runtime credential target |
-| `zone-mcp reset --confirm --delete-runtime-credential` | Same separate credential opt-in for reset |
+| `rcommander uninstall` | Dry-run inventory of RCommander-owned data; no deletion |
+| `rcommander uninstall --confirm` | Delete only verified RCommander-owned product data, if all safety checks pass |
+| `rcommander reset` | Dry-run inventory for reset; no deletion |
+| `rcommander reset --confirm` | Remove verified RCommander-owned data while retaining installed npm package files |
+| `rcommander uninstall --confirm --delete-runtime-credential` | Additionally delete only the exact RCommander runtime credential target |
+| `rcommander reset --confirm --delete-runtime-credential` | Same separate credential opt-in for reset |
 
-Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no product data or credential is deleted. Credential deletion is a separate explicit opt-in and targets only the Zone MCP credential entry; the credential value is never displayed. Operations are blocked if ownership cannot be verified or the external Tunnel Client is running.
+Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no product data or credential is deleted. Credential deletion is a separate explicit opt-in and targets only the RCommander credential entry; the credential value is never displayed. Operations are blocked if ownership cannot be verified or the external Tunnel Client is running.
 
 ### Options and exit codes
 
@@ -120,16 +127,16 @@ Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no produ
 
 ## MCP tool surface
 
-The live native Zone MCP registry currently exposes **83 native tools**. The inventory below is generated from the registered tool descriptions; exact argument types, limits and validation schemas are exposed by the MCP connection and maintained in the detailed specifications.
+The live native RCommander registry currently exposes **83 native tools**. The inventory below is generated from the registered tool descriptions; exact argument types, limits and validation schemas are exposed by the MCP connection and maintained in the detailed specifications.
 
 ### System and filesystem
 
 | Tool | Description |
 |---|---|
-| `system_info` | Return non-sensitive Zone MCP bootstrap status. No operating-system access is performed. |
-| `fs_list` | List one local directory accessible to the Zone MCP Windows process account. Read-only metadata; no file contents are returned. |
-| `fs_search` | Search directory and file names within a local directory accessible to the Zone MCP Windows process account. Literal case-insensitive substring only; no content search, glob or regex. |
-| `powershell_execute` | Execute a PowerShell script as the Windows account running Zone MCP. Full capabilities are bounded by that account and Windows security. Returns exit code and bounded stdout/stderr. |
+| `system_info` | Return non-sensitive RCommander bootstrap status. No operating-system access is performed. |
+| `fs_list` | List one local directory accessible to the RCommander Windows process account. Read-only metadata; no file contents are returned. |
+| `fs_search` | Search directory and file names within a local directory accessible to the RCommander Windows process account. Literal case-insensitive substring only; no content search, glob or regex. |
+| `powershell_execute` | Execute a PowerShell script as the Windows account running RCommander. Full capabilities are bounded by that account and Windows security. Returns exit code and bounded stdout/stderr. |
 | `fs_read` | Read a bounded UTF-8 text file (maximum 256 KiB); binary/invalid UTF-8 is rejected. |
 | `fs_write` | Create or overwrite a UTF-8 text file (maximum 256 KiB). Existing files are not overwritten unless overwrite=true. |
 | `fs_stat` | Return basic metadata for one local file or directory; does not expose contents or ACL descriptors. |
@@ -145,7 +152,7 @@ The live native Zone MCP registry currently exposes **83 native tools**. The inv
 | `process_details` | Inspect one exact Windows process by PID. Returns executable metadata, creation-time identity, working-set memory and CPU time; does not return command-line arguments. |
 | `process_start` | Launch one exact absolute .exe path with an argument array (no shell). Runs under the Host Windows account; returns PID and creation-time identity when still running. |
 | `process_wait` | Wait for an exact PID + creation-time identity to exit, for at most 25 seconds. No persistent task is created. |
-| `process_terminate` | Request termination of one exact PID + creation-time identity. Graceful taskkill is default; force=true requests forced termination. Zone MCP Host and its direct parent Tunnel Client are protected. |
+| `process_terminate` | Request termination of one exact PID + creation-time identity. Graceful taskkill is default; force=true requests forced termination. RCommander Host and its direct parent Tunnel Client are protected. |
 
 ### Windows resources, services and environment
 
@@ -160,7 +167,7 @@ The live native Zone MCP registry currently exposes **83 native tools**. The inv
 | `service_details` | Inspect one exact Windows service by service name; read-only. |
 | `environment_list` | List process, user or machine environment variable names and non-sensitive values; secret-like names are redacted. |
 | `environment_get` | Read one exact process, user or machine environment variable; secret-like names are redacted. |
-| `service_control` | Start, stop or restart one exact Windows service under the Host account; respects Windows service permissions and protects Zone MCP/Tunnel Client. |
+| `service_control` | Start, stop or restart one exact Windows service under the Host account; respects Windows service permissions and protects RCommander/Tunnel Client. |
 | `environment_set` | Set one exact process, user or machine environment variable; value is never returned or logged. |
 | `environment_delete` | Delete one exact process, user or machine environment variable. |
 | `system_config` | Return non-sensitive Windows OS, hardware, uptime, time-zone and current-account information. |
@@ -247,11 +254,11 @@ The live native Zone MCP registry currently exposes **83 native tools**. The inv
 
 ### Dynamically discovered upstream tools
 
-When an external MCP server is explicitly configured, enabled and started through MCP Server Manager, its discovered tools are exposed under the namespaced form `mcp_<serverId>__<toolName>`. These are upstream tools proxied by Zone MCP, not part of the 83 native tools. Their schemas are discovered from the upstream server and can be inspected with `mcp_server_tools_list`. Upstream servers are not installed or started automatically.
+When an external MCP server is explicitly configured, enabled and started through MCP Server Manager, its discovered tools are exposed under the namespaced form `mcp_<serverId>__<toolName>`. These are upstream tools proxied by RCommander, not part of the 83 native tools. Their schemas are discovered from the upstream server and can be inspected with `mcp_server_tools_list`. Upstream servers are not installed or started automatically.
 
 ### Common execution and safety boundaries
 
-- Native tools run under the Windows account running the Zone MCP Host; Windows ACL/UAC permissions remain authoritative. Zone MCP does not silently elevate privileges.
+- Native tools run under the Windows account running the RCommander Host; Windows ACL/UAC permissions remain authoritative. RCommander does not silently elevate privileges.
 - Each tool enforces its own typed argument schema, path/command constraints, output and time bounds. Read/write or process-control behavior is described above and in the detailed contracts.
 - A mutation interrupted after it may have started can have an unknown outcome. Reconcile the resulting state before retrying; tools do not automatically replay mutations.
 - Desktop input and screenshots are explicit, bounded calls. No background screen capture, keyboard hooks, keylogging or persistent input queue is provided.
@@ -263,14 +270,14 @@ For detailed contracts and acceptance evidence, see `docs/specifications/MCP_TOO
 ## Runtime architecture and data ownership
 
 - The npm package contains the CLI, MCP Host entrypoint, compiled runtime and bundled PowerShell scripts; the Tunnel Client binary is installed separately and is not embedded in the npm package.
-- All Zone MCP configuration, managed components, process state, cache and logs live under `%LOCALAPPDATA%\ZoneMCP`.
-- The active Tunnel Client profile is `%LOCALAPPDATA%\ZoneMCP\config\tunnel-client\zone-mcp-local.yaml`; its API key is a reference to the exact Windows Credential Manager target, never a literal secret.
-- The verified Tunnel Client executable is stored under `%LOCALAPPDATA%\ZoneMCP\components\tunnel-client\<version>\windows-amd64\` and selected through `current.json`.
-- The per-user launcher is `%USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1`. Global npm installation creates it idempotently; local project installation does nothing. Existing or user-modified files are preserved.
-- npm `postinstall` performs no network access and does not download Tunnel Client. Explicit `zone-mcp tunnel install` uses GitHub CLI to download the latest official Windows AMD64 release, verify Sigstore provenance for the archive/SBOM/licenses/checksum manifest, verify archive SHA-256 and embedded SPDX, then install into the stable versioned directory with per-file hashes. `zone-mcp tunnel rollback` switches to the previous verified version. GitHub CLI is required; the active Tunnel Client must be stopped before install or rollback.
+- All RCommander configuration, managed components, process state, cache and logs live under `%LOCALAPPDATA%\RCommander`.
+- The active Tunnel Client profile is `%LOCALAPPDATA%\RCommander\config\tunnel-client\zone-mcp-local.yaml`; its API key is a reference to the exact Windows Credential Manager target, never a literal secret.
+- The verified Tunnel Client executable is stored under `%LOCALAPPDATA%\RCommander\components\tunnel-client\<version>\windows-amd64\` and selected through `current.json`.
+- The per-user launcher is `%USERPROFILE%\RCommander\Start-RCommander.ps1`. Global npm installation creates it idempotently; local project installation does nothing. Existing or user-modified files are preserved.
+- npm `postinstall` performs no network access and does not download Tunnel Client. Explicit `rcommander tunnel install` uses GitHub CLI to download the latest official Windows AMD64 release, verify Sigstore provenance for the archive/SBOM/licenses/checksum manifest, verify archive SHA-256 and embedded SPDX, then install into the stable versioned directory with per-file hashes. `rcommander tunnel rollback` switches to the previous verified version. GitHub CLI is required; the active Tunnel Client must be stopped before install or rollback.
 - Updating/reinstalling npm package files must not delete or overwrite the data root, Tunnel Client profile, current version pointer or Windows Credential Manager entry.
 - Runtime credentials are read from Windows Credential Manager and passed to the Tunnel Client process environment. The MCP Host immediately removes `CONTROL_PLANE_API_KEY` from its own environment before tools initialize, preventing tool-launched child processes from inheriting it.
-- No Zone MCP cloud service or hosted relay is part of the current direct-local architecture.
+- No RCommander cloud service or hosted relay is part of the current direct-local architecture.
 
 ## Security and operational boundaries
 

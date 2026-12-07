@@ -1,7 +1,7 @@
 import { open } from 'node:fs/promises';
 import { it } from 'vitest';
 
-const lockPath = process.env.ZONE_MCP_AUDIT_LOCK_HOLDER_PATH;
+const lockPath = process.env.RCOMMANDER_AUDIT_LOCK_HOLDER_PATH;
 if (lockPath) {
   it('holds the writer lock until the parent terminates this process', async () => {
     const handle = await open(lockPath, 'wx', 0o600);

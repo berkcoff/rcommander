@@ -9,7 +9,7 @@ Decision authority: this historical review does not select the current productio
 
 The direct stdio topology is technically supported by OpenAI Secure MCP Tunnel and is attractive because it removes the local HTTP listener and its HTTP-specific endpoint-authentication surface.
 
-However, the earlier Zone MCP authorization model required every protected MCP request to be bound to a cryptographically verified OAuth Resource principal (issuer + subject). That requirement was framed around the superseded Zone MCP account/Relay model and is not automatically a current direct-local requirement. Current official tunnel-client documentation states that connector-forwarded Authorization is applied to an HTTP MCP origin, while stdio has no HTTP-header hop. The documentation does not define an equivalent per-request authenticated-principal channel for stdio.
+However, the earlier RCommander authorization model required every protected MCP request to be bound to a cryptographically verified OAuth Resource principal (issuer + subject). That requirement was framed around the superseded RCommander account/Relay model and is not automatically a current direct-local requirement. Current official tunnel-client documentation states that connector-forwarded Authorization is applied to an HTTP MCP origin, while stdio has no HTTP-header hop. The documentation does not define an equivalent per-request authenticated-principal channel for stdio.
 
 The earlier review therefore did not accept stdio under that contract. Its result is not a final rejection under the current direct-local architecture. Reassess the real authentication/context available to both HTTP and stdio. Never infer a ChatGPT identity from tunnel ID, runtime key, process environment, MCP arguments, tool metadata, or the fact that tunnel-client launched the child.
 
@@ -26,10 +26,10 @@ tunnel-client (one active instance per tunnel_id)
    |
 supervised stdio child process
    |
-Zone MCP Host
+RCommander Host
 ```
 
-This candidate would eliminate the Zone MCP HTTP listener and local HTTP Host/Origin checks. It would not eliminate the Secure MCP Tunnel service, OpenAI's external transport limits, local owner consent, the Security Engine, audit, or the need for a separate local control channel.
+This candidate would eliminate the RCommander HTTP listener and local HTTP Host/Origin checks. It would not eliminate the Secure MCP Tunnel service, OpenAI's external transport limits, local owner consent, the Security Engine, audit, or the need for a separate local control channel.
 
 ## 3. Verified advantages
 
@@ -48,7 +48,7 @@ The official tunnel-client architecture documentation distinguishes HTTP and std
 - HTTP-only `MCP_EXTRA_HEADERS` and MCP-side mTLS do not apply to stdio.
 - The current documentation does not define another trusted per-request identity field delivered to a stdio child.
 
-Zone MCP's approved authorization model cannot treat tunnel-client's runtime API key as the ChatGPT user. That key authenticates the tunnel-client to the OpenAI control plane; it is not the end-user Resource principal. Nor can Zone MCP trust a principal supplied in MCP arguments or arbitrary metadata.
+RCommander's approved authorization model cannot treat tunnel-client's runtime API key as the ChatGPT user. That key authenticates the tunnel-client to the OpenAI control plane; it is not the end-user Resource principal. Nor can RCommander trust a principal supplied in MCP arguments or arbitrary metadata.
 
 This is a hard blocker, not an implementation detail. OD-AUTH-01 / ZM-013 and OD-ACT-02 / OD-ACT-07 require exact verified principal binding. No weaker fallback is approved.
 
@@ -75,20 +75,20 @@ These constraints are manageable for one installation/one logical connection, bu
 | MCP stdout discipline | Strict protocol-only stdout | Not applicable to HTTP process stdout |
 | Local owner control | Separate Named Pipe still required | Separate Named Pipe still required |
 | Tunnel child supervision | tunnel-client owns/restarts MCP child | tunnel-client connects to separately supervised Host |
-| Same tunnel ID concurrency | One active stdio client; no overlap | HTTP can support other topologies, but Zone MCP still requires one logical Host/client by owner decision |
+| Same tunnel ID concurrency | One active stdio client; no overlap | HTTP can support other topologies, but RCommander still requires one logical Host/client by owner decision |
 | Local security/consent | Still required | Still required |
 
 HTTP is not production-ready today either. The existing `src/http.ts` endpoint binds to 127.0.0.1 and validates Host/Origin and request bounds, but it has no OAuth Resource Server verification or local tunnel-client-to-Host authentication. It must not be exposed through Secure MCP Tunnel until those protections and Host trust gates are implemented.
 
 ## 7. Desktop Commander comparison
 
-Desktop Commander is a useful reference for the local MCP server model, npm/CLI packaging, stdio transport, and separation between its local server and separate Remote Device offering. Its local stdio pattern does not solve Zone MCP's approved ChatGPT-principal verification requirement. Its remote service architecture is not a reason to copy a cloud relay, telemetry service, or quota/metering backend into Zone MCP.
+Desktop Commander is a useful reference for the local MCP server model, npm/CLI packaging, stdio transport, and separation between its local server and separate Remote Device offering. Its local stdio pattern does not solve RCommander's approved ChatGPT-principal verification requirement. Its remote service architecture is not a reason to copy a cloud relay, telemetry service, or quota/metering backend into RCommander.
 
-Zone MCP should continue using the official MCP SDK and its own smaller local Security Engine / audit / Windows authorization design. Reuse of upstream code, if ever proposed, requires a separate MIT notice, dependency and security review. No upstream code is copied by this candidate.
+RCommander should continue using the official MCP SDK and its own smaller local Security Engine / audit / Windows authorization design. Reuse of upstream code, if ever proposed, requires a separate MIT notice, dependency and security review. No upstream code is copied by this candidate.
 
 ## 8. Product quota boundary
 
-Zone MCP does not introduce its own proprietary cloud service to meter operations or impose daily/monthly/per-user/per-device operation quotas. OpenAI Secure MCP Tunnel remains an external transport and retains its own plan, workspace, request-rate, queue, payload-size and deadline constraints. Local message-size, timeout, concurrency and resource bounds remain security/stability controls, not product usage quotas.
+RCommander does not introduce its own proprietary cloud service to meter operations or impose daily/monthly/per-user/per-device operation quotas. OpenAI Secure MCP Tunnel remains an external transport and retains its own plan, workspace, request-rate, queue, payload-size and deadline constraints. Local message-size, timeout, concurrency and resource bounds remain security/stability controls, not product usage quotas.
 
 ## 9. Decision and implementation boundary
 
@@ -110,7 +110,7 @@ Zone MCP does not introduce its own proprietary cloud service to meter operation
 
 ## Reassessment notice - 2026-12-05
 
-The Relay architecture described in the former supersession notice has itself been superseded. The current direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated Relay or cloud backend. The old comparison is historical evidence only; its transport conclusion must be revalidated against `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. The local ZM-012 consent and Activation Broker/Named Pipe handoff were separately cancelled and must not be reintroduced.
+The Relay architecture described in the former supersession notice has itself been superseded. The current direction is direct ChatGPT-to-local RCommander connectivity through OpenAI Secure MCP Tunnel, with no RCommander-operated Relay or cloud backend. The old comparison is historical evidence only; its transport conclusion must be revalidated against `DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`. The local ZM-012 consent and Activation Broker/Named Pipe handoff were separately cancelled and must not be reintroduced.
 
 ## Supersession notice — ZM-015 (2026-12-05)
 

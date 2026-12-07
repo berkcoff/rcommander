@@ -1,6 +1,6 @@
-> **CURRENT-DIRECTION NOTICE (2026-12-05).** This document contains design material from an earlier local Activation Broker and/or Remote Device/Relay proposal. Those parts are historical and superseded. Current product direction is direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel, with no Zone MCP-operated cloud Relay or hosted backend. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff are cancelled. Do not implement old Relay, account, identity-provider, device-enrollment or consent requirements from this document. Use `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` for current boundaries; local Host lifecycle and HTTP-versus-stdio binding remain open.
+> **CURRENT-DIRECTION NOTICE (2026-12-05).** This document contains design material from an earlier local Activation Broker and/or Remote Device/Relay proposal. Those parts are historical and superseded. Current product direction is direct ChatGPT-to-local RCommander connectivity through OpenAI Secure MCP Tunnel, with no RCommander-operated cloud Relay or hosted backend. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff are cancelled. Do not implement old Relay, account, identity-provider, device-enrollment or consent requirements from this document. Use `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` for current boundaries; local Host lifecycle and HTTP-versus-stdio binding remain open.
 
-# Zone MCP — npm Package, CLI and First-Run Setup Specification
+# RCommander — npm Package, CLI and First-Run Setup Specification
 
 Document role: canonical user-facing package/setup contract. Product/distribution requirements live in `USER_DISTRIBUTION_AND_SETUP.md`; implementation-level CLI/storage details live in `CLI_AND_SETUP_IMPLEMENTATION_DESIGN.md`; transport alternatives are evaluated in `STDIO_TUNNEL_ARCHITECTURE_CANDIDATE.md`.
 
@@ -10,12 +10,12 @@ Scope note: **component updates are explicitly deferred** until a working protot
 
 ## 1. Product and delivery model
 
-Zone MCP is delivered as two coordinated components:
+RCommander is delivered as two coordinated components:
 
-1. A Windows Node.js package containing the Zone MCP CLI, Host/server code, and any optional Apps SDK / MCP Apps UI resources.
+1. A Windows Node.js package containing the RCommander CLI, Host/server code, and any optional Apps SDK / MCP Apps UI resources.
 2. The user's own ChatGPT custom MCP connection, created through the supported ChatGPT custom MCP flow and directed through the user's own Secure MCP Tunnel.
 
-The npm package is not itself uploaded to ChatGPT. Optional ChatGPT UI resources are served by the Zone MCP server and rendered by ChatGPT. The shared ChatGPT app catalog is not a required distribution channel.
+The npm package is not itself uploaded to ChatGPT. Optional ChatGPT UI resources are served by the RCommander server and rendered by ChatGPT. The shared ChatGPT app catalog is not a required distribution channel.
 
 The package manager controls package/cache placement. The setup wizard must not present a conventional Windows application installation-directory picker. Durable user configuration, state and logs must be outside npm's transient package cache.
 
@@ -23,7 +23,7 @@ The package manager controls package/cache placement. The setup wizard must not 
 
 The repository is currently a development package, not a publishable release:
 
-- `package.json.name`: `zone-mcp`.
+- `package.json.name`: `rcommander`.
 - `package.json.version`: `0.1.0`.
 - `private`: `true`.
 - `type`: `module`.
@@ -59,7 +59,7 @@ The exact source/output layout is an implementation choice. The package must not
 
 ```json
 {
-  "name": "zone-mcp",
+  "name": "rcommander",
   "version": "0.1.0",
   "private": false,
   "type": "module",
@@ -67,7 +67,7 @@ The exact source/output layout is an implementation choice. The package must not
     "node": "<release-supported range to be decided>"
   },
   "bin": {
-    "zone-mcp": "./dist/cli.js"
+    "rcommander": "./dist/cli.js"
   },
   "files": [
     "dist/**",
@@ -98,28 +98,28 @@ If a prerequisite is missing or unsupported, return a precise diagnostic and a s
 
 ## 5. CLI command contract
 
-Proposed executable: `zone-mcp`.
+Proposed executable: `rcommander`.
 
 First-run invocation:
 
 ```powershell
-npx --yes zone-mcp@<version> setup
+npx --yes rcommander@<version> setup
 ```
 
 Proposed command surface:
 
 | Command | Responsibility | Scope |
 |---|---|---|
-| `zone-mcp setup` | Run or resume first-run wizard | Initial configuration only |
-| `zone-mcp doctor` | Run read-only prerequisite and component checks | Diagnostics |
-| `zone-mcp status` | Show Host, tunnel and authorization readiness states | Read-only |
-| `zone-mcp host start` | Start the canonical Host through the approved supervisor | Runtime lifecycle; not implemented |
-| `zone-mcp host stop` | Request graceful stop of the canonical Host | Runtime lifecycle; not implemented |
-| `zone-mcp tunnel doctor` | Check official tunnel-client presence, version, architecture and profile validity | Read-only |
-| `zone-mcp tunnel setup` | Guide user through acquiring/verifying the official client and configuring a profile | Initial setup only; provisioning remains user-controlled |
-| `zone-mcp tunnel start` | Start the configured tunnel-client profile | Runtime lifecycle; blocked until endpoint security gates close |
-| `zone-mcp config show` | Display non-secret configuration with sensitive values redacted | Read-only |
-| `zone-mcp version` | Display CLI/package and detected component versions | Read-only |
+| `rcommander setup` | Run or resume first-run wizard | Initial configuration only |
+| `rcommander doctor` | Run read-only prerequisite and component checks | Diagnostics |
+| `rcommander status` | Show Host, tunnel and authorization readiness states | Read-only |
+| `rcommander host start` | Start the canonical Host through the approved supervisor | Runtime lifecycle; not implemented |
+| `rcommander host stop` | Request graceful stop of the canonical Host | Runtime lifecycle; not implemented |
+| `rcommander tunnel doctor` | Check official tunnel-client presence, version, architecture and profile validity | Read-only |
+| `rcommander tunnel setup` | Guide user through acquiring/verifying the official client and configuring a profile | Initial setup only; provisioning remains user-controlled |
+| `rcommander tunnel start` | Start the configured tunnel-client profile | Runtime lifecycle; blocked until endpoint security gates close |
+| `rcommander config show` | Display non-secret configuration with sensitive values redacted | Read-only |
+| `rcommander version` | Display CLI/package and detected component versions | Read-only |
 
 No `update`, `upgrade`, `migrate`, `rollback`, background update checker, or automatic update behavior is specified in this prototype phase. Do not expose commands that imply those features exist.
 
@@ -177,7 +177,7 @@ Any step may instead transition to `NEEDS_USER_ACTION`, `BLOCKED`, `UNAVAILABLE`
 
 ### 6.1 Step definitions
 
-1. **Preflight** — identify OS/architecture, Node/npm, package context, data-directory permissions, network prerequisites and existing Zone MCP installation state. Read-only.
+1. **Preflight** — identify OS/architecture, Node/npm, package context, data-directory permissions, network prerequisites and existing RCommander installation state. Read-only.
 2. **Node runtime ready** — verify the release-supported Node/npm range. If incompatible, explain the required user action; do not silently install or replace Node.
 3. **Package context ready** — identify the active package invocation and version. Do not assume npx cache is a durable application directory.
 4. **User data ready** — create only the approved per-user directories with restrictive permissions; do not create credentials or grant capabilities.
@@ -185,8 +185,8 @@ Any step may instead transition to `NEEDS_USER_ACTION`, `BLOCKED`, `UNAVAILABLE`
 6. **Tunnel-client verified** — locate an existing official client or guide the user to the official release. Verify platform/architecture and published checksum before execution. If provenance/checksum cannot be verified, block.
 7. **Tunnel profile configured** — guide the user through the named profile and local endpoint. The user provisions the Platform tunnel and restricted runtime credential in the official Platform UI. The wizard must not request broad admin credentials or assume it can create resources automatically.
 8. **ChatGPT connection guided** — explain how to add the user's own custom MCP connection and select the workspace-associated Tunnel. The wizard must not claim it created the ChatGPT connection unless an officially supported API actually performed and verified that action.
-9. **ChatGPT capability settings guided** — direct the user to the connected Zone MCP plugin settings in ChatGPT to enable/disable supported categories. The local wizard does not select, mirror or persist those categories and cannot treat ChatGPT settings as Windows authorization.
-10. **Local owner consent pending** — explain that the user invokes the installed Zone MCP npm module/CLI locally. The local flow selects one of the three ZM-012 modes only when a fresh owner choice is required; verified persistent-consent recovery follows OD-ACT-02/07 and does not require a new interactive mode selection.
+9. **ChatGPT capability settings guided** — direct the user to the connected RCommander plugin settings in ChatGPT to enable/disable supported categories. The local wizard does not select, mirror or persist those categories and cannot treat ChatGPT settings as Windows authorization.
+10. **Local owner consent pending** — explain that the user invokes the installed RCommander npm module/CLI locally. The local flow selects one of the three ZM-012 modes only when a fresh owner choice is required; verified persistent-consent recovery follows OD-ACT-02/07 and does not require a new interactive mode selection.
 11. **Diagnostic review** — display each independent readiness state and any remaining blockers.
 12. **Setup complete** — allowed only when all required setup tasks are verified. It does not imply any OS capability has been enabled.
 
@@ -225,14 +225,14 @@ This section covers first-time detection/acquisition and integrity verification,
 - Do not create the Platform tunnel or API key automatically as an assumed capability. The user or Platform administrator provisions these resources. Runtime credentials must use a later-approved secure input/storage flow; do not place them in command arguments, logs, source control or ordinary plaintext config.
 - `tunnel-client doctor --profile <name> --explain` may be invoked only after the profile is configured and the command arguments are validated. Doctor output must be redacted before storage/display.
 
-**Security blocker:** the current Zone MCP HTTP endpoint is a loopback-only development endpoint without OAuth Resource Server verification or local endpoint authentication. It must not be forwarded through Secure MCP Tunnel until the relevant authentication and Host trust gates are implemented and reviewed. Tunnel-client acquisition/checksum research does not authorize a live tunnel connection.
+**Security blocker:** the current RCommander HTTP endpoint is a loopback-only development endpoint without OAuth Resource Server verification or local endpoint authentication. It must not be forwarded through Secure MCP Tunnel until the relevant authentication and Host trust gates are implemented and reviewed. Tunnel-client acquisition/checksum research does not authorize a live tunnel connection.
 
 ## 8. Configuration and per-user data model
 
 Proposed Windows root:
 
 ```text
-%LOCALAPPDATA%\\ZoneMCP\\
+%LOCALAPPDATA%\\RCommander\\
   config\\
     config.json
   state\\
@@ -334,7 +334,7 @@ The current task defines only the initial installation/setup model and read-only
 
 **OWNER APPROVED:** two-part product distribution direction; Node.js/npm-managed package location; user's own ChatGPT custom MCP connection; guided setup; capability categories configured exclusively in ChatGPT plugin settings; separate local ZM-012 owner consent; normal installed npm-module/CLI launch as owner intent.
 
-**PROPOSED HERE:** package file layout, provisional `zone-mcp` bin name, command surface, wizard checkpoints, readiness states, data-directory layout, setup journal, exit codes and release checklist.
+**PROPOSED HERE:** package file layout, provisional `rcommander` bin name, command surface, wizard checkpoints, readiness states, data-directory layout, setup journal, exit codes and release checklist.
 
 **OPEN:** exact npm publication scope/name availability; Node/npm support matrix; final package entry/output layout; Windows secret store; exact user-data ACLs; tunnel-client release acquisition mechanics; Platform tunnel provisioning UX; ChatGPT plan/workspace eligibility at release; local endpoint authentication; OAuth provider and identity eligibility; Apps SDK UI implementation boundary.
 
@@ -347,14 +347,14 @@ The current task defines only the initial installation/setup model and read-only
 CLI-0, CLI-1, CLI-2 and CLI-3 are now implemented locally in the development checkout; this does not change the remaining Host, identity, Tunnel or product distribution gates.
 
 - Available local commands: `--help`, `--version`, `version`, `doctor`, `status`, `storage init`, `storage status` and interactive `setup`.
-- `storage init` explicitly initializes the protected `%LOCALAPPDATA%\ZoneMCP` directory and strict setup journal v1. `storage status` and `doctor` inspect without creating or changing user state.
+- `storage init` explicitly initializes the protected `%LOCALAPPDATA%\RCommander` directory and strict setup journal v1. `storage status` and `doctor` inspect without creating or changing user state.
 - Windows Known Folder resolution, user SID discovery, parent ACL validation, exact protected DACL application/read-back, reparse-point rejection, bounded strict journal validation and atomic replacement are implemented and covered by Windows integration tests (55/55 repository tests pass).
 - Historical initial CLI-3 implementation created a separate `setup-preferences.json` containing requested capability categories. That implementation has been superseded: current CLI-3 setup creates only a strict deny-by-default `security-config.json`; the local category picker and preferences file have been removed to comply with the owner-approved ChatGPT-only capability-settings boundary. No secret store, audit relocation, update/migration, Host, activation, OAuth, Tunnel or Apps UI implementation is included.
 - The package remains private and has not been published. Component updates and configuration migrations remain deferred until a working prototype exists.
 
 ## CLI-3 setup wizard implementation status (2026-12-05)
 
-- Added interactive zone-mcp setup; non-interactive use is rejected before user-data writes. The wizard supports cancellation and resume from a partially written but valid state.
+- Added interactive rcommander setup; non-interactive use is rejected before user-data writes. The wizard supports cancellation and resume from a partially written but valid state.
 - Creates only a schema-v1 default-deny loopback HTTP Host configuration with empty policy profiles/path rules/command profiles and secret access disabled. The current Host does not load this file; its relative audit directory remains an inert placeholder pending separate Host/audit review.
 - The original category-picker and separate preferences file were removed after the owner-approved clarification that capability settings belong exclusively in ChatGPT plugin settings. Local ZM-012 consent remains separate.
 - The config uses protected ACLs, bounded strict JSON validation and no-overwrite atomic creation. Malformed files and recovery artifacts are preserved and block setup.
@@ -362,13 +362,13 @@ CLI-0, CLI-1, CLI-2 and CLI-3 are now implemented locally in the development che
 
 ## Owner decision supersession - local consent and remote topology - 2026-12-05
 
-The owner cancelled all three ZM-012 local consent modes and their local selection/approval UI. The setup wizard must not request or persist local capability-category preferences; ChatGPT plugin settings are the only category selector. The earlier separate local consent/activation flow is historical and must not be implemented. The current direction is direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel. No Zone MCP Remote Device, Relay, hosted identity service or cloud deployment is part of the target. Reassess local Host lifecycle and transport-specific authentication before implementation.
+The owner cancelled all three ZM-012 local consent modes and their local selection/approval UI. The setup wizard must not request or persist local capability-category preferences; ChatGPT plugin settings are the only category selector. The earlier separate local consent/activation flow is historical and must not be implemented. The current direction is direct local ChatGPT-to-Zone-MCP connectivity through OpenAI Secure MCP Tunnel. No RCommander Remote Device, Relay, hosted identity service or cloud deployment is part of the target. Reassess local Host lifecycle and transport-specific authentication before implementation.
 ## ZM-015 supersession addendum - 2026-12-05
 
 This addendum supersedes conflicting earlier requirements in this specification:
 
-- No Zone MCP cloud, Relay, account service, Remote Device registry, managed identity provider or Zone MCP OAuth broker is part of the product.
-- The owner-approved external path is OpenAI Secure MCP Tunnel -> local Windows tunnel-client -> local Zone MCP Host. Zone MCP execution remains local.
+- No RCommander cloud, Relay, account service, Remote Device registry, managed identity provider or RCommander OAuth broker is part of the product.
+- The owner-approved external path is OpenAI Secure MCP Tunnel -> local Windows tunnel-client -> local RCommander Host. RCommander execution remains local.
 - Do not require the former OD-ACT-01 long-lived HTTP Host + Activation Broker/Launcher/Named Pipe topology. The local owner-consent modes and activation ceremony are cancelled.
 - Do not treat OAuth Resource Server, Sign in with ChatGPT pairing or local endpoint principal binding as blanket requirements for the first stdio test. Inspect the current ChatGPT/Tunnel authentication contract and record evidence before selecting an auth mode. The official `sample_mcp_stdio_local` explicitly skips HTTP OAuth discovery because stdio has no PRMD endpoint; this does not alone prove what ChatGPT connector auth selection is required.
 - The first compatibility proof is Windows tunnel-client + existing stdio MCP Host + `system_info` only. No additional Windows capability, production forwarding, Platform resource creation, key generation or npm publication is authorized by ZM-015.
@@ -377,4 +377,4 @@ This addendum supersedes conflicting earlier requirements in this specification:
 
 ## Future reusable Node.js module and VS Code integration
 
-The package/setup design must be read together with `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`. ZoneMCP is planned as a reusable Node.js ESM module with a documented public API, explicit exports, TypeScript declarations and adapter boundaries. A future Visual Studio Code extension may consume that core as a separate adapter. These are future requirements only; the current package remains private and no extension or package restructure is authorized here.
+The package/setup design must be read together with `docs/architecture/NODE_MODULE_AND_VSCODE_INTEGRATION_TARGET.md`. RCommander is planned as a reusable Node.js ESM module with a documented public API, explicit exports, TypeScript declarations and adapter boundaries. A future Visual Studio Code extension may consume that core as a separate adapter. These are future requirements only; the current package remains private and no extension or package restructure is authorized here.

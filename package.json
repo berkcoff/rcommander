@@ -1,9 +1,9 @@
 {
-  "name": "zone-mcp",
+  "name": "rcommander",
   "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "Local policy-governed Model Context Protocol server for Windows",
+  "description": "RCommander local AI platform for Windows with a ChatGPT MCP app and managed local tools",
   "files": [
     "dist/",
     "scripts/",
@@ -35,6 +35,6 @@
     "vitest": "5.1.2"
   },
   "bin": {
-    "zone-mcp": "./dist/cli.js"
+    "rcommander": "./dist/cli.js"
   }
 }

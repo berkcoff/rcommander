@@ -1,6 +1,6 @@
-> **SUPERSEDED — HISTORICAL RESEARCH ONLY (2026-12-05).** Zone MCP does not use a Zone-operated cloud Relay, hosted backend, Remote Device enrollment service, Zone MCP account namespace or cloud job queue. The current baseline is `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`: ChatGPT connects directly to the local Windows Zone MCP installation through the OpenAI Secure MCP Tunnel transport. The D1-D3 account/identity-provider/multi-Device decisions in this document are no longer applicable. D4 remains independently valid. Do not use this document as an implementation specification or current product direction.
+> **SUPERSEDED — HISTORICAL RESEARCH ONLY (2026-12-05).** RCommander does not use a Zone-operated cloud Relay, hosted backend, Remote Device enrollment service, RCommander account namespace or cloud job queue. The current baseline is `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`: ChatGPT connects directly to the local Windows RCommander installation through the OpenAI Secure MCP Tunnel transport. The D1-D3 account/identity-provider/multi-Device decisions in this document are no longer applicable. D4 remains independently valid. Do not use this document as an implementation specification or current product direction.
 
-# Zone MCP Remote Device Architecture Contract v1
+# RCommander Remote Device Architecture Contract v1
 
 Date: 2026-12-05
 Status: **DOCUMENTATION BASELINE / D1-D4 OWNER-APPROVED; D5-D6, provider vendor and local topology remain open; no production implementation authorization**
@@ -19,13 +19,13 @@ The owner has authorized this documentation stage only. No production OAuth, rel
 ## 2. Existing owner-approved constraints
 
 1. The local MCP executor runs with the Windows account/token of the user who launched it.
-2. A Remote Device authenticates outbound to the Zone MCP Relay; the Relay routes requests to that running local process.
-3. The connected AI/MCP client is trusted within ordinary application guardrails. Zone MCP does not prove that a human personally initiated each call or detect prompt injection / a compromised client.
+2. A Remote Device authenticates outbound to the RCommander Relay; the Relay routes requests to that running local process.
+3. The connected AI/MCP client is trusted within ordinary application guardrails. RCommander does not prove that a human personally initiated each call or detect prompt injection / a compromised client.
 4. Capability settings belong in ChatGPT, not in a duplicate Windows selector or local consent flow.
 5. All three local ZM-012 modes are cancelled. D3/D4 Named Pipe owner handoff and the former Activation Broker are excluded. The old T3 protected rendezvous is not a dependency.
-6. No Zone MCP proprietary usage metering or arbitrary daily/monthly/per-user/per-device operation quotas. Reliability and resource safeguards remain required.
+6. No RCommander proprietary usage metering or arbitrary daily/monthly/per-user/per-device operation quotas. Reliability and resource safeguards remain required.
 7. Do not claim a sandbox or protection against malicious same-user software.
-8. D1 explicitly supersedes the earlier requirement to verify/display the actual ChatGPT account during pairing. The UI identifies the Zone MCP account and linked Devices/Connectors only; it must not claim ChatGPT human-account identity verification.
+8. D1 explicitly supersedes the earlier requirement to verify/display the actual ChatGPT account during pairing. The UI identifies the RCommander account and linked Devices/Connectors only; it must not claim ChatGPT human-account identity verification.
 
 ## 3. Owner decisions and remaining open dispositions
 
@@ -33,41 +33,41 @@ D1-D4 below are owner-approved decisions. D5-D6 remain recommendations, not deci
 
 ### D1. Account model and actual ChatGPT identity
 
-**Status: OWNER_APPROVED вЂ” option A, Desktop Commander-style account linking (2026-12-05).** The owner explicitly chose to verify common ownership of the Zone MCP account, Remote Device and ChatGPT Connector rather than require proof of the human ChatGPT account identity.
+**Status: OWNER_APPROVED вЂ” option A, Desktop Commander-style account linking (2026-12-05).** The owner explicitly chose to verify common ownership of the RCommander account, Remote Device and ChatGPT Connector rather than require proof of the human ChatGPT account identity.
 
 **Approved contract:**
 
-- Zone MCP maintains its own account as the common ownership namespace.
+- RCommander maintains its own account as the common ownership namespace.
 - Remote Device is enrolled into that account through a browser/device authorization flow.
-- ChatGPT Connector independently authenticates to the Zone MCP Relay and is linked to the same Zone MCP account.
-- Relay authorizes routing only when the authenticated ChatGPT Connector principal and target Device resolve to the same Zone MCP account and the Device is active/not revoked.
-- UI identifies the Zone MCP account and its connected Devices/AI connectors. It must not label this as вЂњChatGPT account verifiedвЂќ or imply proof of a user's ChatGPT identity.
+- ChatGPT Connector independently authenticates to the RCommander Relay and is linked to the same RCommander account.
+- Relay authorizes routing only when the authenticated ChatGPT Connector principal and target Device resolve to the same RCommander account and the Device is active/not revoked.
+- UI identifies the RCommander account and its connected Devices/AI connectors. It must not label this as вЂњChatGPT account verifiedвЂќ or imply proof of a user's ChatGPT identity.
 - Device and ChatGPT Connector credentials remain separate, with separate audiences/scopes and independent revocation.
 
 This explicitly supersedes the earlier owner requirement to verify and display the actual ChatGPT account during pairing. It does not remove OAuth authentication of the ChatGPT-to-Relay connection, device authorization, account-linking checks or local Security Engine safeguards.
 
 ### D2. OAuth providers and flows
 
-**Status: OWNER_APPROVED вЂ” option A, managed Identity Provider plus Zone MCP OAuth broker (2026-12-05).** The managed provider owns account authentication and foundational user sessions. Zone MCP owns its OAuth broker/resource-server integration, ChatGPT compatibility profile, account-to-Device/Connector linking, token audience/scope separation, routing authorization, Device lifecycle and revocation. The broker is not a second identity provider and must not duplicate credential/password storage.
+**Status: OWNER_APPROVED вЂ” option A, managed Identity Provider plus RCommander OAuth broker (2026-12-05).** The managed provider owns account authentication and foundational user sessions. RCommander owns its OAuth broker/resource-server integration, ChatGPT compatibility profile, account-to-Device/Connector linking, token audience/scope separation, routing authorization, Device lifecycle and revocation. The broker is not a second identity provider and must not duplicate credential/password storage.
 
 **Desktop Commander reference finding (source audit, not a provider endorsement):** its public `src/remote-device/device-authenticator.ts` implements a custom browser/device flow against `/device/start` and `/device/poll`. The request uses client ID `mcp-device`, scope `mcp:tools`, device name/type, and PKCE S256 challenge; the terminal displays a verification URL and user code, polls for `authorization_pending` / `slow_down`, and receives access/refresh tokens plus a device ID. Its Remote Device README documents a persistent local session and names Supabase project endpoints as part of the backend/session binding. This is a useful implementation pattern, but it is not proof that the public repository contains the server-side authorization implementation.
 
 **Important evidence limit:** Desktop Commander's public repository does not expose the complete Remote MCP backend or its ChatGPT-side OAuth authorization server. Therefore we can verify the Device-side protocol client, but cannot independently establish from this repository which exact OAuth server/provider issues the ChatGPT connector token or how the server internally links that OAuth principal to its account. Do not copy a guessed provider choice from this evidence.
 
-**Approved Zone MCP split:** use the managed Identity Provider as the account authority and a Zone MCP OAuth broker as the policy/protocol boundary. Maintain two separate grants and token audiences: (1) ChatGPT Authorization Code + PKCE S256 to the Relay resource; (2) Device Authorization Grant (RFC 8628) to enroll a local Device. The broker links both grants to the same Zone MCP account, enforces audience/scope separation, and supports independent revocation. Keep provider vendor selection OPEN until an interoperability spike proves discovery, ChatGPT OAuth compatibility, Device enrollment, refresh rotation and revocation.
+**Approved RCommander split:** use the managed Identity Provider as the account authority and a RCommander OAuth broker as the policy/protocol boundary. Maintain two separate grants and token audiences: (1) ChatGPT Authorization Code + PKCE S256 to the Relay resource; (2) Device Authorization Grant (RFC 8628) to enroll a local Device. The broker links both grants to the same RCommander account, enforces audience/scope separation, and supports independent revocation. Keep provider vendor selection OPEN until an interoperability spike proves discovery, ChatGPT OAuth compatibility, Device enrollment, refresh rotation and revocation.
 
 **Provider acceptance gate:** a candidate must pass a disposable-tenant interoperability test for discovery, CIMD/DCR selection, `resource` echo/audience, PKCE S256, refresh rotation, revocation and separate device scopes. No vendor is selected by this document.
 ### D3. One Device or multiple Devices
 
-**Status: OWNER_APPROVED — option A, multiple Devices per Zone MCP account (2026-12-05).**
+**Status: OWNER_APPROVED — option A, multiple Devices per RCommander account (2026-12-05).**
 
 **Approved contract:**
 
-- One Zone MCP account may own multiple active enrolled Remote Devices from the first release; no one-device product restriction.
+- One RCommander account may own multiple active enrolled Remote Devices from the first release; no one-device product restriction.
 - Every Device has its own immutable `deviceId`, credential family, lifecycle/status, last-seen information, revocation state and display name.
 - A Device can be revoked independently. Revoking one Device must not revoke or disconnect other Devices or the account's ChatGPT Connector.
 - Every routed operation targets exactly one authorized `deviceId`. Relay must not broadcast a call to all Devices or choose a Device randomly.
-- The model cannot override account/device authorization by supplying an arbitrary ID. Relay resolves the authenticated Connector principal to its Zone MCP account and then to an explicitly configured/authorized target Device.
+- The model cannot override account/device authorization by supplying an arbitrary ID. Relay resolves the authenticated Connector principal to its RCommander account and then to an explicitly configured/authorized target Device.
 - Multi-Device support does not imply simultaneous execution of one operation on multiple machines.
 - Device count is not an operation quota or a paid-tier limit.
 ### D4. ChatGPT settings UX and capability categories
@@ -77,7 +77,7 @@ This explicitly supersedes the earlier owner requirement to verify and display t
 **Approved contract:**
 
 - Group related MCP tools into stable, clearly named capability categories, with consistent tool names and descriptions.
-- Do not build a custom Zone MCP category-settings UI in MCP Apps for the first release.
+- Do not build a custom RCommander category-settings UI in MCP Apps for the first release.
 - Do not add a duplicate local category selector to the Windows wizard or local configuration.
 - Use ChatGPT's native app permission controls. Personal ChatGPT app permissions are app-level permission modes; do not claim that every user can independently toggle each tool. Enterprise/Edu workspace administrators may configure individual actions where that feature is available.
 - Treat ChatGPT UI permissions as availability controls, not as the security boundary. Relay authorization and the local Security Engine must independently enforce their own rules on every invocation.
@@ -93,15 +93,15 @@ This decision follows the verified Desktop Commander-style model and closes D4. 
 - The current public `src/remote-device/README.md` documents the service endpoint under `desktopcommander.app`, with the Remote Device connecting outbound. It allowlists three Supabase HTTPS project endpoints for session/backend binding and documents that the server-side logout revokes AWS MQTT certificates and the device session. This indicates a split architecture involving the Desktop Commander service, Supabase-backed persistence/auth-related endpoints and AWS MQTT device transport/certificates. The repository does not disclose the full backend implementation, deployment manifests or infrastructure account configuration; do not infer exact hosting products beyond what the client documentation names.
 - The Remote Device README states that tool arguments and results are temporarily stored in the `mcp_remote_calls` table so calls can be routed and completed. Terminal rows are swept shortly after completion: eligible for deletion after one minute, with a one-hour creation-time backstop. This is a transient durable queue, not a long-term server-side call-history store. The public README does not specify backup expiry or prove physical erasure from backups.
 - The same documentation separates server-side transient call rows from local tool-call history. Local history remains on the user's computer and has its own size-based rotation/trimming policy; server-side queue cleanup does not delete the local audit/history.
-- Root `PRIVACY.md` describes a separate optional telemetry system: opt-out (enabled by default), pseudonymous client UUID, app/client/platform/setup and summarized operation metrics, sent to Google Analytics; stated retention is 14 months. It says telemetry excludes file contents, full paths and command arguments. This 14-month telemetry policy must not be confused with the `mcp_remote_calls` queue retention and is not a suitable default for Zone MCP.
+- Root `PRIVACY.md` describes a separate optional telemetry system: opt-out (enabled by default), pseudonymous client UUID, app/client/platform/setup and summarized operation metrics, sent to Google Analytics; stated retention is 14 months. It says telemetry excludes file contents, full paths and command arguments. This 14-month telemetry policy must not be confused with the `mcp_remote_calls` queue retention and is not a suitable default for RCommander.
 - The public sources do not establish the Relay database's physical region, the exact production hosting provider, encryption-at-rest configuration, backup/replica retention, deletion propagation to backups, full subprocessor list for the remote-call plane, or a verified end-to-end deletion SLA. The source code available in this repository is primarily the Device/client side; the complete service backend is not public.
 - A separate public repository, `desktop-commander/remote-desktop-commander`, now documents the hosted service as a beta product at `mcp.desktopcommander.app` and explicitly says its service implementation is proprietary/not open source. Its diagram confirms the AI app → hosted MCP service → paired Device → local execution/result path. This corroborates the managed-relay model, but still does not reveal the hosting/database vendor, deployment topology, physical region or backup behavior.
 - The hosted service Terms of Service (last updated 2026-08-01) contain two distinct retention statements: general Content may be retained up to 30 days after account closure (section 1.2), while Remote tool execution data (arguments/results) is said to be deleted immediately after completion (section 1.7). This is not fully aligned with the technical Remote Device README, which describes asynchronous cleanup eligibility after one minute and a one-hour creation-time backstop. Treat the README as an implementation cleanup description and the Terms as a contractual statement; the public sources do not establish the actual deletion latency, backup/replica expiry or independently verified erasure. The dedicated Remote Privacy Policy is linked but its content was not retrievable in this review.
 - The root `PRIVACY.md` belongs to the open-source local MCP component and covers its optional Google Analytics telemetry; it is not the complete privacy policy for the hosted Remote service. Its 14-month telemetry retention is a separate data flow and must not be conflated with remote tool payload retention.
 
-**PROPOSED Zone MCP baseline (not owner-approved):**
+**PROPOSED RCommander baseline (not owner-approved):**
 
-1. Run a Zone MCP-managed Relay on a managed cloud platform; keep the provider and deployment topology replaceable. Select and document a primary data region before beta. Prefer EU/EEA hosting if the product's initial customer/data-residency scope supports it; confirm provider, subprocessors and legal transfer mechanisms before making a residency promise.
+1. Run a RCommander-managed Relay on a managed cloud platform; keep the provider and deployment topology replaceable. Select and document a primary data region before beta. Prefer EU/EEA hosting if the product's initial customer/data-residency scope supports it; confirm provider, subprocessors and legal transfer mechanisms before making a residency promise.
 2. Use managed PostgreSQL as the authoritative account/device registry and durable job queue. A job row is transient delivery state, not an audit archive. Use atomic claims/leases and a scheduled sweeper. Add a broker/cache only when measured need justifies it; it must not become the source of truth.
 3. Persist only the minimum fields required for routing and completion. Do not retain tool arguments/results after completion beyond a short retrieval grace period. Do not send payloads, command text/output, file contents or credentials to analytics or ordinary application logs.
 4. Initial retention proposal: pending/unclaimed job payload expires after 15 minutes; completed result payload is deleted no later than 1 hour after terminal completion (with a shorter target such as 1 minute where result delivery has been acknowledged); minimal redacted operational/security metadata may be retained 30 days. These values require owner approval and validation against actual MCP response/retry semantics.
@@ -167,7 +167,7 @@ These are logical names for design discussion, not frozen public routes. Exact H
 
 Invariants:
 
-- Each call is bound to an authenticated principal, Zone MCP account and one authorized Device.
+- Each call is bound to an authenticated principal, RCommander account and one authorized Device.
 - The model cannot select or override account/device authorization by supplying IDs.
 - Claim is atomic; only one live lease may own a job.
 - Duplicate notifications are harmless; Device fetches the authoritative job after notification.
@@ -212,7 +212,7 @@ Exit: negative auth tests, cross-account isolation, revocation, lease races, res
 
 ### R4 вЂ” ChatGPT test integration and pairing
 
-Deliver: test custom MCP connection; OAuth discovery/CIMD or approved DCR; verified Zone MCP account linking for ChatGPT Connector and Device; native ChatGPT app permission behavior, including individual action controls only where supported; reconnect, offline, cancellation, timeout, duplicate delivery and result retrieval tests. Verify ChatGPT Tasks support before enabling async tasks.
+Deliver: test custom MCP connection; OAuth discovery/CIMD or approved DCR; verified RCommander account linking for ChatGPT Connector and Device; native ChatGPT app permission behavior, including individual action controls only where supported; reconnect, offline, cancellation, timeout, duplicate delivery and result retrieval tests. Verify ChatGPT Tasks support before enabling async tasks.
 
 Exit: intended ChatGPT plan/workspace can connect and invoke test-only tools; no claim about category-level switches unsupported by the native ChatGPT surface or about actual ChatGPT identity verification.
 
@@ -230,7 +230,7 @@ Exit: separate owner release authorization. No automatic publication.
 
 ## 7. Explicit blockers and owner ratification list
 
-**Resolved D1:** owner approved Zone MCP account linking; actual ChatGPT identity proof is not required and must not be claimed. **Resolved D2:** managed Identity Provider plus thin Zone MCP OAuth broker; provider vendor remains subject to interoperability testing. **Resolved D3:** multiple Devices per account, independently revocable and explicitly targeted per operation. **Resolved D4:** Desktop Commander-style logical tool categories with native ChatGPT app permissions; no custom category switches or local selector.
+**Resolved D1:** owner approved RCommander account linking; actual ChatGPT identity proof is not required and must not be claimed. **Resolved D2:** managed Identity Provider plus thin RCommander OAuth broker; provider vendor remains subject to interoperability testing. **Resolved D3:** multiple Devices per account, independently revocable and explicitly targeted per operation. **Resolved D4:** Desktop Commander-style logical tool categories with native ChatGPT app permissions; no custom category switches or local selector.
 
 2. **D5 — Relay and retention:** approve managed-cloud ownership and proposed 15-minute pending / up-to-1-hour result / 30-day redacted metadata defaults; select region/provider before beta.
 3. **D6 — Execution model:** approve synchronous-first with negotiated MCP Tasks only after ChatGPT support is proven.

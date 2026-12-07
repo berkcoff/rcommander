@@ -21,10 +21,10 @@ function operation() {
   return created.context;
 }
 async function npmProject(): Promise<string> {
-  const root = await mkdtemp(path.join(tmpdir(), 'zone-mcp-package-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'rcommander-package-'));
   roots.push(root);
   await writeFile(path.join(root, 'package.json'), JSON.stringify({
-    name: 'zone-mcp-package-fixture', version: '1.0.0', private: true, dependencies: {}
+    name: 'rcommander-package-fixture', version: '1.0.0', private: true, dependencies: {}
   }), 'utf8');
   return root;
 }
@@ -94,7 +94,7 @@ describe('installed package managers', () => {
 
 
 describe('npm package mutation integration', () => {
-  it.skipIf(process.platform !== 'win32' || process.env.ZONE_MCP_PACKAGE_NETWORK_TEST !== '1')(
+  it.skipIf(process.platform !== 'win32' || process.env.RCOMMANDER_PACKAGE_NETWORK_TEST !== '1')(
     'installs, updates and removes one registry package in a disposable project with lifecycle scripts disabled',
     async () => {
       const root = await npmProject();

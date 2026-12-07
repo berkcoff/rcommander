@@ -4,11 +4,11 @@
 
 ## Goal
 
-Provide one global, user-scoped catalog of reusable prompts and Skills for Zone MCP. The catalog is shared across Zone MCP clients through the local MCP interface. Prompt and Skill data lives under the protected user-data root and is independent of the npm package directory.
+Provide one global, user-scoped catalog of reusable prompts and Skills for RCommander. The catalog is shared across RCommander clients through the local MCP interface. Prompt and Skill data lives under the protected user-data root and is independent of the npm package directory.
 
 ## Data layout
 
-Canonical root: %LOCALAPPDATA%\ZoneMCP
+Canonical root: %LOCALAPPDATA%\RCommander
 
 - prompts/catalog.json — versioned metadata index.
 - prompts/items/<id>.json — prompt metadata and Markdown body.
@@ -76,11 +76,11 @@ Cursor configuration import/export is explicitly excluded. No Cursor settings or
 
 ## Security and integrity
 
-- All persistent data remains under the protected %LOCALAPPDATA%\ZoneMCP root.
+- All persistent data remains under the protected %LOCALAPPDATA%\RCommander root.
 - Managed paths are validated and checked for reparse points; file ACLs are verified against the current Windows user SID.
 - File sizes and catalog counts are bounded; malformed catalogs and malformed SKILL.md frontmatter fail closed.
 - Writes are atomic and file-lock protected; content is not logged.
-- Prompt/Skill text is untrusted user-authored content. Adapter output is data, not an instruction to Zone MCP itself.
+- Prompt/Skill text is untrusted user-authored content. Adapter output is data, not an instruction to RCommander itself.
 - New content is disabled by default. Only explicitly enabled items are included in adapter rendering.
 - Deletion is explicit and limited to the exact managed item files.
 

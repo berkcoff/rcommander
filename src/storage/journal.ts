@@ -56,7 +56,7 @@ async function ensureRoot(location: UserDataLocation): Promise<void> {
   if (!created && entries.length > 0) {
     await verifyAcl(location.root, 'directory', location.userSid);
     const unexpected = entries.filter((entry) => !KNOWN_FILES.has(entry) && !KNOWN_LOCKS.has(entry) && !KNOWN_DIRECTORIES.has(entry));
-    if (unexpected.length > 0) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The existing ZoneMCP directory contains unrecognized entries; they were preserved and not modified.');
+    if (unexpected.length > 0) throw new StorageError('STORAGE_ROOT_NOT_EMPTY', 'The existing RCommander directory contains unrecognized entries; they were preserved and not modified.');
   }
 }
 
@@ -75,14 +75,14 @@ async function assertInitializationEntries(location: UserDataLocation): Promise<
 async function verifyManagedDirectoryContents(directory: string): Promise<void> {
   await assertNoReparsePoints(directory);
   const info = await lstat(directory);
-  if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed ZoneMCP path is not a regular directory.');
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed RCommander path is not a regular directory.');
   for (const name of await readdir(directory)) {
     const child = path.join(directory, name);
     await assertNoReparsePoints(child);
     const childInfo = await lstat(child);
-    if (childInfo.isSymbolicLink()) throw new StorageError('STORAGE_REPARSE_POINT', 'A reparse point exists inside a managed ZoneMCP directory.');
+    if (childInfo.isSymbolicLink()) throw new StorageError('STORAGE_REPARSE_POINT', 'A reparse point exists inside a managed RCommander directory.');
     if (childInfo.isDirectory()) await verifyManagedDirectoryContents(child);
-    else if (!childInfo.isFile()) throw new StorageError('STORAGE_DIRECTORY_ENTRY_UNSAFE', 'A managed ZoneMCP directory contains an unsupported filesystem entry.');
+    else if (!childInfo.isFile()) throw new StorageError('STORAGE_DIRECTORY_ENTRY_UNSAFE', 'A managed RCommander directory contains an unsupported filesystem entry.');
   }
 }
 
@@ -92,11 +92,11 @@ async function ensureManagedDirectories(location: UserDataLocation): Promise<voi
     const directory = path.join(location.root, name);
     try { await mkdir(directory); }
     catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw new StorageError('STORAGE_DIRECTORY_CREATE_FAILED', 'A managed ZoneMCP directory could not be created.');
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw new StorageError('STORAGE_DIRECTORY_CREATE_FAILED', 'A managed RCommander directory could not be created.');
     }
     await assertNoReparsePoints(directory);
     const info = await lstat(directory);
-    if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed ZoneMCP path is not a regular directory.');
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('STORAGE_DIRECTORY_UNSAFE', 'A managed RCommander path is not a regular directory.');
     targets.push({ path: directory, kind: 'directory' });
   }
   await applyAndVerifyAcls(targets, location.userSid);
@@ -233,7 +233,18 @@ export async function inspectUserStorageAt(location: UserDataLocation): Promise<
     let rootInfo;
     try { rootInfo = await lstat(location.root); }
     catch (error) {
-      if (isMissing(error)) return { state: 'NOT_CONFIGURED', root: location.root, detail: 'The per-user ZoneMCP directory has not been initialized.' };
+      if (isMissing(error)) {
+        const legacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
+        try {
+          const legacyInfo = await lstat(legacyRoot);
+          if (legacyInfo.isDirectory() && !legacyInfo.isSymbolicLink()) {
+            return { state: 'NOT_CONFIGURED', root: location.root, detail: 'Legacy ZoneMCP data was found. Stop the old Tunnel Client, then run rcommander storage init to migrate it.' };
+          }
+        } catch (legacyError) {
+          if (!isMissing(legacyError)) throw legacyError;
+        }
+        return { state: 'NOT_CONFIGURED', root: location.root, detail: 'The per-user RCommander directory has not been initialized.' };
+      }
       throw new StorageError('STORAGE_ROOT_UNAVAILABLE', 'The user-data directory could not be inspected.');
     }
     if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new StorageError('STORAGE_ROOT_UNSAFE', 'The user-data path is not a regular directory.');
@@ -252,7 +263,49 @@ export async function initializeUserStorage(): Promise<{ root: string; journal: 
   return initializeUserStorageAt(await getLocation());
 }
 
+async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<boolean> {
+  const legacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
+  if (path.win32.normalize(legacyRoot).toLowerCase() === path.win32.normalize(location.root).toLowerCase()) return false;
+  try {
+    const current = await lstat(location.root);
+    if (current.isSymbolicLink() || !current.isDirectory()) throw new StorageError('STORAGE_ROOT_UNSAFE', 'The new RCommander data root exists but is not a regular directory.');
+    return false;
+  } catch (error) { if (!isMissing(error)) throw error; }
+  let legacyInfo;
+  try { legacyInfo = await lstat(legacyRoot); }
+  catch (error) { if (isMissing(error)) return false; throw new StorageError('STORAGE_LEGACY_ROOT_UNAVAILABLE', 'The previous ZoneMCP data root could not be inspected.'); }
+  if (!legacyInfo.isDirectory() || legacyInfo.isSymbolicLink()) throw new StorageError('STORAGE_LEGACY_ROOT_UNSAFE', 'The previous ZoneMCP data root is not a regular directory; it was preserved.');
+  await assertNoReparsePoints(legacyRoot);
+  await verifyAcl(legacyRoot, 'directory', location.userSid);
+  const entries = await readdir(legacyRoot);
+  const blocked = entries.filter((entry) => KNOWN_LOCKS.has(entry) || entry === 'host-rendezvous.json' || entry === 'host-stop.request');
+  if (blocked.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_BUSY', 'The previous ZoneMCP data root contains active Host or writer state. Stop RCommander and retry migration; no files were moved.');
+  const unknown = entries.filter((entry) => !KNOWN_FILES.has(entry) && !KNOWN_DIRECTORIES.has(entry));
+  if (unknown.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_UNRECOGNIZED', 'The previous ZoneMCP data root contains unrecognized entries; it was preserved for manual review.');
+  for (const fileName of ['tunnel-client.json', 'tunnel-client.pid']) {
+    try {
+      await lstat(path.win32.join(legacyRoot, 'state', fileName));
+      throw new StorageError('STORAGE_LEGACY_TUNNEL_ACTIVE', 'The previous Tunnel Client has runtime state. Run rcommander stop before migrating user data.');
+    } catch (error) {
+      if (error instanceof StorageError) throw error;
+      if (!isMissing(error)) throw error;
+    }
+  }
+  const directories: { path: string; kind: 'directory' }[] = [];
+  for (const entry of entries) {
+    if (!KNOWN_DIRECTORIES.has(entry)) continue;
+    const directory = path.win32.join(legacyRoot, entry);
+    await verifyManagedDirectoryContents(directory);
+    directories.push({ path: directory, kind: 'directory' });
+  }
+  await verifyAcls(directories, location.userSid);
+  try { await rename(legacyRoot, location.root); }
+  catch { throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', 'The previous ZoneMCP data root could not be moved atomically; all original data was preserved.'); }
+  return true;
+}
+
 export async function initializeUserStorageAt(location: UserDataLocation): Promise<{ root: string; journal: SetupJournal; created: boolean }> {
+  await migrateLegacyUserDataRoot(location);
   await ensureRoot(location);
   const existing = await loadJournalAt(location);
   if (existing.state === 'INVALID') throw new StorageError('STORAGE_JOURNAL_INVALID', 'The existing setup journal is invalid; it was preserved and will not be overwritten.');

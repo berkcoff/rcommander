@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import * as z from 'zod/v4';
 
-const server = new McpServer({ name: 'zone-mcp-stdio-fixture', version: '1.0.0' });
+const server = new McpServer({ name: 'rcommander-stdio-fixture', version: '1.0.0' });
 server.registerTool('echo', {
   description: 'Return the supplied text unchanged.',
   inputSchema: z.object({ text: z.string() })

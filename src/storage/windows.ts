@@ -37,10 +37,10 @@ foreach ($ace in $aces) {
 `;
 const ACL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
-$target = $env:ZONE_MCP_ACL_TARGET
-$userSid = $env:ZONE_MCP_ACL_USER_SID
-$kind = $env:ZONE_MCP_ACL_KIND
-$operation = $env:ZONE_MCP_ACL_OPERATION
+$target = $env:RCOMMANDER_ACL_TARGET
+$userSid = $env:RCOMMANDER_ACL_USER_SID
+$kind = $env:RCOMMANDER_ACL_KIND
+$operation = $env:RCOMMANDER_ACL_OPERATION
 if ([string]::IsNullOrWhiteSpace($target) -or [string]::IsNullOrWhiteSpace($userSid)) { throw 'ACL parameters missing' }
 $user = [System.Security.Principal.SecurityIdentifier]::new($userSid)
 $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
@@ -100,8 +100,8 @@ if (@($aces | Select-Object -ExpandProperty sid -Unique).Count -ne 3) { $valid =
 `;
 const PARENT_ACL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
-$target = $env:ZONE_MCP_ACL_TARGET
-$userSid = $env:ZONE_MCP_ACL_USER_SID
+$target = $env:RCOMMANDER_ACL_TARGET
+$userSid = $env:RCOMMANDER_ACL_USER_SID
 $acl = [System.IO.Directory]::GetAccessControl($target)
 $ownerSid = $acl.Owner
 try { $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
@@ -128,14 +128,14 @@ foreach ($ace in $aces) {
 `;
 const BATCH_ACL_SCRIPT = String.raw`
 $ErrorActionPreference = 'Stop'
-$targets = ConvertFrom-Json $env:ZONE_MCP_ACL_TARGETS
-$userSid = $env:ZONE_MCP_ACL_USER_SID
+$targets = ConvertFrom-Json $env:RCOMMANDER_ACL_TARGETS
+$userSid = $env:RCOMMANDER_ACL_USER_SID
 $user = [System.Security.Principal.SecurityIdentifier]::new($userSid)
 $system = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-18')
 $admins = [System.Security.Principal.SecurityIdentifier]::new('S-1-5-32-544')
 $expected = @($user.Value, $system.Value, $admins.Value)
 $full = [int][System.Security.AccessControl.FileSystemRights]::FullControl
-$operation = $env:ZONE_MCP_ACL_OPERATION
+$operation = $env:RCOMMANDER_ACL_OPERATION
 foreach ($item in $targets) {
   if ($operation -eq 'set') {
     if ($item.kind -eq 'directory') {
@@ -256,15 +256,15 @@ export async function resolveUserDataLocation(): Promise<UserDataLocation> {
   if (path.win32.normalize(canonicalProfile).toLowerCase() !== userProfile.toLowerCase()) {
     throw new StorageError('STORAGE_PATH_REDIRECTED', 'The user profile resolves through a redirected or non-canonical path.');
   }
-  const root = path.win32.join(localAppData, 'ZoneMCP');
+  const root = path.win32.join(localAppData, 'RCommander');
   return { root, localAppData, userSid: value.sid, userProfile };
 }
 
 export async function verifyParentAcl(targetPath: string, userSid: string): Promise<void> {
   await assertNoReparsePoints(targetPath);
   const output = await runPowerShell(PARENT_ACL_SCRIPT, {
-    ZONE_MCP_ACL_TARGET: targetPath,
-    ZONE_MCP_ACL_USER_SID: userSid
+    RCOMMANDER_ACL_TARGET: targetPath,
+    RCOMMANDER_ACL_USER_SID: userSid
   });
   let result: { valid?: unknown };
   try { result = JSON.parse(output) as { valid?: unknown }; }
@@ -274,10 +274,10 @@ export async function verifyParentAcl(targetPath: string, userSid: string): Prom
 export async function applyAndVerifyAcl(targetPath: string, kind: 'directory' | 'file', userSid: string): Promise<void> {
   await assertNoReparsePoints(targetPath);
   const output = await runPowerShell(ACL_SCRIPT, {
-    ZONE_MCP_ACL_TARGET: targetPath,
-    ZONE_MCP_ACL_USER_SID: userSid,
-    ZONE_MCP_ACL_KIND: kind,
-    ZONE_MCP_ACL_OPERATION: 'set'
+    RCOMMANDER_ACL_TARGET: targetPath,
+    RCOMMANDER_ACL_USER_SID: userSid,
+    RCOMMANDER_ACL_KIND: kind,
+    RCOMMANDER_ACL_OPERATION: 'set'
   });
   let result: { valid?: unknown };
   try { result = JSON.parse(output) as { valid?: unknown }; }
@@ -288,10 +288,10 @@ export async function applyAndVerifyAcl(targetPath: string, kind: 'directory' | 
 export async function verifyAcl(targetPath: string, kind: 'directory' | 'file', userSid: string): Promise<void> {
   await assertNoReparsePoints(targetPath);
   const output = await runPowerShell(ACL_SCRIPT, {
-    ZONE_MCP_ACL_TARGET: targetPath,
-    ZONE_MCP_ACL_USER_SID: userSid,
-    ZONE_MCP_ACL_KIND: kind,
-    ZONE_MCP_ACL_OPERATION: 'verify'
+    RCOMMANDER_ACL_TARGET: targetPath,
+    RCOMMANDER_ACL_USER_SID: userSid,
+    RCOMMANDER_ACL_KIND: kind,
+    RCOMMANDER_ACL_OPERATION: 'verify'
   });
   let result: { valid?: unknown };
   try { result = JSON.parse(output) as { valid?: unknown }; }
@@ -305,9 +305,9 @@ export async function applyAndVerifyAcls(
   if (targets.length === 0) return;
   for (const target of targets) await assertNoReparsePoints(target.path);
   const output = await runPowerShell(BATCH_ACL_SCRIPT, {
-    ZONE_MCP_ACL_TARGETS: JSON.stringify(targets),
-    ZONE_MCP_ACL_USER_SID: userSid,
-    ZONE_MCP_ACL_OPERATION: 'set'
+    RCOMMANDER_ACL_TARGETS: JSON.stringify(targets),
+    RCOMMANDER_ACL_USER_SID: userSid,
+    RCOMMANDER_ACL_OPERATION: 'set'
   });
   let result: { valid?: unknown; count?: unknown };
   try { result = JSON.parse(output) as { valid?: unknown; count?: unknown }; }
@@ -324,8 +324,8 @@ export async function verifyAcls(
   if (targets.length === 0) return;
   for (const target of targets) await assertNoReparsePoints(target.path);
   const output = await runPowerShell(BATCH_ACL_SCRIPT, {
-    ZONE_MCP_ACL_TARGETS: JSON.stringify(targets),
-    ZONE_MCP_ACL_USER_SID: userSid
+    RCOMMANDER_ACL_TARGETS: JSON.stringify(targets),
+    RCOMMANDER_ACL_USER_SID: userSid
   });
   let result: { valid?: unknown; count?: unknown };
   try { result = JSON.parse(output) as { valid?: unknown; count?: unknown }; }

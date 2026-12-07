@@ -7,9 +7,9 @@ import type { UserDataLocation } from '../src/storage/contracts.js';
 
 const roots: string[] = [];
 async function fixture(): Promise<{ location: UserDataLocation; platform: UninstallPlatform }> {
-  const localAppData = await mkdtemp(path.join(os.tmpdir(), 'zone-mcp-uninstall-'));
+  const localAppData = await mkdtemp(path.join(os.tmpdir(), 'rcommander-uninstall-'));
   roots.push(localAppData);
-  const root = path.join(localAppData, 'ZoneMCP');
+  const root = path.join(localAppData, 'RCommander');
   await mkdir(root);
   const location: UserDataLocation = { root, localAppData, userSid: 'S-1-5-21-1-2-3-1001', userProfile: localAppData };
   let credential = true;
@@ -85,11 +85,11 @@ describe('D5-D uninstall inventory and deletion', () => {
     expect(result.remaining).toEqual([]);
   });
 
-  it('includes only the exact ZoneMCP launcher/profile files and removes them after tunnel-client is stopped', async () => {
+  it('includes only the exact RCommander launcher/profile files and removes them after tunnel-client is stopped', async () => {
     const { location, platform } = await fixture();
     const directory = path.join(location.userProfile!, '.config', 'tunnel-client');
     await mkdir(directory, { recursive: true });
-    const launcher = path.join(directory, 'Start-ZoneMcpTunnel.ps1');
+    const launcher = path.join(directory, 'Start-RCommanderTunnel.ps1');
     const profile = path.join(directory, 'zone-mcp-local.yaml');
     const unrelated = path.join(directory, 'other-profile.yaml');
     await writeFile(launcher, 'launcher fixture');
@@ -97,9 +97,9 @@ describe('D5-D uninstall inventory and deletion', () => {
     await writeFile(unrelated, 'unrelated fixture');
     const inventory = await inspectUninstallAt(location, { platform });
     expect(inventory.items.filter((item) => item.kind === 'launcher-profile').map((item) => item.name).sort())
-      .toEqual(['Start-ZoneMcpTunnel.ps1', 'zone-mcp-local.yaml']);
+      .toEqual(['Start-RCommanderTunnel.ps1', 'zone-mcp-local.yaml']);
     const result = await uninstallProductDataAt(location, { confirmed: true, platform });
-    expect(result.deleted).toContain('Start-ZoneMcpTunnel.ps1');
+    expect(result.deleted).toContain('Start-RCommanderTunnel.ps1');
     expect(result.deleted).toContain('zone-mcp-local.yaml');
     expect(await readFile(unrelated, 'utf8')).toBe('unrelated fixture');
   });
@@ -108,7 +108,7 @@ describe('D5-D uninstall inventory and deletion', () => {
     const { location, platform } = await fixture();
     const directory = path.join(location.userProfile!, '.config', 'tunnel-client');
     await mkdir(directory, { recursive: true });
-    const launcher = path.join(directory, 'Start-ZoneMcpTunnel.ps1');
+    const launcher = path.join(directory, 'Start-RCommanderTunnel.ps1');
     const productFile = path.join(location.root, 'setup-journal.json');
     await writeFile(launcher, 'launcher');
     await writeFile(productFile, '{}');
@@ -123,7 +123,7 @@ describe('D5-D uninstall inventory and deletion', () => {
     const { location, platform } = await fixture();
     const directory = path.join(location.userProfile!, '.config', 'tunnel-client');
     await mkdir(directory, { recursive: true });
-    const launcher = path.join(directory, 'Start-ZoneMcpTunnel.ps1');
+    const launcher = path.join(directory, 'Start-RCommanderTunnel.ps1');
     await writeFile(launcher, 'preserve while running');
     const running: UninstallPlatform = { ...platform, tunnelClientRunning: async () => true };
     const inventory = await inspectUninstallAt(location, { platform: running });

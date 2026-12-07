@@ -1,4 +1,4 @@
-# Zone MCP вЂ” User Distribution and Setup Requirements
+# RCommander вЂ” User Distribution and Setup Requirements
 
 Status: OWNER-APPROVED PRODUCT DIRECTION; DOCUMENTATION CONSOLIDATION ONLY. No installer, package publication, ChatGPT app, OAuth, UI, tunnel provisioning, or OS capability implementation is authorized by this document.
 
@@ -6,10 +6,10 @@ Document role: canonical product/distribution requirements. `NPM_PACKAGE_CLI_AND
 
 ## 1. Product delivery model
 
-Zone MCP is delivered as two coordinated user-facing components:
+RCommander is delivered as two coordinated user-facing components:
 
 1. **Windows component** вЂ” a Node.js module/package, installed and managed through the Node.js ecosystem in a manner comparable to Remote Desktop Commander. Node.js/npm determine the package installation location. The user is not asked to browse for or choose a conventional Windows application installation directory.
-2. **ChatGPT component** вЂ” the user's own Zone MCP application/connection in ChatGPT. It is not required to be an application supplied from the shared ChatGPT app library/catalog. The user must be able to add/connect their own Zone MCP instance through an officially supported ChatGPT custom MCP mechanism.
+2. **ChatGPT component** вЂ” the user's own RCommander application/connection in ChatGPT. It is not required to be an application supplied from the shared ChatGPT app library/catalog. The user must be able to add/connect their own RCommander instance through an officially supported ChatGPT custom MCP mechanism.
 
 The exact package publication/distribution mechanism (for example, npm registry package versus another Node.js distribution route), ChatGPT setup/import mechanism, and tunnel provisioning workflow remain technical verification items. Do not promise one-click import or automatic app creation until supported product interfaces are confirmed.
 
@@ -20,21 +20,21 @@ A guided setup experience coordinates configuration of both components. It must 
 ### 2.1 Windows / Node.js component
 
 - Detect and validate the installed Node.js/npm runtime and supported versions.
-- Install/manage Zone MCP as a Node.js module; use the package manager's installation model and location.
+- Install/manage RCommander as a Node.js module; use the package manager's installation model and location.
 - Do not offer a conventional Windows installation-directory picker as the primary package-location mechanism.
 - Explain and configure supported Host lifecycle/startup behavior only where the relevant implementation and security gates permit it.
 - Preserve the mandatory local Windows owner-activation step. ChatGPT connection, account pairing, tunnel connectivity, or MCP discovery must never activate local OS access.
 
 ### 2.2 ChatGPT connection
 
-- Guide the user through adding their own Zone MCP custom MCP application/connection in ChatGPT using an officially supported mechanism.
+- Guide the user through adding their own RCommander custom MCP application/connection in ChatGPT using an officially supported mechanism.
 - Do not make the shared ChatGPT app library/catalog a required distribution channel.
 - Keep ChatGPT account identity pairing, MCP request authentication, Secure MCP Tunnel transport, and local Windows owner authorization as separate security concerns.
 - Do not substitute an unrelated identity provider for the approved actual-ChatGPT-account verification requirement.
 
 ### 2.3 Capability settings
 
-- Capability categories and their enable/disable settings are configured exclusively in the connected Zone MCP plugin settings on the ChatGPT side.
+- Capability categories and their enable/disable settings are configured exclusively in the connected RCommander plugin settings on the ChatGPT side.
 - The Windows setup wizard and local owner-approval UI must not duplicate this category-selection interface or persist a second requested-category list.
 - ChatGPT-side settings determine which categories the connected plugin may request; they are not Windows permissions, Security Engine grants, or permission to bypass local policy.
 - The local Security Engine independently enforces its deny-by-default policy, allowlists, implemented capability gates and high-risk restrictions.
@@ -45,7 +45,7 @@ A guided setup experience coordinates configuration of both components. It must 
 The guided setup must report distinct states rather than a single ambiguous "connected" result:
 
 - Node.js/npm runtime compatible;
-- Zone MCP package installed and Host process healthy;
+- RCommander package installed and Host process healthy;
 - Secure MCP Tunnel configured and connected;
 - local MCP endpoint reachable through the tunnel;
 - user's ChatGPT custom MCP connection configured and able to discover/call the harmless diagnostic tool;
@@ -85,7 +85,7 @@ This document consolidates the approved product direction and setup requirements
 
 ### 6.1 Node.js distribution вЂ” Remote Desktop Commander comparison
 
-The current Zone MCP repository is a development checkout, not yet a distributable Node.js package:
+The current RCommander repository is a development checkout, not yet a distributable Node.js package:
 
 - package.json currently has private: true.
 - No bin command is declared.
@@ -95,16 +95,16 @@ The current Zone MCP repository is a development checkout, not yet a distributab
 
 Remote Desktop Commander's documented remote-device flow uses a small OS bootstrapper and then runs its public npm package through npx @wonderwhy-er/desktop-commander@latest remote. Its Windows bootstrapper detects Node.js, offers to install it if missing, checks the required version, then launches the package in the foreground. The npm package declares bin commands and a remote subcommand. It does not require the user to select a package installation directory.
 
-**Recommended Zone MCP distribution model (technical recommendation, not yet Owner Decision):**
+**Recommended RCommander distribution model (technical recommendation, not yet Owner Decision):**
 
 - Publish a public or appropriately scoped npm package once release/security gates permit it; remove private: true only as part of a separately reviewed release change.
-- Declare a CLI entry point, provisionally zone-mcp, in package.json bin.
+- Declare a CLI entry point, provisionally rcommander, in package.json bin.
 - Support npx <package>@<version> setup for first-run configuration and npx <package>@<version> start (or an equivalent foreground command) for operation. A small signed/inspectable Windows bootstrapper may optionally detect/install Node.js, but should not silently install runtimes or elevate without explicit consent.
 - Prefer an explicit version or controlled release channel for production. @latest is convenient for development but can change the code fetched at every launch; update policy and rollback need to be designed.
 - npm decides where its package cache/install files live. User configuration, logs, state and credentials must live separately in an OS-appropriate per-user data location, not inside npm's transient cache.
 - Keep the long-lived Host and local Launcher/activation architecture (OD-ACT-01 and ZM-012); the package CLI is the distribution/entry-point layer, not a replacement for them.
 
-This is structurally comparable to RDC's npx experience, but Zone MCP is intended to keep its MCP Host local and forward it through OpenAI's Secure MCP Tunnel. RDC's current Remote service instead pairs a local device agent to RDC's hosted MCP service. Do not copy RDC's account/backend architecture or mistake it for a local-only tunnel design.
+This is structurally comparable to RDC's npx experience, but RCommander is intended to keep its MCP Host local and forward it through OpenAI's Secure MCP Tunnel. RDC's current Remote service instead pairs a local device agent to RDC's hosted MCP service. Do not copy RDC's account/backend architecture or mistake it for a local-only tunnel design.
 
 ### 6.2 ChatGPT component вЂ” what is actually delivered
 
@@ -114,7 +114,7 @@ A ChatGPT app can additionally have an interactive UI. The Apps SDK/MCP Apps mod
 - the MCP server and its tools;
 - optional UI resources (HTML/JS or a bundled React component) returned/served by the MCP server and rendered by ChatGPT in an iframe.
 
-Therefore the user's "ChatGPT half" should be authored and packaged as part of the Zone MCP product (server tools + optional UI assets), while the user adds a custom MCP connection in ChatGPT. The UI assets are not uploaded independently as a local executable or arbitrary app bundle to ChatGPT. Public App Directory submission is a separate optional distribution path and is not required for private personal/workspace use.
+Therefore the user's "ChatGPT half" should be authored and packaged as part of the RCommander product (server tools + optional UI assets), while the user adds a custom MCP connection in ChatGPT. The UI assets are not uploaded independently as a local executable or arbitrary app bundle to ChatGPT. Public App Directory submission is a separate optional distribution path and is not required for private personal/workspace use.
 
 **Availability constraint (current OpenAI Help Center, checked 2026-12-04):**
 - ChatGPT Business and Enterprise/Edu: custom MCP connections and full MCP support, subject to workspace permissions.
@@ -124,7 +124,7 @@ Therefore the user's "ChatGPT half" should be authored and packaged as part of t
 
 ### 6.3 Secure MCP Tunnel вЂ” supported sequence
 
-OpenAI's official tunnel documentation confirms that the current Zone MCP topology is technically compatible in principle: tunnel-client supports a local MCP target over stdio or HTTP, and for HTTP uses a configured MCP server URL. Zone MCP's existing development endpoint is http://127.0.0.1:32145/mcp by default (see src/http.ts and docs/architecture/TRANSPORT_AND_TUNNEL.md).
+OpenAI's official tunnel documentation confirms that the current RCommander topology is technically compatible in principle: tunnel-client supports a local MCP target over stdio or HTTP, and for HTTP uses a configured MCP server URL. RCommander's existing development endpoint is http://127.0.0.1:32145/mcp by default (see src/http.ts and docs/architecture/TRANSPORT_AND_TUNNEL.md).
 
 Expected user setup sequence:
 
@@ -132,7 +132,7 @@ Expected user setup sequence:
 2. In OpenAI Platform Tunnels settings, create or select a tunnel. Associate it with both the relevant Platform organization and the target ChatGPT workspace so it appears in the workspace connector picker.
 3. Create a restricted runtime API key for tunnel-client with Tunnels Read + Use. Tunnel creation/editing requires Tunnels Read + Manage. Do not use an admin key as the long-lived runtime key.
 4. Obtain the official Windows tunnel-client release from the Platform download link or official OpenAI GitHub release. Select the matching Windows architecture, verify SHA-256 using the release checksum manifest, and keep the client version/update policy controlled.
-5. Configure a named tunnel-client profile pointing to the local Zone MCP HTTP endpoint. Keep runtime credentials outside source control, ordinary config literals, command-line arguments and logs; use supported environment/file secret references or a later approved Windows secret-store integration.
+5. Configure a named tunnel-client profile pointing to the local RCommander HTTP endpoint. Keep runtime credentials outside source control, ordinary config literals, command-line arguments and logs; use supported environment/file secret references or a later approved Windows secret-store integration.
 6. Run tunnel-client doctor --profile <name> --explain; start the client and confirm healthy/ready status and active polling.
 7. In ChatGPT Plugins, select Add custom MCP server в†’ Connection: Tunnel, choose the workspace-associated tunnel (or provide its tunnel ID), configure the MCP authentication method, acknowledge the risk warning, and create the plugin.
 8. Install the resulting plugin in ChatGPT and test discovery and a harmless diagnostic call. Keep tunnel-client running while ChatGPT discovers tools and makes calls.
@@ -145,7 +145,7 @@ Latest official OpenAI tunnel-client release checked during this research: v0.0.
 
 ### 6.4 Mandatory blockers before a live tunnel test
 
-The existing Zone MCP HTTP endpoint is loopback-only and currently exposes only system_info, but it has no OAuth Resource Server verification or local endpoint authentication. Existing project documentation explicitly forbids exposing it through Secure MCP Tunnel until those protections are implemented. Therefore this research does not authorize or perform tunnel creation, key creation, tunnel-client installation/configuration, or a live ChatGPT connection test.
+The existing RCommander HTTP endpoint is loopback-only and currently exposes only system_info, but it has no OAuth Resource Server verification or local endpoint authentication. Existing project documentation explicitly forbids exposing it through Secure MCP Tunnel until those protections are implemented. Therefore this research does not authorize or perform tunnel creation, key creation, tunnel-client installation/configuration, or a live ChatGPT connection test.
 
 Open gates:
 - OD-AUTH-01: resolve MCP Resource Server authentication provider and separately resolve Sign in with ChatGPT eligibility (ZM-013 / ZM-014 remain distinct).
@@ -159,13 +159,13 @@ No OAuth, tunnel, ChatGPT app, UI, package publication, installer, Launcher, IPC
 
 ## Product usage and quota boundary - owner clarification - 2026-12-05
 
-Zone MCP is intended as a local Windows MCP agent comparable in user experience/distribution to Remote Desktop Commander, without a Zone MCP proprietary cloud device/account quota service or Zone MCP cloud usage metering. Do not introduce daily/monthly, per-user, per-device, per-session, or arbitrary operation-count quotas, nor billing/accounting based on the number of local operations.
+RCommander is intended as a local Windows MCP agent comparable in user experience/distribution to Remote Desktop Commander, without a RCommander proprietary cloud device/account quota service or RCommander cloud usage metering. Do not introduce daily/monthly, per-user, per-device, per-session, or arbitrary operation-count quotas, nor billing/accounting based on the number of local operations.
 
 This product requirement does not remove technical safety controls. Bounded message sizes, local IPC deadlines/cancellation, safe concurrency, output/read bounds, audit integrity and process/resource safeguards remain permitted and required where justified by security and stability. They must not be repurposed as usage quotas.
 
-The selected ChatGPT transport uses OpenAI Secure MCP Tunnel. OpenAI/ChatGPT/Tunnel service-side limits, plan/workspace eligibility and external rate/queue/deadline limits remain outside Zone MCP's control. Zone MCP cannot remove those external limits and must not bypass them by multiplying tunnel clients. See docs/architecture/TRANSPORT_AND_TUNNEL.md.
+The selected ChatGPT transport uses OpenAI Secure MCP Tunnel. OpenAI/ChatGPT/Tunnel service-side limits, plan/workspace eligibility and external rate/queue/deadline limits remain outside RCommander's control. RCommander cannot remove those external limits and must not bypass them by multiplying tunnel clients. See docs/architecture/TRANSPORT_AND_TUNNEL.md.
 
 
 ## Current architecture correction — 2026-12-05
 
-The former Remote Device/Relay target described in the earlier supersession notice is superseded. Current direction: direct ChatGPT-to-local Zone MCP connectivity through OpenAI Secure MCP Tunnel; no Zone MCP-operated Relay, hosted backend, account service or cloud data store. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff remain cancelled. The historical distribution/setup material above must be read with `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`; Host lifecycle and HTTP-versus-stdio binding require a new direct-local review.
+The former Remote Device/Relay target described in the earlier supersession notice is superseded. Current direction: direct ChatGPT-to-local RCommander connectivity through OpenAI Secure MCP Tunnel; no RCommander-operated Relay, hosted backend, account service or cloud data store. Local ZM-012 consent modes and the former Activation Broker/Named Pipe owner handoff remain cancelled. The historical distribution/setup material above must be read with `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md`; Host lifecycle and HTTP-versus-stdio binding require a new direct-local review.

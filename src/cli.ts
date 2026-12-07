@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { ZONE_MCP_VERSION } from './health.js';
+import { RCOMMANDER_VERSION } from './health.js';
 import { CLI_EXIT_CODES, CliError, type CliExitCode } from './cli-contracts.js';
 import { parseCliArguments } from './cli-parser.js';
 import { collectDiagnostics } from './diagnostics.js';
@@ -14,7 +14,7 @@ import { createTerminalSetupPrompts } from './setup/terminal.js';
 import type { UserDataLocation } from './storage/contracts.js';
 import { inspectUserStorageAt, loadSetupJournalAt } from './storage/journal.js';
 import { CONFIG_FILE_NAME, readProtectedJsonAt } from './storage/secure-json.js';
-import { parseZoneConfig } from './security/config.js';
+import { parseRCommanderConfig } from './security/config.js';
 import { HostSupervisorError, LocalHostSupervisor, type HostSupervisorContext, type HostSupervisorPort } from './host/supervisor.js';
 
 export interface CliIO { stdout(message: string): void; stderr(message: string): void; }
@@ -43,11 +43,11 @@ async function loadHostContext(
   if (requireStartConfiguration) {
     const storage = await inspectUserStorageAt(location);
     if (storage.state !== 'READY') {
-      throw new StorageError('HOST_STORAGE_NOT_READY', storage.state === 'BLOCKED' ? storage.detail : 'Run zone-mcp setup before starting the diagnostic Host.');
+      throw new StorageError('HOST_STORAGE_NOT_READY', storage.state === 'BLOCKED' ? storage.detail : 'Run rcommander setup before starting the diagnostic Host.');
     }
     const storedConfig = await readProtectedJsonAt(location, CONFIG_FILE_NAME);
     if (storedConfig.state !== 'VALID_JSON') throw new StorageError('HOST_CONFIG_NOT_READY', 'A valid protected HTTP Host configuration is required before Host start.');
-    const parsed = parseZoneConfig(storedConfig.value);
+    const parsed = parseRCommanderConfig(storedConfig.value);
     if (!parsed.ok) throw new StorageError('HOST_CONFIG_INVALID', 'The protected Host configuration failed strict validation.');
     const config = parsed.config;
     if (
@@ -75,7 +75,7 @@ export interface CliDependencies {
 const execFileAsync = promisify(execFile);
 
 async function invokeTunnelScript(mode: TunnelScriptMode): Promise<TunnelScriptResult> {
-  const scriptPath = fileURLToPath(new URL('../scripts/zone-mcp-tunnel.ps1', import.meta.url));
+  const scriptPath = fileURLToPath(new URL('../scripts/rcommander-tunnel.ps1', import.meta.url));
   try {
     const result = await execFileAsync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-File', scriptPath, '-Mode', mode], {
       encoding: 'utf8', windowsHide: true, timeout: 60_000, maxBuffer: 64 * 1024
@@ -112,7 +112,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
         io.stdout(CLI_HELP);
         return CLI_EXIT_CODES.success;
       case 'version':
-        io.stdout('zone-mcp ' + ZONE_MCP_VERSION);
+        io.stdout('rcommander ' + RCOMMANDER_VERSION);
         return CLI_EXIT_CODES.success;
       case 'storage-init': {
         const result = await initializeUserStorage();
@@ -160,16 +160,16 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
             io.stdout('Setup cancelled. Protected user storage remains initialized; no configuration was written.');
             return CLI_EXIT_CODES.diagnosticsIncomplete;
           }
-          io.stdout(result.state === 'ALREADY_CONFIGURED' ? 'Zone MCP local setup is already configured.' : 'Zone MCP local setup completed.');
+          io.stdout(result.state === 'ALREADY_CONFIGURED' ? 'RCommander local setup is already configured.' : 'RCommander local setup completed.');
           io.stdout('Capability categories are controlled only in the connected ChatGPT plugin settings.');
           io.stdout('Local access runs under the launching Windows account and is bounded by Windows ACL/UAC plus application-level validation and stability safeguards; no separate local consent broker or Security Engine authorization layer is used.');
-          io.stdout('The diagnostic HTTP Host can be started separately with "zone-mcp host start". Remote Device enrollment, relay authentication and protected capabilities remain disabled.');
+          io.stdout('The diagnostic HTTP Host can be started separately with "rcommander host start". Remote Device enrollment, relay authentication and protected capabilities remain disabled.');
           return CLI_EXIT_CODES.success;
         } finally { closePrompts?.(); }
       }
       case 'host-start': {
         const context = await loadHostContext(dependencies, true);
-        if (context === null) throw new StorageError('HOST_NOT_CONFIGURED', 'Run zone-mcp setup before starting the diagnostic Host.');
+        if (context === null) throw new StorageError('HOST_NOT_CONFIGURED', 'Run rcommander setup before starting the diagnostic Host.');
         const supervisor = dependencies.hostSupervisor ?? new LocalHostSupervisor();
         const result = await supervisor.start(context);
         io.stdout('Diagnostic Host: READY at ' + (result.endpoint ?? '127.0.0.1 loopback') + '.');
@@ -179,7 +179,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
       case 'host-status': {
         const context = await loadHostContext(dependencies, false);
         if (context === null) {
-          io.stdout('Diagnostic Host: NOT_CONFIGURED. Run zone-mcp setup first.');
+          io.stdout('Diagnostic Host: NOT_CONFIGURED. Run rcommander setup first.');
           return CLI_EXIT_CODES.diagnosticsIncomplete;
         }
         const supervisor = dependencies.hostSupervisor ?? new LocalHostSupervisor();
@@ -208,7 +208,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
       case 'uninstall':
       case 'reset': {
         const inventory = await inspectUninstall({ checkCredential: true });
-        io.stdout('ZoneMCP ' + invocation.command + ' dry-run inventory:');
+        io.stdout('RCommander ' + invocation.command + ' dry-run inventory:');
         io.stdout('Product root: ' + inventory.root + (inventory.rootExists ? '' : ' (already absent)'));
         for (const item of inventory.items) io.stdout(item.state + ' ' + item.kind + ': ' + item.path + (item.requiresAclProtection ? ' (ACL will be restricted before confirmed deletion)' : ''));
         io.stdout('External tunnel-client.exe: ' + inventory.tunnelClientRunning + '.');
@@ -216,7 +216,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
         for (const blocker of inventory.blockers) io.stderr('BLOCKED: ' + blocker);
         if (!invocation.confirm) {
           io.stdout('Dry run only. No product files or credentials were changed.');
-          io.stdout('To delete verified product data, run "zone-mcp ' + invocation.command + ' --confirm".');
+          io.stdout('To delete verified product data, run "rcommander ' + invocation.command + ' --confirm".');
           io.stdout('Credential deletion is separate: add "--delete-runtime-credential" only if you explicitly want that exact target removed.');
           return inventory.blockers.length > 0 ? CLI_EXIT_CODES.blocked : CLI_EXIT_CODES.success;
         }

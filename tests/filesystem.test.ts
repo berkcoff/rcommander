@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createOperationContext } from '../src/operations/context.js';
 import { deletePath, hashFile, movePath, readFileText, statPath, writeFileText } from '../src/filesystem.js';
 const roots:string[]=[]; afterEach(async()=>{await Promise.all(roots.splice(0).map(x=>rm(x,{recursive:true,force:true})));});
-async function fixture(){const root=await mkdtemp(path.join(os.tmpdir(),'zone-mcp-fs2-'));roots.push(root);return root;}
+async function fixture(){const root=await mkdtemp(path.join(os.tmpdir(),'rcommander-fs2-'));roots.push(root);return root;}
 function op(){const created=createOperationContext();created.dispose();return created.context;}
 describe('dedicated filesystem tools',()=>{
  it('reads UTF-8 text and rejects oversized or invalid paths',async()=>{const root=await fixture(), file=path.join(root,'a.txt');await writeFile(file,'hello');expect((await readFileText(file)).text).toBe('hello');await expect(readFileText(file,2)).rejects.toMatchObject({code:'FILE_TOO_LARGE'});await expect(readFileText('relative')).rejects.toMatchObject({code:'INVALID_PATH'});await expect(readFileText('bad\0path')).rejects.toMatchObject({code:'INVALID_PATH'});});

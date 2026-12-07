@@ -3,7 +3,7 @@ import {
   type ApprovalScope,
   type VerifiedApprovalProof
 } from './approval.js';
-import type { Action, Capability, ZoneConfig } from './config.js';
+import type { Action, Capability, RCommanderConfig } from './config.js';
 
 export interface PolicyRequest {
   principal: string;
@@ -25,7 +25,7 @@ const approvalRequiredActions = new Set<Action>([
 ]);
 
 export function evaluatePolicy(
-  config: ZoneConfig | null,
+  config: RCommanderConfig | null,
   policyVersion: string,
   request: PolicyRequest
 ): PolicyDecision {

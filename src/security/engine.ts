@@ -3,7 +3,7 @@ import * as z from 'zod/v4';
 import { performance } from 'node:perf_hooks';
 import { ApprovalBroker, type ApprovalScope, type TrustedApprovalChannel } from './approval.js';
 import { FileAuditWriter, type AuditEventInput, type AuditWriter } from './audit.js';
-import { ActionSchema, CapabilitySchema, ZoneConfigSchema, type Action, type Capability, type PathOperation, type ZoneConfig } from './config.js';
+import { ActionSchema, CapabilitySchema, RCommanderConfigSchema, type Action, type Capability, type PathOperation, type RCommanderConfig } from './config.js';
 import { validateCommandInvocation } from './command-guard.js';
 import { authorizePath } from './path-guard.js';
 import { evaluatePolicy, type PolicyDecision } from './policy.js';
@@ -57,7 +57,7 @@ export interface SecurityAuthorization {
 }
 
 export interface SecurityEngineOptions {
-  config: ZoneConfig | null;
+  config: RCommanderConfig | null;
   approvalBroker?: ApprovalBroker;
   approvalChannel?: TrustedApprovalChannel;
   auditWriter?: AuditWriter;
@@ -84,13 +84,13 @@ function deny(
 export class SecurityEngine {
   readonly policyVersion: string;
   private readonly pendingApprovals = new Map<string, { scope: ApprovalScope; expiresAt: number; principal: string }>();
-  private readonly config: ZoneConfig | null;
+  private readonly config: RCommanderConfig | null;
   private readonly broker: ApprovalBroker;
   private readonly audit: AuditWriter;
   private readonly fingerprintKey = randomBytes(32);
 
   constructor(options: SecurityEngineOptions) {
-    const parsedConfig = options.config ? ZoneConfigSchema.safeParse(options.config) : null;
+    const parsedConfig = options.config ? RCommanderConfigSchema.safeParse(options.config) : null;
     this.config = parsedConfig?.success ? deepFreeze(parsedConfig.data) : null;
     this.policyVersion = this.config
       ? createHash('sha256').update(JSON.stringify(this.config)).digest('hex').slice(0, 24)

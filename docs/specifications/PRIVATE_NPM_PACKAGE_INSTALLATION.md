@@ -12,20 +12,20 @@ From the repository root:
 npm install
 npm run build
 npm pack --pack-destination $env:TEMP
-$package = Join-Path $env:TEMP 'zone-mcp-0.2.0.tgz'
+$package = Join-Path $env:TEMP 'rcommander-0.2.0.tgz'
 npm install --global --allow-scripts=file:$package $package
-zone-mcp --help
+rcommander --help
 ```
 
-The package's `bin.zone-mcp` entry maps the command to `dist/cli.js`. npm creates the platform-appropriate command shim. Node.js 20+ is required.
+The package's `bin.rcommander` entry maps the command to `dist/cli.js`. npm creates the platform-appropriate command shim. Node.js 20+ is required.
 
 Uninstalling only the npm package:
 
 ```powershell
-npm uninstall --global zone-mcp
+npm uninstall --global rcommander
 ```
 
-This removes npm-managed package files only. It must not be conflated with `zone-mcp uninstall`, which is a separately guarded operation for Zone MCP-owned per-user data and optional credential removal.
+This removes npm-managed package files only. It must not be conflated with `rcommander uninstall`, which is a separately guarded operation for RCommander-owned per-user data and optional credential removal.
 
 ## Package boundary
 
@@ -46,9 +46,9 @@ Package update/reinstall must preserve all data outside the npm package director
 
 ## Canonical user data root
 
-All persistent Zone MCP-owned settings and data are stored under:
+All persistent RCommander-owned settings and data are stored under:
 
-`%LOCALAPPDATA%\ZoneMCP\`
+`%LOCALAPPDATA%\RCommander\`
 
 This includes `config\`, `components\`, `prompts\`, `skills\`, `state\`, `logs\` and `cache\`. The active Tunnel Client executable must not live in a dated `%TEMP%` extraction folder. Windows Credential Manager remains the secret store; configuration contains references only.
 
@@ -56,15 +56,15 @@ This includes `config\`, `components\`, `prompts\`, `skills\`, `state\`, `logs\`
 
 As part of a successful per-user npm package installation (or an explicit setup repair), create:
 
-`%USERPROFILE%\ZoneMCP\Start-ZoneMCP.ps1`
+`%USERPROFILE%\RCommander\Start-RCommander.ps1`
 
-The npm `postinstall` hook runs only for global installs and performs this bounded local file-creation step only; local installs are no-ops. It does not download Tunnel Client, launch the runtime, contact the network, or create persistence mechanisms. It verifies that the installed CLI advertises the production `start` command before creating the launcher; until then it skips creation rather than leaving a broken entry point. npm 12.2.3 on the acceptance machine blocked the package's postinstall even when invoked with the documented `--allow-scripts=zone-mcp` and user-level allowScripts setting. The supported fallback is an explicit run of `node <global npm root>/zone-mcp/scripts/install-user-launcher.mjs` after installation; this was executed successfully and preserves an existing user-modified launcher. No user-level npm allowScripts setting is required or left behind.
+The npm `postinstall` hook runs only for global installs and performs this bounded local file-creation step only; local installs are no-ops. It does not download Tunnel Client, launch the runtime, contact the network, or create persistence mechanisms. It verifies that the installed CLI advertises the production `start` command before creating the launcher; until then it skips creation rather than leaving a broken entry point. npm 12.2.3 on the acceptance machine blocked the package's postinstall even when invoked with the documented `--allow-scripts=rcommander` and user-level allowScripts setting. The supported fallback is an explicit run of `node <global npm root>/rcommander/scripts/install-user-launcher.mjs` after installation; this was executed successfully and preserves an existing user-modified launcher. No user-level npm allowScripts setting is required or left behind.
 
-This is a user-level PowerShell launcher script (`.ps1`), not a Windows `.lnk` shortcut. It must resolve the installed CLI independently of the current working directory and invoke the supported `zone-mcp start` command. It must contain no credentials or mutable settings and must not require elevation, services, scheduled tasks, Run-key entries or automatic startup.
+This is a user-level PowerShell launcher script (`.ps1`), not a Windows `.lnk` shortcut. It must resolve the installed CLI independently of the current working directory and invoke the supported `rcommander start` command. It must contain no credentials or mutable settings and must not require elevation, services, scheduled tasks, Run-key entries or automatic startup.
 
-Updates may regenerate the script only when it is still the known Zone MCP-managed version. If the user modified it, preserve the modified file and report the conflict rather than silently overwriting it. Ordinary npm uninstall/update must not remove it. Only explicit Zone MCP product uninstall may remove it, after ownership/content revalidation.
+Updates may regenerate the script only when it is still the known RCommander-managed version. If the user modified it, preserve the modified file and report the conflict rather than silently overwriting it. Ordinary npm uninstall/update must not remove it. Only explicit RCommander product uninstall may remove it, after ownership/content revalidation.
 
-The script is not a second configuration location; all settings remain under `%LOCALAPPDATA%\ZoneMCP`.
+The script is not a second configuration location; all settings remain under `%LOCALAPPDATA%\RCommander`.
 
 ## Tunnel Client installation
 
@@ -87,17 +87,24 @@ Implemented locally:
 Live verification completed for the managed Tunnel Client lifecycle and ChatGPT tunnel calls. The latest npm 12.2.3 global install blocked postinstall by default; the packaged launcher installer was run explicitly after install. The package remains usable and the existing user launcher was preserved. Global npm install created the real per-user launcher; npm uninstall preserved the launcher, data root, profile, binary and Credential Manager entry. Reinstall was idempotent, and a user-modified launcher was preserved. The final package containing install/rollback commands was globally reinstalled and live-verified. Product-uninstall dry-run recognizes the exact generated launcher and blocks deletion when it has been modified.
 
 Implemented explicitly (never from npm postinstall):
-- `zone-mcp tunnel install` downloads the latest official Windows AMD64 release through GitHub CLI, verifies release attestations, archive SHA-256 and embedded SPDX, records executable hashes and atomically selects the version;
-- `zone-mcp tunnel rollback` switches to the previous verified version while retaining both version directories.
+- `rcommander tunnel install` downloads the latest official Windows AMD64 release through GitHub CLI, verifies release attestations, archive SHA-256 and embedded SPDX, records executable hashes and atomically selects the version;
+- `rcommander tunnel rollback` switches to the previous verified version while retaining both version directories.
 
 Not yet implemented:
 - integrated npm package self-update;
 - any service, scheduled task or startup persistence.
 
-Use npm itself for Zone MCP package installation and update operations. `npm postinstall` must never download or launch Tunnel Client.
+Use npm itself for RCommander package installation and update operations. `npm postinstall` must never download or launch Tunnel Client.
 
 ## References
 
 - Detailed implementation and acceptance contract: `docs/specifications/STAGE6_WINDOWS_LAUNCHER.md`.
 - Third-party MCP server management: `docs/specifications/MCP_SERVER_MANAGER.md`.
 - Global prompt and skill library: `docs/specifications/GLOBAL_PROMPTS_SKILLS.md`.
+
+
+## RCommander migration from the previous package identity
+
+For an existing ZoneMCP installation, first stop the old Tunnel Client with zone-mcp stop while the old package is still installed. Install the private rcommander package, then run rcommander storage init. Initialization migrates the protected per-user data root from %LOCALAPPDATA%\ZoneMCP to %LOCALAPPDATA%\RCommander only after validating the source ACLs and managed layout and confirming that runtime state and writer locks are absent. The migration is an atomic same-volume rename; it does not merge, overwrite or delete unknown data.
+
+The persisted Tunnel Client profile filename zone-mcp-local.yaml, install manifest filename zone-mcp-install-manifest.json and Credential Manager target ZoneMCP-OpenAI-Tunnel-RuntimeKey are intentionally retained as compatibility identifiers. The profile validator updates only the old global npm package entrypoint from node_modules/zone-mcp to node_modules/rcommander, preserving the profile's credential reference and ACL.

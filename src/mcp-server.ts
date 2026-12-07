@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { performance } from 'node:perf_hooks';
 import * as z from 'zod/v4';
-import { getBootstrapStatus, ZONE_MCP_VERSION } from './health.js';
+import { getBootstrapStatus, RCOMMANDER_VERSION } from './health.js';
 import { runBoundedOperation, OperationFailure, OperationTracker } from './operations/context.js';
 import { HostLifecycle, HostShuttingDownError } from './operations/host-lifecycle.js';
 import { listDirectory, searchNames } from './filesystem-read-only.js';
@@ -68,14 +68,14 @@ function instrumentToolRegistration(server: McpServer): void {
     return registered;
   };
 }
-export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
+export function createRCommanderServer(lifecycle?: HostLifecycle): McpServer {
   const tracker = new OperationTracker();
-  const server = new McpServer({ name: 'zone-mcp', version: ZONE_MCP_VERSION });
+  const server = new McpServer({ name: 'RCommander', version: RCOMMANDER_VERSION });
   instrumentToolRegistration(server);
 
   server.registerTool(
     'system_info',
-    { description: 'Return non-sensitive Zone MCP bootstrap status. No operating-system access is performed.', inputSchema: z.object({}) },
+    { description: 'Return non-sensitive RCommander bootstrap status. No operating-system access is performed.', inputSchema: z.object({}) },
     async (_args, request) => {
       let release: (() => void) | undefined;
       try {
@@ -99,7 +99,7 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   server.registerTool(
     'fs_list',
     {
-      description: 'List one local directory accessible to the Zone MCP Windows process account. Read-only metadata; no file contents are returned.',
+      description: 'List one local directory accessible to the RCommander Windows process account. Read-only metadata; no file contents are returned.',
       inputSchema: z.object({
         path: z.string().min(1).max(32767),
         offset: z.number().int().min(0).max(10_000).default(0),
@@ -129,7 +129,7 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   server.registerTool(
     'fs_search',
     {
-      description: 'Search directory and file names within a local directory accessible to the Zone MCP Windows process account. Literal case-insensitive substring only; no content search, glob or regex.',
+      description: 'Search directory and file names within a local directory accessible to the RCommander Windows process account. Literal case-insensitive substring only; no content search, glob or regex.',
       inputSchema: z.object({
         root: z.string().min(1).max(32767),
         query: z.string().min(1).max(128)
@@ -159,7 +159,7 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   server.registerTool(
     'powershell_execute',
     {
-      description: 'Execute a PowerShell script as the Windows account running Zone MCP. Full capabilities are bounded by that account and Windows security. Returns exit code and bounded stdout/stderr.',
+      description: 'Execute a PowerShell script as the Windows account running RCommander. Full capabilities are bounded by that account and Windows security. Returns exit code and bounded stdout/stderr.',
       inputSchema: z.object({ script: z.string().min(1).max(32_000) }).strict()
     },
     async ({ script }, request) => {
@@ -228,7 +228,7 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   registerProcess('process_details', 'Inspect one exact Windows process by PID. Returns executable metadata, creation-time identity, working-set memory and CPU time; does not return command-line arguments.', z.object({ pid: z.number().int().min(1).max(0x7fffffff) }).strict(), (a, op) => getProcessDetails(a.pid, op), 20_000);
   registerProcess('process_start', 'Launch one exact absolute .exe path with an argument array (no shell). Runs under the Host Windows account; returns PID and creation-time identity when still running.', z.object({ executablePath: z.string().min(1).max(32767), args: z.array(z.string().max(4096)).max(64).default([]), cwd: z.string().min(1).max(32767).optional() }).strict(), (a, op) => launchProcess(a.executablePath, a.args, a.cwd, op));
   registerProcess('process_wait', 'Wait for an exact PID + creation-time identity to exit, for at most 25 seconds. No persistent task is created.', z.object({ pid: z.number().int().min(1).max(0x7fffffff), creationTime: z.string().min(1).max(64), timeoutMs: z.number().int().min(0).max(25_000).default(10_000) }).strict(), (a, op) => waitForProcess(a.pid, a.creationTime, a.timeoutMs, op), 30_000);
-  registerProcess('process_terminate', 'Request termination of one exact PID + creation-time identity. Graceful taskkill is default; force=true requests forced termination. Zone MCP Host and its direct parent Tunnel Client are protected.', z.object({ pid: z.number().int().min(1).max(0x7fffffff), creationTime: z.string().min(1).max(64), force: z.boolean().default(false) }).strict(), (a, op) => terminateProcess(a.pid, a.creationTime, a.force, op));
+  registerProcess('process_terminate', 'Request termination of one exact PID + creation-time identity. Graceful taskkill is default; force=true requests forced termination. RCommander Host and its direct parent Tunnel Client are protected.', z.object({ pid: z.number().int().min(1).max(0x7fffffff), creationTime: z.string().min(1).max(64), force: z.boolean().default(false) }).strict(), (a, op) => terminateProcess(a.pid, a.creationTime, a.force, op));
 
   const registerResource = (name: string, description: string, schema: z.ZodType, handler: (args: any, operation: import('./operations/context.js').OperationContext) => Promise<unknown>, timeoutMs = 20_000) => {
     server.registerTool(name, { description, inputSchema: schema }, async (args: any, request) => {
@@ -261,7 +261,7 @@ export function createZoneMcpServer(lifecycle?: HostLifecycle): McpServer {
   registerResource('service_details', 'Inspect one exact Windows service by service name; read-only.', z.object({ serviceName: z.string().min(1).max(256) }).strict(), (a, op) => getServiceDetails(a.serviceName, op));
   registerResource('environment_list', 'List process, user or machine environment variable names and non-sensitive values; secret-like names are redacted.', z.object({ scope: z.enum(['process', 'user', 'machine']), limit: z.number().int().min(1).max(200).default(100) }).strict(), (a, op) => listEnvironment(a.scope, a.limit, op));
   registerResource('environment_get', 'Read one exact process, user or machine environment variable; secret-like names are redacted.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256) }).strict(), (a, op) => getEnvironmentVariable(a.scope, a.name, op));
-  registerResource('service_control', 'Start, stop or restart one exact Windows service under the Host account; respects Windows service permissions and protects Zone MCP/Tunnel Client.', z.object({ serviceName: z.string().min(1).max(256), action: z.enum(['start', 'stop', 'restart']) }).strict(), (a, op) => controlService(a.serviceName, a.action, op));
+  registerResource('service_control', 'Start, stop or restart one exact Windows service under the Host account; respects Windows service permissions and protects RCommander/Tunnel Client.', z.object({ serviceName: z.string().min(1).max(256), action: z.enum(['start', 'stop', 'restart']) }).strict(), (a, op) => controlService(a.serviceName, a.action, op));
   registerResource('environment_set', 'Set one exact process, user or machine environment variable; value is never returned or logged.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256), value: z.string().max(32767) }).strict(), (a, op) => setEnvironmentVariable(a.scope, a.name, a.value, op));
   registerResource('environment_delete', 'Delete one exact process, user or machine environment variable.', z.object({ scope: z.enum(['process', 'user', 'machine']), name: z.string().min(1).max(256) }).strict(), (a, op) => deleteEnvironmentVariable(a.scope, a.name, op));
   registerResource('system_config', 'Return non-sensitive Windows OS, hardware, uptime, time-zone and current-account information.', z.object({}).strict(), (_a, op) => getSystemConfig(op));

@@ -69,7 +69,7 @@ describe('Windows resource inventory', () => {
   });
 
   it.skipIf(process.platform !== 'win32')('redacts secret-like environment variable names without returning their values', async () => {
-    const name = 'ZONE_MCP_TEST_SECRET';
+    const name = 'RCOMMANDER_TEST_SECRET';
     const previous = process.env[name];
     process.env[name] = 'fixture-secret-value';
     try {
@@ -82,8 +82,8 @@ describe('Windows resource inventory', () => {
     }
   });
 
-  it.skipIf(process.platform !== 'win32')('sets and deletes one exact process environment variable and protects Zone MCP service control', async () => {
-    const name = 'ZONE_MCP_RESOURCE_TEST_VALUE';
+  it.skipIf(process.platform !== 'win32')('sets and deletes one exact process environment variable and protects RCommander service control', async () => {
+    const name = 'RCOMMANDER_RESOURCE_TEST_VALUE';
     const previous = process.env[name];
     try {
       const set = await setEnvironmentVariable('process', name, 'temporary-value', operation());
@@ -94,7 +94,7 @@ describe('Windows resource inventory', () => {
       const deleted = await deleteEnvironmentVariable('process', name, operation());
       expect(deleted).toMatchObject({ scope: 'Process', name, deleted: true });
       expect(process.env[name]).toBeUndefined();
-      await expect(controlService('ZoneMcpHost', 'stop', operation())).rejects.toMatchObject({ code: 'PROTECTED_SERVICE' });
+      await expect(controlService('RCommanderHost', 'stop', operation())).rejects.toMatchObject({ code: 'PROTECTED_SERVICE' });
     } finally {
       if (previous === undefined) delete process.env[name];
       else process.env[name] = previous;
@@ -102,7 +102,7 @@ describe('Windows resource inventory', () => {
   });
 
   it.skipIf(process.platform !== 'win32')('sets and deletes one exact user-scoped environment variable and restores prior state', async () => {
-    const name = 'ZONE_MCP_RESOURCE_USER_TEST';
+    const name = 'RCOMMANDER_RESOURCE_USER_TEST';
     const previous = await getEnvironmentVariable('user', name, operation());
     try {
       const set = await setEnvironmentVariable('user', name, 'temporary-user-value', operation());

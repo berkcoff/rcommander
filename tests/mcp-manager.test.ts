@@ -140,7 +140,7 @@ describe('MCP Server Manager', () => {
     }).success).toBe(false);
     expect(mcpServerConfigSchema.safeParse({
       transport: 'stdio', command: 'node', args: [],
-      secretRefs: { OPENAI_API_KEY: 'ZoneMCP-MCP-fixture-OPENAI_API_KEY' }
+      secretRefs: { OPENAI_API_KEY: 'RCommander-MCP-fixture-OPENAI_API_KEY' }
     }).success).toBe(false);
   });
 
@@ -153,7 +153,7 @@ describe('MCP Server Manager', () => {
     });
     await expect(manager.configure('serena', {
       transport: 'stdio', command: 'node', args: [],
-      secretRefs: { SERENA_TOKEN: 'ZoneMCP-MCP-context7-SERENA_TOKEN' }
+      secretRefs: { SERENA_TOKEN: 'RCommander-MCP-context7-SERENA_TOKEN' }
     })).rejects.toMatchObject({ code: 'MCP_CREDENTIAL_REFERENCE_MISMATCH' });
     const parsed = mcpServerConfigSchema.parse({ transport: 'stdio', command: 'node', args: [] });
     if (parsed.transport !== 'stdio') throw new Error('Expected stdio configuration.');

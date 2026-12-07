@@ -1,4 +1,4 @@
-﻿import './security/sanitize-runtime-env.js';
+import './security/sanitize-runtime-env.js';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import {
   localhostHostValidation,
@@ -8,13 +8,13 @@ import {
 } from '@modelcontextprotocol/node';
 import { createServer, type Server } from 'node:http';
 import { pathToFileURL } from 'node:url';
-import { createZoneMcpServer } from './mcp-server.js';
+import { createRCommanderServer } from './mcp-server.js';
 
 export const HTTP_HOST = '127.0.0.1';
 export const DEFAULT_HTTP_PORT = 32145;
 const MAX_HTTP_REQUEST_BYTES = 64 * 1024;
 
-export interface ZoneMcpHttpHost {
+export interface RCommanderHttpHost {
   server: Server;
   close(): Promise<void>;
 }
@@ -28,12 +28,12 @@ export interface ZoneMcpHttpHost {
  * external OAuth authorization server is selected and token verification is
  * implemented.
  */
-export function createZoneMcpHttpHost(port = DEFAULT_HTTP_PORT): ZoneMcpHttpHost {
+export function createRCommanderHttpHost(port = DEFAULT_HTTP_PORT): RCommanderHttpHost {
   if (!Number.isInteger(port) || port < 0 || port > 65535) {
     throw new RangeError('HTTP port must be an integer between 0 and 65535.');
   }
 
-  const handler = createMcpHandler(() => createZoneMcpServer());
+  const handler = createMcpHandler(() => createRCommanderServer());
   const nodeHandler = toNodeHandler(handler, {
     maxRequestBodySize: MAX_HTTP_REQUEST_BYTES
   });
@@ -73,7 +73,7 @@ export function createZoneMcpHttpHost(port = DEFAULT_HTTP_PORT): ZoneMcpHttpHost
     // while the SDK adapter models them as optional properties; runtime shape matches.
     void nodeHandler(request as unknown as NodeIncomingMessageLike, response).catch((error: unknown) => {
       const errorType = error instanceof Error ? error.name : 'UnknownError';
-      console.error('Zone MCP HTTP adapter error:', errorType);
+      console.error('RCommander HTTP adapter error:', errorType);
 
       if (response.headersSent) {
         response.destroy();
@@ -106,29 +106,29 @@ export function createZoneMcpHttpHost(port = DEFAULT_HTTP_PORT): ZoneMcpHttpHost
 }
 
 function readConfiguredPort(): number {
-  const raw = process.env.ZONE_MCP_HTTP_PORT;
+  const raw = process.env.RCOMMANDER_HTTP_PORT;
   if (raw === undefined || raw.length === 0) return DEFAULT_HTTP_PORT;
 
   const port = Number(raw);
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('ZONE_MCP_HTTP_PORT must be an integer between 1 and 65535.');
+    throw new Error('RCOMMANDER_HTTP_PORT must be an integer between 1 and 65535.');
   }
   return port;
 }
 
 async function main(): Promise<void> {
   const port = readConfiguredPort();
-  const host = createZoneMcpHttpHost(port);
+  const host = createRCommanderHttpHost(port);
 
   host.server.on('error', (error) => {
-    console.error('Zone MCP HTTP host failed:', error.message);
+    console.error('RCommander HTTP host failed:', error.message);
     process.exitCode = 1;
   });
 
   host.server.listen(port, HTTP_HOST, () => {
     const address = host.server.address();
     if (address && typeof address !== 'string') {
-      console.log(`Zone MCP HTTP endpoint: http://${HTTP_HOST}:${address.port}/mcp`);
+      console.log(`RCommander HTTP endpoint: http://${HTTP_HOST}:${address.port}/mcp`);
     }
   });
 
@@ -139,7 +139,7 @@ async function main(): Promise<void> {
     try {
       await host.close();
     } catch (error) {
-      console.error('Zone MCP HTTP shutdown failed:', error);
+      console.error('RCommander HTTP shutdown failed:', error);
       process.exitCode = 1;
     }
   };
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void main().catch((error: unknown) => {
-    console.error('Zone MCP HTTP startup failed:', error);
+    console.error('RCommander HTTP startup failed:', error);
     process.exitCode = 1;
   });
 }

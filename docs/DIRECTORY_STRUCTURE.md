@@ -1,7 +1,7 @@
 # Directory Structure
 
 ```text
-zone-mcp/
+rcommander/
 ├── README.md
 ├── .gitignore
 ├── package.json                 # Stage 1: create after SDK/version verification
@@ -58,7 +58,7 @@ The tree above is the initial target sketch, not a literal inventory of the curr
 
 ## Current architecture pointer
 
-- `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` — current direct local ChatGPT/OpenAI Secure MCP Tunnel architecture; no Zone MCP cloud Relay; D5 local retention and D6 direct call semantics.
+- `docs/architecture/DIRECT_LOCAL_TUNNEL_ARCHITECTURE.md` — current direct local ChatGPT/OpenAI Secure MCP Tunnel architecture; no RCommander cloud Relay; D5 local retention and D6 direct call semantics.
 
 - docs/architecture/OWNER_DECISION_DIRECT_LOCAL_OPENAI_TUNNEL_2026-12-05.md - binding owner decision ZM-015, retained/superseded architecture, official Windows tunnel-client evidence and current verification gates.
 

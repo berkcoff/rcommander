@@ -51,7 +51,7 @@ export async function writeFileText(value: string, content: string, overwrite: b
   try { const current = await lstat(target); exists = true; if (current.isSymbolicLink() || !current.isFile()) throw new FilesystemToolError('TARGET_NOT_REGULAR_FILE'); }
   catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
   if (exists && !overwrite) throw new FilesystemToolError('ALREADY_EXISTS');
-  const temp = path.join(parent, `.zone-mcp-${randomUUID()}.tmp`);
+  const temp = path.join(parent, `.rcommander-${randomUUID()}.tmp`);
   try {
     await writeFile(temp, data, { flag: 'wx' });
     context.markSideEffectStarted();

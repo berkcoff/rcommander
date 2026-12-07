@@ -1,4 +1,4 @@
-# Operations Runbook (initial)
+# RCommander Operations Runbook
 
 ## Current state ? 2026-12-06
 The OpenAI Secure MCP Tunnel stdio connection is live and verified. The official tunnel-client and local Host were restarted; `/healthz` and `/readyz` returned HTTP 200 and ChatGPT successfully invoked `system_info` afterward. Registered tools: `system_info`, `fs_list`, `fs_search`, `powershell_execute`, `fs_read`, `fs_write`, `fs_stat`, `fs_move`, `fs_delete`, `fs_hash`. The Host executes under the launching Windows account in accordance with owner-approved ZM-017. No Windows service, scheduled task, startup persistence or privilege escalation was installed. The loopback HTTP adapter remains for development/tests, not the live tunnel route.
@@ -53,7 +53,7 @@ The OpenAI Secure MCP Tunnel stdio connection is live and verified. The official
 
 - Tunnel-client: official Windows x64 v0.0.22 (`0.0.22+a6b1820911559da47f763c0b5e3651eb63702288`), extracted to a user temp directory; not globally installed and not on PATH.
 - Profile: `%USERPROFILE%\.config\tunnel-client\zone-mcp-local.yaml`.
-- Profile binds tunnel `tunnel_6b13f9ae3e6081919836cb8abe06efea` to `node C:/Users/evgeny/zone-mcp/dist/index.js` using stdio.
+- Profile binds tunnel `tunnel_6b13f9ae3e6081919836cb8abe06efea` to `node C:/Users/evgeny/rcommander/dist/index.js` using stdio.
 - Runtime key reference: `env:CONTROL_PLANE_API_KEY`; key value is not stored in the profile or repository.
 - Local health checks: `http://127.0.0.1:8080/healthz` => HTTP 200 `live`; `/readyz` => HTTP 200 `ready`.
 - ChatGPT custom MCP connection: `mcp_zone`, Connection `Tunnel`, Authentication `No authentication` for the diagnostic-only first proof.
@@ -72,12 +72,12 @@ The owner confirms the active replacement Runtime API key has the Platform UI pe
 
 The runtime key is stored as a Windows Credential Manager **Generic Credential** with target `ZoneMCP-OpenAI-Tunnel-RuntimeKey` and username `tunnel-client`. Do not put its value in this runbook, a profile, script, command line, repository, or log.
 
-Launcher: `%USERPROFILE%\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1` (local user file; not part of the repository).
+Launcher: `%USERPROFILE%\\.config\\tunnel-client\\Start-RCommanderTunnel.ps1` (local user file; not part of the repository).
 
 Start the diagnostic tunnel from PowerShell:
 
 ```powershell
-& "$env:USERPROFILE\\.config\\tunnel-client\\Start-ZoneMcpTunnel.ps1" -Mode run
+& "$env:USERPROFILE\\.config\\tunnel-client\\Start-RCommanderTunnel.ps1" -Mode run
 ```
 
 Run the configuration/credential preflight without starting a second client only when the health listener is free. If the normal listener on `127.0.0.1:8080` is already occupied by the active client, `doctor` reports the expected bind conflict; the verified isolated preflight used a temporary profile with `127.0.0.1:18081` instead.

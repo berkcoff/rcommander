@@ -1,4 +1,4 @@
-# D5/D6 implementation plan - direct-local Zone MCP
+# D5/D6 implementation plan - direct-local RCommander
 
 **Status:** IMPLEMENTATION PLAN WITH EXECUTION RECORDS; the original planning authorization was documentation-only, and later D5-D/D6-A/B/C implementation authorizations are recorded below.
 **Owner decision basis:** `docs/DECISION_LOG.md` РІР‚вЂќ ZM-015 owner decision, D5 local data lifecycle and D6 direct-call semantics (2026-12-05)
@@ -14,8 +14,8 @@ The connected product boundary remains unchanged:
 - The six capability flags remain false; no filesystem, command, secret, process, desktop or Git access is enabled.
 - No MCP Tasks, background queue, durable task registry, task recovery or automatic mutation replay is introduced.
 - No local owner-consent/Allow-Deny ceremony is reintroduced. Capability-category settings remain in ChatGPT plugin settings.
-- No Zone MCP cloud service, relay, hosted queue, telemetry or backup is introduced.
-- The OpenAI `tunnel-client` remains an external component. Zone MCP must not claim control over its internal logs, retention, credential lifecycle or deletion.
+- No RCommander cloud service, relay, hosted queue, telemetry or backup is introduced.
+- The OpenAI `tunnel-client` remains an external component. RCommander must not claim control over its internal logs, retention, credential lifecycle or deletion.
 - The current connected path is stdio. The development HTTP adapter and existing HTTP Host supervisor are not proof of stdio cancellation/shutdown behavior and must not be treated as interchangeable.
 
 ## 2. Binding policy constants and invariants
@@ -30,7 +30,7 @@ The connected product boundary remains unchanged:
 | Temporary files | Known successful-operation temporary files may be removed; unknown/orphaned files after crash are preserved for review |
 | Backup/export | No automatic local or cloud backup; future export/backup requires separate design and excludes secrets/transient payloads |
 | Secrets | Runtime credentials remain in Windows Credential Manager or another separately approved OS-protected store; never in repo/config/log/export/backup |
-| Uninstall/reset | Explicit action; remove only identified Zone MCP-owned data; explicit choice for the Zone MCP credential; report incomplete deletion; no secure-erasure claim |
+| Uninstall/reset | Explicit action; remove only identified RCommander-owned data; explicit choice for the RCommander credential; report incomplete deletion; no secure-erasure claim |
 | Call model | Synchronous v1 only; no task queue, durable task registry or MCP Tasks |
 | Operation deadline | 30 seconds default; 90 seconds absolute hard ceiling; shorter per-tool limits allowed |
 | Cancellation | Cooperative/best-effort; no promise of rollback for completed external effects |
@@ -46,7 +46,7 @@ The plan is grounded in the current repository snapshot, not an assumed future a
 - `src/security/audit.ts` currently provides redacted JSONL records and a SHA-256 hash chain, but the queue and previous hash are per writer instance. It lacks cross-process locking, rotation, retention, ACL enforcement and bounded segment management. Its event shape currently permits fields such as `principal`, `resourceFingerprint` and arbitrary `metadata`; a generic redaction call is not a sufficient guarantee of the approved strict audit allowlist.
 - `src/security/redaction.ts` is an existing redaction utility, but D5 requires an explicit allowlist before serialization, not redaction-only protection.
 - `src/storage/windows.ts`, `src/storage/journal.ts` and `src/storage/secure-json.ts` already provide protected per-user LocalAppData path/ACL checks, strict bounded JSON, an atomic setup journal and recovery safeguards. Reuse these primitives where appropriate; do not create a parallel storage root or weaken existing fail-closed behavior.
-- `%LOCALAPPDATA%\\ZoneMCP` is the intended product data root. The root was not present during the prior local verification; implementation tests must use disposable fixtures and must not create or alter the owner's real root during planning.
+- `%LOCALAPPDATA%\\RCommander` is the intended product data root. The root was not present during the prior local verification; implementation tests must use disposable fixtures and must not create or alter the owner's real root during planning.
 - `src/mcp-server.ts` exposes only a short synchronous `system_info` handler. It currently has no shared operation context, deadline, cancellation token or mutation semantics to retrofit.
 - `src/index.ts` serves stdio. `src/http.ts` is a separate development HTTP adapter. The HTTP adapter's request timeout and signal handling do not establish stdio behavior.
 - `src/host/supervisor.ts` and its PowerShell/native helper implement a separate HTTP Host supervision model. Do not silently route the active stdio tunnel child through it or assume its stop grace equals the approved D6 stdio Host grace.
@@ -85,11 +85,11 @@ Acceptance:
 
 **Depends on:** D5-A.
 
-**Goal:** ensure multiple Host instances/processes cannot corrupt or fork the chain and that audit files have the same protection expectations as other Zone MCP state.
+**Goal:** ensure multiple Host instances/processes cannot corrupt or fork the chain and that audit files have the same protection expectations as other RCommander state.
 
 Planned work:
 1. Introduce a single-writer protocol spanning processes, not merely a Promise queue per `FileAuditWriter` instance. Lock acquisition must be exclusive, bounded and fail closed; stale-lock recovery must be conservative and must not break a live writer's lock.
-2. Resolve and validate the canonical LocalAppData ZoneMCP audit directory using existing storage path/reparse-point checks.
+2. Resolve and validate the canonical LocalAppData RCommander audit directory using existing storage path/reparse-point checks.
 3. Apply and read back protected Windows ACLs for directory, lock and segment files; reject unexpected entries, reparse points, unsafe parent ACLs and ambiguous states.
 4. Use bounded, crash-safe append/flush semantics. Define what a partial final JSONL line means; never silently truncate or skip it. Preserve evidence and block security-sensitive use until integrity is reconciled.
 5. Re-verify the complete active chain while holding the cross-process lock before append.
@@ -106,7 +106,7 @@ Acceptance:
 - Concurrent writers produce one verifiable chain or one writer fails closed; never two accepted branches.
 - All audit paths/files pass canonical-path, reparse-point and ACL checks before read/write.
 - Partial/corrupt/ambiguous files are preserved and security-sensitive actions fail closed.
-- No test touches the real user's `%LOCALAPPDATA%\\ZoneMCP` or actual credential store.
+- No test touches the real user's `%LOCALAPPDATA%\\RCommander` or actual credential store.
 
 ### D5-C РІР‚вЂќ segmented rotation, 30-day retention and bounded storage
 
@@ -144,11 +144,11 @@ Acceptance:
 **Goal:** make all local data classes and deletion ownership explicit.
 
 Planned work:
-1. Inventory Zone MCP-owned files by canonical root and ownership marker: configuration, setup journal, audit segments, lock/manifest files, known temp files, launcher/profile artifacts where product-managed, and installation identity.
-2. Inventory external `tunnel-client` files/logs separately. Record observed version, configuration, file paths and available documented controls without reading or exporting secret values. Mark retention/deletion guarantees that Zone MCP cannot enforce as external dependencies/limitations.
+1. Inventory RCommander-owned files by canonical root and ownership marker: configuration, setup journal, audit segments, lock/manifest files, known temp files, launcher/profile artifacts where product-managed, and installation identity.
+2. Inventory external `tunnel-client` files/logs separately. Record observed version, configuration, file paths and available documented controls without reading or exporting secret values. Mark retention/deletion guarantees that RCommander cannot enforce as external dependencies/limitations.
 3. Define default diagnostics as non-persistent. If diagnostic export is later proposed, specify an explicit user action, preview/redaction, size bound, secret exclusion and output destination before implementation.
 4. Define safe cleanup only for known product-owned temporary files after successful completion. Unknown/orphaned files after crash are preserved and surfaced for review.
-5. Specify uninstall/reset as a dry-run inventory followed by explicit user choice. Delete only exact Zone MCP-owned paths after path/ACL/reparse-point verification. Offer a separate explicit deletion action for the exact Credential Manager target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`; never enumerate/delete unrelated credentials.
+5. Specify uninstall/reset as a dry-run inventory followed by explicit user choice. Delete only exact RCommander-owned paths after path/ACL/reparse-point verification. Offer a separate explicit deletion action for the exact Credential Manager target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`; never enumerate/delete unrelated credentials.
 6. Report partial failures and remaining paths. Do not claim secure erasure, removal from external component logs, backups, filesystem snapshots or cloud service retention.
 7. Keep installation identity stable across ordinary upgrade/restart. Reset it only in an explicit reset/uninstall flow and define its consequences for any future binding.
 
@@ -164,7 +164,7 @@ Acceptance:
 - Every data class has owner, location, sensitivity, retention and deletion rule.
 - Uninstall cannot delete outside the exact owned root or unrelated Credential Manager entries.
 - Dry-run and explicit confirmation are distinct; partial failures are visible.
-- External tunnel-client data handling is clearly marked as outside Zone MCP control.
+- External tunnel-client data handling is clearly marked as outside RCommander control.
 
 ### D6-A РІР‚вЂќ synchronous operation context and deadlines
 
@@ -244,7 +244,7 @@ Acceptance:
 - Graceful drain/cancel is attempted and the Host terminates within the 10-second policy bound.
 - Any interrupted mutation is classified as potentially unknown; no replay occurs.
 - Actual stdio behavior is evidenced separately from HTTP adapter tests.
-- Tunnel-client behavior is not misrepresented as Zone MCP-controlled where it is external.
+- Tunnel-client behavior is not misrepresented as RCommander-controlled where it is external.
 
 ## 5. Cross-cutting validation and release gates
 
@@ -304,9 +304,9 @@ This document is complete when the owner can authorize one work package at a tim
 
 **Status: IMPLEMENTED AND VERIFIED for D5-B only, under separate owner authorization.** Detailed implementation and evidence: `docs/architecture/D5_B_AUDIT_WRITER_HARDENING.md`.
 
-Implemented the canonical protected Local AppData audit destination, Windows ACL application/read-back for audit and lock files, exclusive cross-process lock with bounded contention, complete chain verification while holding the lock, append/flush before success, and fail-closed preservation of stale locks and partial/corrupt tails. The production SecurityEngine no longer uses the configurable project-relative audit directory for its default writer. The setup journal recognizes the audit file and lock as Zone MCP-owned root entries.
+Implemented the canonical protected Local AppData audit destination, Windows ACL application/read-back for audit and lock files, exclusive cross-process lock with bounded contention, complete chain verification while holding the lock, append/flush before success, and fail-closed preservation of stale locks and partial/corrupt tails. The production SecurityEngine no longer uses the configurable project-relative audit directory for its default writer. The setup journal recognizes the audit file and lock as RCommander-owned root entries.
 
-Windows disposable-fixture tests cover independent instances, two child processes, child termination while holding a lock, stale lock preservation, lock reparse-point rejection, ACL read-back, OS append failure and partial-line recovery. No test touches the real LocalAppData ZoneMCP root or credential store. Final `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped**, production build and stdio MCP smoke.
+Windows disposable-fixture tests cover independent instances, two child processes, child termination while holding a lock, stale lock preservation, lock reparse-point rejection, ACL read-back, OS append failure and partial-line recovery. No test touches the real LocalAppData RCommander root or credential store. Final `npm run check` passed: TypeScript typecheck, Vitest **77 passed / 2 skipped**, production build and stdio MCP smoke.
 
 Limitations: stale locks require manual review; no automatic stealing/recovery is attempted. Disk-full is not physically simulated; the OS write-failure case uses a read-only fixture. The partial-tail restart state is tested from a persisted truncated record, not by killing a process inside the kernel write. Rotation/retention, bounded segments and 30-day deletion were subsequently implemented in D5-C under separate authorization. D5-D and D6-A/B/C were subsequently separately authorized and are recorded below. No connected Host/tunnel restart or deployment occurred.
 
@@ -320,7 +320,7 @@ Limitations: stale locks require manual review; no automatic stealing/recovery i
 - Rotation and manifest updates leave detectable orphaned files or stale metadata on ambiguous interruption and fail closed.
 - Retention prunes only a verified oldest prefix whose newest timestamp is strictly older than 30 days. Future timestamps and clock rollback preserve evidence. The manifest anchor is committed before expired segment deletion.
 - Windows ACL verification is batched across referenced segments; new segment and manifest files receive protected ACLs and read-back verification.
-- The setup journal recognizes the fixed segment slots and manifest as ZoneMCP-owned files.
+- The setup journal recognizes the fixed segment slots and manifest as RCommander-owned files.
 - Tests cover byte-boundary arithmetic, rotation/restart continuity, 30-day boundary, expired-prefix pruning, future timestamps, five-segment cap, missing/orphaned/corrupt data and orphaned manifest temporary files.
 
 Known limits: retention is segment-granular rather than per-record compaction, and is evaluated on audit writes, not by a background scheduler; idle expired files may remain until the next audit event. Existing schema-v2 single-file logs are adopted only if no larger than 10 MiB; oversized legacy files are preserved for manual disposition. Physical disk-full/power-loss testing is not claimed. No active Host/tunnel restart, real LocalAppData audit root or deployment was touched. D5-D and D6-A/B/C were subsequently separately authorized and are recorded below.
@@ -329,9 +329,9 @@ Known limits: retention is segment-granular rather than per-record compaction, a
 
 **Status: IMPLEMENTED AND VERIFIED on Windows.** Full aggregate check: typecheck PASS; 115 tests passed / 2 skipped across 16 passing files (18 test files total); build PASS; MCP stdio smoke PASS. After the final uninstall revalidation change, typecheck, 39 focused tests, build and smoke passed again. Exact-target Credential Manager dry-run returned PRESENT without reading the secret value; product data root was absent. See `docs/architecture/D5_D_DATA_OWNERSHIP_AND_UNINSTALL.md`.
 
-- Added exact ownership inventory and external tunnel-client boundary record. Inspection found no `%LOCALAPPDATA%\ZoneMCP` product root; exact runtime Credential Manager target presence was verified without reading its value. An external tunnel-client v0.0.22 artifact was observed in a temporary extraction directory; command line, profile and logs were not inspected.
-- Added dry-run-first `zone-mcp uninstall` and `zone-mcp reset`. Destructive product-data deletion requires `--confirm`; exact runtime credential deletion is a separate `--delete-runtime-credential` action and requires `--confirm`.
-- Product deletion is restricted to fixed owned names under the canonical protected ZoneMCP root. Reparse-point, regular-file and protected ACL checks are repeated before deletion. Unknown entries, writer locks, Host lifecycle markers and orphaned temp files block cleanup; no recursive delete is used. The exact ZoneMCP launcher/profile files under the verified user profile are separately allowlisted; cleanup blocks while tunnel-client.exe is running, then applies and verifies protected ACLs and rechecks the process before deleting only those two files. Product-root locks/Host markers/unknown entries are rechecked before each deletion. Partial deletion reports remaining paths.
+- Added exact ownership inventory and external tunnel-client boundary record. Inspection found no `%LOCALAPPDATA%\RCommander` product root; exact runtime Credential Manager target presence was verified without reading its value. An external tunnel-client v0.0.22 artifact was observed in a temporary extraction directory; command line, profile and logs were not inspected.
+- Added dry-run-first `rcommander uninstall` and `rcommander reset`. Destructive product-data deletion requires `--confirm`; exact runtime credential deletion is a separate `--delete-runtime-credential` action and requires `--confirm`.
+- Product deletion is restricted to fixed owned names under the canonical protected RCommander root. Reparse-point, regular-file and protected ACL checks are repeated before deletion. Unknown entries, writer locks, Host lifecycle markers and orphaned temp files block cleanup; no recursive delete is used. The exact RCommander launcher/profile files under the verified user profile are separately allowlisted; cleanup blocks while tunnel-client.exe is running, then applies and verifies protected ACLs and rechecks the process before deleting only those two files. Product-root locks/Host markers/unknown entries are rechecked before each deletion. Partial deletion reports remaining paths.
 - Credential adapter uses Windows CredReadW/CredDeleteW for only the exact generic target `ZoneMCP-OpenAI-Tunnel-RuntimeKey`; no credential enumeration, secret read or unrelated deletion.
 - Journal/config atomic writers preserve temp files on failed/ambiguous writes; successful rename consumes the temp name. Added Windows-only regression tests for failure-path temp preservation.
 - Diagnostics remain non-persistent; no diagnostic export, external tunnel cleanup or cloud/backup deletion was introduced.
@@ -348,4 +348,4 @@ Known limits: retention is segment-granular rather than per-record compaction, a
 
 **Status: LOCAL STDIO IMPLEMENTATION VERIFIED; external tunnel E2E NOT VERIFIED.** Full Windows check includes disposable SIGTERM child-process smoke (281 ms, stdout clean). The stdio entrypoint now uses `serveStdio` with an idempotent Host lifecycle, new-call rejection, cooperative abort, a total 10-second drain/close bound, and hard process exit on timeout. SIGINT/SIGTERM and stdin EOF are handled once. Stdout remains MCP-only; diagnostics use stderr. The smoke client spawns a disposable stdio Host, emits SIGTERM inside it, waits for exit and checks stdout cleanliness.
 
-The external tunnel-client process was not restarted or terminated to avoid disrupting the existing connection. Its child-exit/reconnect behavior and manual end-to-end tunnel test remain NOT VERIFIED and are not represented as ZoneMCP-controlled.
+The external tunnel-client process was not restarted or terminated to avoid disrupting the existing connection. Its child-exit/reconnect behavior and manual end-to-end tunnel test remain NOT VERIFIED and are not represented as RCommander-controlled.

@@ -1,30 +1,38 @@
 import { randomUUID } from 'node:crypto';
-import { rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
-import { deleteManagedText, readManagedText, writeManagedTextAtomic } from '../src/storage/managed-files.js';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { deleteManagedText, readManagedText, setManagedUserDataLocationForTests, writeManagedTextAtomic } from '../src/storage/managed-files.js';
 import { resolveUserDataLocation } from '../src/storage/windows.js';
 
 const created: Array<{ area: 'config' | 'prompts' | 'skills'; segments: string[] }> = [];
+let isolatedLocalAppData: string | undefined;
+let testLocation: Awaited<ReturnType<typeof resolveUserDataLocation>> | undefined;
+
+beforeAll(async () => {
+  const actual = await resolveUserDataLocation();
+  isolatedLocalAppData = await mkdtemp(path.join(tmpdir(), 'rcommander-managed-'));
+  testLocation = { ...actual, localAppData: isolatedLocalAppData, root: path.join(isolatedLocalAppData, 'RCommander') };
+  setManagedUserDataLocationForTests(testLocation);
+});
+
+afterAll(async () => {
+  setManagedUserDataLocationForTests(undefined);
+  if (isolatedLocalAppData) await rm(isolatedLocalAppData, { recursive: true, force: true });
+});
 
 afterEach(async () => {
-  const location = await resolveUserDataLocation();
+  if (!testLocation) return;
   for (const item of created.splice(0)) {
-    await rm(path.join(location.root, item.area, ...item.segments), { recursive: true, force: true });
-    await rm(path.join(location.root, item.area, ...item.segments) + '.lock', { force: true });
+    await rm(path.join(testLocation.root, item.area, ...item.segments), { recursive: true, force: true });
+    await rm(path.join(testLocation.root, item.area, ...item.segments) + '.lock', { force: true });
   }
 });
 
 describe('managed files', () => {
-  it('returns a missing read-only catalog without resolving or creating protected storage', async () => {
-    const previous = process.env.LOCALAPPDATA;
-    process.env.LOCALAPPDATA = path.join(tmpdir(), `zone-mcp-absent-${randomUUID()}`);
-    try { expect(await readManagedText('config', ['mcp.json'])).toBeUndefined(); }
-    finally {
-      if (previous === undefined) delete process.env.LOCALAPPDATA;
-      else process.env.LOCALAPPDATA = previous;
-    }
+  it('returns a missing read-only catalog without creating protected storage', async () => {
+    expect(await readManagedText('config', ['mcp.json'])).toBeUndefined();
   });
 
   it('writes and reads a bounded file atomically, including replacement', async () => {
@@ -61,8 +69,8 @@ describe('managed files', () => {
 
   it('fails closed when another writer owns the exact file lock', async () => {
     const name = `test-${randomUUID()}.json`;
-    const location = await resolveUserDataLocation();
-    const file = path.join(location.root, 'config', name);
+    if (!testLocation) throw new Error('test location not initialized');
+    const file = path.join(testLocation.root, 'config', name);
     const lock = file + '.lock';
     created.push({ area: 'config', segments: [name] });
     await writeFile(lock, 'held', { flag: 'wx' });
