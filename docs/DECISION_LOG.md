@@ -781,3 +781,16 @@ Persisted tunnel identifiers zone-mcp-local.yaml, zone-mcp-install-manifest.json
 Implementation update (2026-12-07): Windows returned EPERM for the atomic legacy-root rename on the owner environment. The implementation now falls back only on EPERM/EACCES/EBUSY to a Robocopy copy into a new protected RCommander root, reapplies and verifies ACLs on all entries, verifies the complete path/content SHA-256 manifest, and retains the old ZoneMCP root untouched as a rollback backup. No source deletion occurs.
 
 Binding record: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-12-07.md.
+## ZM-022 - Canonical RCommander managed storage root - 2026-12-07
+
+**OWNER APPROVED.** The canonical Managed Data Root is %USERPROFILE%\.RCommander (C:\Users\evgeny\.RCommander on the current Windows profile). %LOCALAPPDATA%\.RCommander is explicitly not selected.
+
+The MCP server configuration is %USERPROFILE%\.RCommander\config\mcp.json. Managed areas are config, components, state, logs, cache, prompts and skills. Prompts and Skills retain their existing catalog/item schemas and are stored inside this root.
+
+Migration source is the active %LOCALAPPDATA%\RCommander root. If it is absent, %LOCALAPPDATA%\ZoneMCP is accepted as a legacy compatibility source. Migration is gated on stopped Host/Tunnel processes, absence of writer locks/runtime state, protected source ACLs and a recognized tree. Prefer atomic rename; on expected Windows sharing/permission failures only, use verified Robocopy copy fallback with full manifest, size, SHA-256 and ACL read-back. Preserve the source on copy fallback. Do not merge, overwrite unknown data or delete rollback backups automatically.
+
+The parent UserProfile ACL must be protected and contain exactly three full-control allow entries: current user, SYSTEM and Builtin Administrators. The .RCommander root and all managed descendants keep the existing strict protected ACL policy.
+
+Release gate: focused/full tests, build, smoke test, real migration, hash/ACL verification, Tunnel Client restart and live ChatGPT App verification must pass before raising the package version to 0.3.0 or publishing.
+
+Binding record: docs/architecture/OWNER_DECISION_RCOMMANDER_STORAGE_ROOT_2026-12-07.md.

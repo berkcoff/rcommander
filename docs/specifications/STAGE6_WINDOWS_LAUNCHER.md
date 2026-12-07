@@ -9,7 +9,7 @@ Provide one supported, version-independent installation and lifecycle entry poin
 ## Approved scope
 
 - Private npm package installation and update; retain `private: true` until publication is separately approved.
-- Canonical per-user root: `%LOCALAPPDATA%\RCommander`.
+- Canonical per-user root: `%USERPROFILE%\.RCommander`.
 - Explicit installation, integrity verification and stable placement of the official Windows Tunnel Client executable.
 - RCommander CLI operations: `start`, `stop`, `restart`, `status`, `doctor`.
 - Preserve configuration, credentials, prompts, skills, logs and other user data across npm package upgrades/reinstalls.
@@ -19,7 +19,7 @@ Provide one supported, version-independent installation and lifecycle entry poin
 
 ## Data layout
 
-The canonical root is `%LOCALAPPDATA%\RCommander\`:
+The canonical root is `%USERPROFILE%\.RCommander\`:
 
 ```text
 RCommander/
@@ -101,7 +101,7 @@ The implemented Tunnel Client subcommands are `rcommander tunnel install`, `rcom
 ## Upgrade and uninstall behavior
 
 - npm package update replaces package-managed code only.
-- Existing `%LOCALAPPDATA%\RCommander` configuration/state and the user's prompts/skills survive updates.
+- Existing `%USERPROFILE%\.RCommander` configuration/state and the user's prompts/skills survive updates.
 - Tunnel Client version changes are explicit, verified and rollback-capable.
 - npm uninstall removes npm package files only. RCommander data deletion is a separate dry-run-first, explicitly confirmed operation. Credential deletion is a separate explicit choice.
 - The per-user launcher script is RCommander-owned and is removed only by the explicit product uninstall flow, with modified-file detection.
@@ -132,7 +132,7 @@ The implemented Tunnel Client subcommands are `rcommander tunnel install`, `rcom
 
 **IMPLEMENTED / LIVE ACCEPTED (2026-12-06).**
 
-- %LOCALAPPDATA%\RCommander initialized; managed config, components, state, logs, cache, prompts and skills directories created and Windows ACLs verified.
+- %USERPROFILE%\.RCommander initialized; managed config, components, state, logs, cache, prompts and skills directories created and Windows ACLs verified.
 - Tunnel Client 0.0.22 is installed at the stable components/tunnel-client/0.0.22/windows-amd64/ path. Official archive SHA-256 and Sigstore provenance were verified. The protected manifest records SHA-256 for tunnel-client.exe and cloudflared.exe; lifecycle commands verify both.
 - Explicit tunnel install/rollback commands are included in the final global npm package. The installer uses GitHub CLI to download the latest official Windows AMD64 release, verify attestations for archive/SBOM/licenses/checksum manifest, verify archive SHA-256 and embedded SPDX, and atomically select a version. The final global CLI install command downloaded and verified v0.0.22 and correctly reported it already installed/current. Install refuses while Tunnel Client is running or another lifecycle operation holds the mutex.
 - Rollback switches current.json to previous.json while retaining version directories. Live rollback was verified with two official provenance-verified versions (0.0.22 → 0.0.21 → 0.0.22).

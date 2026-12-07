@@ -6,7 +6,7 @@
 
 RCommander manages independently configured MCP servers and aggregates their tools into one RCommander connection. Upstreams remain independent processes or remote endpoints. Approved scope:
 
-- one versioned configuration file at %LOCALAPPDATA%\RCommander\config\mcp.json;
+- one versioned configuration file at %USERPROFILE%\.RCommander\config\mcp.json;
 - stdio and Streamable HTTP transports;
 - explicit configure / enable / disable / start / stop / restart / status / refresh / remove operations;
 - namespaced upstream tools exposed by the RCommander Host;

@@ -34,9 +34,9 @@ async function managedRootIsAbsent(): Promise<boolean> {
     try { await lstat(testLocationOverride.root); return false; }
     catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
   }
-  const localAppData = process.env.LOCALAPPDATA;
-  if (!localAppData || !path.win32.isAbsolute(localAppData) || /^\\\\/.test(localAppData) || /^\\\\\?\\/.test(localAppData)) return false;
-  try { await lstat(path.win32.join(localAppData, 'RCommander')); return false; }
+  const userProfile = process.env.USERPROFILE;
+  if (!userProfile || !path.win32.isAbsolute(userProfile) || /^\\\\/.test(userProfile) || /^\\\\\?\\/.test(userProfile)) return false;
+  try { await lstat(path.win32.join(userProfile, '.RCommander')); return false; }
   catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
 }
 

@@ -232,7 +232,7 @@ This section covers first-time detection/acquisition and integrity verification,
 Proposed Windows root:
 
 ```text
-%LOCALAPPDATA%\\RCommander\\
+%USERPROFILE%\\.RCommander\\
   config\\
     config.json
   state\\
@@ -347,7 +347,7 @@ The current task defines only the initial installation/setup model and read-only
 CLI-0, CLI-1, CLI-2 and CLI-3 are now implemented locally in the development checkout; this does not change the remaining Host, identity, Tunnel or product distribution gates.
 
 - Available local commands: `--help`, `--version`, `version`, `doctor`, `status`, `storage init`, `storage status` and interactive `setup`.
-- `storage init` explicitly initializes the protected `%LOCALAPPDATA%\RCommander` directory and strict setup journal v1. `storage status` and `doctor` inspect without creating or changing user state.
+- `storage init` explicitly initializes the protected `%USERPROFILE%\.RCommander` directory and strict setup journal v1. `storage status` and `doctor` inspect without creating or changing user state.
 - Windows Known Folder resolution, user SID discovery, parent ACL validation, exact protected DACL application/read-back, reparse-point rejection, bounded strict journal validation and atomic replacement are implemented and covered by Windows integration tests (55/55 repository tests pass).
 - Historical initial CLI-3 implementation created a separate `setup-preferences.json` containing requested capability categories. That implementation has been superseded: current CLI-3 setup creates only a strict deny-by-default `security-config.json`; the local category picker and preferences file have been removed to comply with the owner-approved ChatGPT-only capability-settings boundary. No secret store, audit relocation, update/migration, Host, activation, OAuth, Tunnel or Apps UI implementation is included.
 - The package remains private and has not been published. Component updates and configuration migrations remain deferred until a working prototype exists.

@@ -15,7 +15,7 @@ $windowsPowerShellModulePaths = @(
     (Join-Path $env:windir 'System32\WindowsPowerShell\v1.0\Modules')
 ) | Where-Object { Test-Path -LiteralPath $_ }
 $env:PSModulePath = $windowsPowerShellModulePaths -join ';'
-$root = Join-Path $env:LOCALAPPDATA 'RCommander'
+$root = Join-Path $env:USERPROFILE '.RCommander'
 $stateDirectory = Join-Path $root 'state'
 $logDirectory = Join-Path $root 'logs'
 $cacheDirectory = Join-Path $root 'cache'

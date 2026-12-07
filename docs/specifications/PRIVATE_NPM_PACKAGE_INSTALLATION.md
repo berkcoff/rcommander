@@ -48,7 +48,7 @@ Package update/reinstall must preserve all data outside the npm package director
 
 All persistent RCommander-owned settings and data are stored under:
 
-`%LOCALAPPDATA%\RCommander\`
+`%USERPROFILE%\.RCommander\`
 
 This includes `config\`, `components\`, `prompts\`, `skills\`, `state\`, `logs\` and `cache\`. The active Tunnel Client executable must not live in a dated `%TEMP%` extraction folder. Windows Credential Manager remains the secret store; configuration contains references only.
 
@@ -64,7 +64,7 @@ This is a user-level PowerShell launcher script (`.ps1`), not a Windows `.lnk` s
 
 Updates may regenerate the script only when it is still the known RCommander-managed version. If the user modified it, preserve the modified file and report the conflict rather than silently overwriting it. Ordinary npm uninstall/update must not remove it. Only explicit RCommander product uninstall may remove it, after ownership/content revalidation.
 
-The script is not a second configuration location; all settings remain under `%LOCALAPPDATA%\RCommander`.
+The script is not a second configuration location; all settings remain under `%USERPROFILE%\.RCommander`.
 
 ## Tunnel Client installation
 
@@ -105,6 +105,6 @@ Use npm itself for RCommander package installation and update operations. `npm p
 
 ## RCommander migration from the previous package identity
 
-For an existing ZoneMCP installation, first stop the old Tunnel Client with zone-mcp stop while the old package is still installed. Install the private rcommander package, then run rcommander storage init. Initialization validates the source ACLs and managed layout and confirms that runtime state and writer locks are absent. It first attempts an atomic same-volume rename from %LOCALAPPDATA%\ZoneMCP to %LOCALAPPDATA%\RCommander. If Windows blocks that rename with a sharing or permission error, RCommander copies the validated tree with Robocopy into a newly protected root, reapplies the strict per-user ACLs, verifies the complete directory/file manifest and every file's SHA-256, and leaves the legacy root untouched as a rollback backup. An existing destination or any failed safety/content/ACL check blocks migration; no merge, overwrite or source deletion occurs.
+For an existing RCommander installation, stop the active Tunnel Client and Host before migration. Install the updated rcommander package, then run rcommander storage init. The active data source is %LOCALAPPDATA%\RCommander and the canonical destination is %USERPROFILE%\.RCommander. If the active source is absent, %LOCALAPPDATA%\ZoneMCP remains a backward-compatibility source. Initialization validates source ACLs and managed layout and confirms that runtime state and writer locks are absent. It first attempts an atomic same-volume rename. If Windows blocks that rename with an expected sharing or permission error, RCommander copies the validated tree with Robocopy into a newly protected root, reapplies strict per-user ACLs, verifies the complete directory/file manifest and every file SHA-256, and leaves the source untouched as a rollback backup. An existing destination or any failed safety/content/ACL check blocks migration; no merge, overwrite or source deletion occurs.
 
 The persisted Tunnel Client profile filename zone-mcp-local.yaml, install manifest filename zone-mcp-install-manifest.json and Credential Manager target ZoneMCP-OpenAI-Tunnel-RuntimeKey are intentionally retained as compatibility identifiers. The profile validator updates only the old global npm package entrypoint from node_modules/zone-mcp to node_modules/rcommander, preserving the profile's credential reference and ACL.

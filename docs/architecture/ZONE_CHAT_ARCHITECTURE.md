@@ -138,7 +138,7 @@ Unsupported capabilities must be reported explicitly rather than simulated as if
 
 The canonical transcript is owned by Zone Chat and stored locally under the existing RCommander per-user data root, provisionally:
 
-`%LOCALAPPDATA%\RCommander\conversations\`
+`%USERPROFILE%\.RCommander\conversations\`
 
 This is a proposed location, not an implemented directory or finalized storage schema.
 

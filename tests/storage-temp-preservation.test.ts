@@ -24,7 +24,7 @@ const roots: string[] = [];
 async function fixture(): Promise<UserDataLocation> {
   const localAppData = await mkdtemp(path.join(tmpdir(), 'rcommander-temp-preserve-'));
   roots.push(localAppData);
-  return { root: path.join(localAppData, 'RCommander'), localAppData, userSid: 'S-1-5-21-1-2-3-1001' };
+  return { root: path.join(localAppData, '.RCommander'), localAppData, userSid: 'S-1-5-21-1-2-3-1001' };
 }
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
 

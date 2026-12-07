@@ -241,14 +241,19 @@ export async function inspectUserStorageAt(location: UserDataLocation): Promise<
     try { rootInfo = await lstat(location.root); }
     catch (error) {
       if (isMissing(error)) {
-        const legacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
-        try {
-          const legacyInfo = await lstat(legacyRoot);
-          if (legacyInfo.isDirectory() && !legacyInfo.isSymbolicLink()) {
-            return { state: 'NOT_CONFIGURED', root: location.root, detail: 'Legacy ZoneMCP data was found. Stop the old Tunnel Client, then run rcommander storage init to migrate it.' };
+        const legacyRoots = [
+          path.win32.join(location.localAppData, 'RCommander'),
+          path.win32.join(location.localAppData, 'ZoneMCP')
+        ];
+        for (const legacyRoot of legacyRoots) {
+          try {
+            const legacyInfo = await lstat(legacyRoot);
+            if (legacyInfo.isDirectory() && !legacyInfo.isSymbolicLink()) {
+              return { state: 'NOT_CONFIGURED', root: location.root, detail: 'Legacy RCommander data was found. Stop the Tunnel Client, then run rcommander storage init to migrate it.' };
+            }
+          } catch (legacyError) {
+            if (!isMissing(legacyError)) throw legacyError;
           }
-        } catch (legacyError) {
-          if (!isMissing(legacyError)) throw legacyError;
         }
         return { state: 'NOT_CONFIGURED', root: location.root, detail: 'The per-user RCommander directory has not been initialized.' };
       }
@@ -340,7 +345,10 @@ async function copyLegacyUserDataRoot(legacyRoot: string, location: UserDataLoca
 }
 
 async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<boolean> {
-  const legacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
+  const activeLegacyRoot = path.win32.join(location.localAppData, 'RCommander');
+  const previousLegacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
+  let legacyRoot = activeLegacyRoot;
+  try { await lstat(legacyRoot); } catch (error) { if (!isMissing(error)) throw error; legacyRoot = previousLegacyRoot; }
   if (path.win32.normalize(legacyRoot).toLowerCase() === path.win32.normalize(location.root).toLowerCase()) return false;
   try {
     const current = await lstat(location.root);
@@ -349,15 +357,15 @@ async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<bo
   } catch (error) { if (!isMissing(error)) throw error; }
   let legacyInfo;
   try { legacyInfo = await lstat(legacyRoot); }
-  catch (error) { if (isMissing(error)) return false; throw new StorageError('STORAGE_LEGACY_ROOT_UNAVAILABLE', 'The previous ZoneMCP data root could not be inspected.'); }
-  if (!legacyInfo.isDirectory() || legacyInfo.isSymbolicLink()) throw new StorageError('STORAGE_LEGACY_ROOT_UNSAFE', 'The previous ZoneMCP data root is not a regular directory; it was preserved.');
+  catch (error) { if (isMissing(error)) return false; throw new StorageError('STORAGE_LEGACY_ROOT_UNAVAILABLE', 'The previous RCommander data root could not be inspected.'); }
+  if (!legacyInfo.isDirectory() || legacyInfo.isSymbolicLink()) throw new StorageError('STORAGE_LEGACY_ROOT_UNSAFE', 'The previous RCommander data root is not a regular directory; it was preserved.');
   await assertNoReparsePoints(legacyRoot);
   await verifyAcl(legacyRoot, 'directory', location.userSid);
   const entries = await readdir(legacyRoot);
   const blocked = entries.filter((entry) => KNOWN_LOCKS.has(entry) || entry === 'host-rendezvous.json' || entry === 'host-stop.request');
-  if (blocked.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_BUSY', 'The previous ZoneMCP data root contains active Host or writer state. Stop RCommander and retry migration; no files were moved.');
+  if (blocked.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_BUSY', 'The previous RCommander data root contains active Host or writer state. Stop RCommander and retry migration; no files were moved.');
   const unknown = entries.filter((entry) => !KNOWN_FILES.has(entry) && !KNOWN_DIRECTORIES.has(entry));
-  if (unknown.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_UNRECOGNIZED', 'The previous ZoneMCP data root contains unrecognized entries; it was preserved for manual review.');
+  if (unknown.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_UNRECOGNIZED', 'The previous RCommander data root contains unrecognized entries; it was preserved for manual review.');
   for (const fileName of ['tunnel-client.json', 'tunnel-client.pid']) {
     try {
       await lstat(path.win32.join(legacyRoot, 'state', fileName));
@@ -375,20 +383,34 @@ async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<bo
     directories.push({ path: directory, kind: 'directory' });
   }
   await verifyAcls(directories, location.userSid);
+  const sourceTree = await collectLegacyTree(legacyRoot);
   try {
     await renameLegacyRoot(legacyRoot, location.root);
+    try {
+      const destinationTree = await collectLegacyTree(location.root);
+      if (JSON.stringify(sourceTree.manifest) !== JSON.stringify(destinationTree.manifest)) {
+        throw new StorageError('STORAGE_LEGACY_COPY_VERIFY_FAILED', 'The atomically moved RCommander data tree does not match its pre-move SHA-256 manifest.');
+      }
+    } catch (verificationError) {
+      try { await renameLegacyRoot(location.root, legacyRoot); }
+      catch {
+        throw new StorageError('STORAGE_LEGACY_ROLLBACK_FAILED', 'The post-rename content verification failed and automatic rollback was blocked. Both paths must be inspected manually; no data was intentionally deleted.');
+      }
+      throw verificationError;
+    }
     return true;
   } catch (error) {
+    if (error instanceof StorageError) throw error;
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== 'EPERM' && code !== 'EACCES' && code !== 'EBUSY') {
-      throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', 'The previous ZoneMCP data root could not be moved atomically; all original data was preserved.');
+      throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', 'The previous RCommander data root could not be moved atomically; all original data was preserved.');
     }
     try {
       await copyLegacyUserDataRoot(legacyRoot, location);
       return true;
     } catch (copyError) {
       const detail = copyError instanceof Error ? copyError.message : 'Unknown copy verification failure.';
-      throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', `Atomic rename was blocked and the verified copy fallback failed: ${detail} The original ZoneMCP data remains intact at ${legacyRoot}.`);
+      throw new StorageError('STORAGE_LEGACY_MIGRATION_FAILED', `Atomic rename was blocked and the verified copy fallback failed: ${detail} The original RCommander data remains intact at ${legacyRoot}.`);
     }
   }
 }

@@ -8,7 +8,7 @@ Provide one global, user-scoped catalog of reusable prompts and Skills for RComm
 
 ## Data layout
 
-Canonical root: %LOCALAPPDATA%\RCommander
+Canonical root: %USERPROFILE%\.RCommander
 
 - prompts/catalog.json — versioned metadata index.
 - prompts/items/<id>.json — prompt metadata and Markdown body.
@@ -76,7 +76,7 @@ Cursor configuration import/export is explicitly excluded. No Cursor settings or
 
 ## Security and integrity
 
-- All persistent data remains under the protected %LOCALAPPDATA%\RCommander root.
+- All persistent data remains under the protected %USERPROFILE%\.RCommander root.
 - Managed paths are validated and checked for reparse points; file ACLs are verified against the current Windows user SID.
 - File sizes and catalog counts are bounded; malformed catalogs and malformed SKILL.md frontmatter fail closed.
 - Writes are atomic and file-lock protected; content is not logged.

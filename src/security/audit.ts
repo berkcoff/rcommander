@@ -490,7 +490,7 @@ export class FileAuditWriter implements AuditWriter {
   private readonly clock: () => Date;
   private readonly maxSegmentBytes: number;
 
-  // An explicit path and test options are test seams. Production uses protected LocalAppData and fixed limits.
+  // An explicit path and test options are test seams. Production uses the protected per-user RCommander root and fixed limits.
   constructor(private readonly testFilePath?: string, options: FileAuditWriterTestOptions = {}) {
     this.clock = options.clock ?? (() => new Date());
     this.maxSegmentBytes = options.maxSegmentBytes ?? AUDIT_SEGMENT_MAX_BYTES;

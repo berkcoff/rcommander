@@ -667,7 +667,7 @@ export class McpServerManager {
         state
       });
     }
-    return { configPath: '%LOCALAPPDATA%\\RCommander\\config\\mcp.json', servers };
+    return { configPath: '%USERPROFILE%\\.RCommander\\config\\mcp.json', servers };
   }
 
   async shutdown(): Promise<void> {

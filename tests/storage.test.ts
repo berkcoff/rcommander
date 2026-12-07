@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -11,7 +11,7 @@ async function createLocation(): Promise<UserDataLocation> {
   const identity = await resolveUserDataLocation();
   const parent = await mkdtemp(path.join(tmpdir(), 'rcommander-storage-test-'));
   temporaryRoots.push(parent);
-  return { root: path.join(parent, 'RCommander'), localAppData: parent, userSid: identity.userSid };
+  return { root: path.join(parent, '.RCommander'), localAppData: parent, userSid: identity.userSid };
 }
 afterEach(async () => {
   setLegacyRootRenameForTests(undefined);
@@ -36,6 +36,11 @@ describe('setup journal schema', () => {
 });
 
 describe.runIf(process.platform === 'win32')('protected Windows storage integration', () => {
+  it('resolves the canonical root beneath the Windows UserProfile known folder', async () => {
+    const location = await resolveUserDataLocation();
+    expect(location.root).toBe(path.win32.join(location.userProfile!, '.RCommander'));
+  });
+
   it('rejects a symlink/junction anywhere in a local path', async () => {
     const parent = await mkdtemp(path.join(tmpdir(), 'rcommander-reparse-test-'));
     temporaryRoots.push(parent);
@@ -67,9 +72,9 @@ describe.runIf(process.platform === 'win32')('protected Windows storage integrat
     expect(second.journal.installationId).toBe(first.journal.installationId);
   }, 60000);
 
-  it('atomically migrates the legacy ZoneMCP root and preserves its journal and user configuration', async () => {
+  it('atomically migrates the previous LocalAppData RCommander root and preserves its journal and user configuration', async () => {
     const location = await createLocation();
-    const legacyLocation = { ...location, root: path.join(location.localAppData, 'ZoneMCP') };
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'RCommander') };
     const initial = await initializeUserStorageAt(legacyLocation);
     const config = JSON.stringify({ mcpServers: { serena: { cwd: 'C:\\Users\\evgeny\\rcommander' } } });
     await writeFile(path.join(legacyLocation.root, 'config', 'mcp.json'), config, 'utf8');
@@ -81,9 +86,19 @@ describe.runIf(process.platform === 'win32')('protected Windows storage integrat
     await expect(readFile(path.join(legacyLocation.root, 'setup-journal.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
   }, 30000);
 
-  it('uses a verified copy fallback when Windows blocks the legacy-root rename and retains the source backup', async () => {
+  it('falls back to the previous ZoneMCP root when the active LocalAppData root is absent', async () => {
     const location = await createLocation();
     const legacyLocation = { ...location, root: path.join(location.localAppData, 'ZoneMCP') };
+    await initializeUserStorageAt(legacyLocation);
+    const config = JSON.stringify({ mcpServers: { playwright: { enabled: true } } });
+    await writeFile(path.join(legacyLocation.root, 'config', 'mcp.json'), config, 'utf8');
+    await initializeUserStorageAt(location);
+    expect(await readFile(path.join(location.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
+  }, 30000);
+
+  it('uses a verified copy fallback when Windows blocks the LocalAppData migration rename and retains the source backup', async () => {
+    const location = await createLocation();
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'RCommander') };
     const initial = await initializeUserStorageAt(legacyLocation);
     const config = JSON.stringify({ mcpServers: { serena: { cwd: 'C:\\Users\\evgeny\\rcommander' } } });
     await writeFile(path.join(legacyLocation.root, 'config', 'mcp.json'), config, 'utf8');
@@ -104,9 +119,22 @@ describe.runIf(process.platform === 'win32')('protected Windows storage integrat
     expect(await readFile(path.join(legacyLocation.root, 'setup-journal.json'), 'utf8')).toContain(initial.journal.installationId);
   }, 60000);
 
-  it('refuses legacy-root migration while Tunnel Client state exists and preserves the source', async () => {
+  it('can roll migrated data back to the previous LocalAppData root without content loss', async () => {
     const location = await createLocation();
-    const legacyLocation = { ...location, root: path.join(location.localAppData, 'ZoneMCP') };
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'RCommander') };
+    await initializeUserStorageAt(legacyLocation);
+    const config = JSON.stringify({ mcpServers: { context7: { enabled: true } } });
+    await writeFile(path.join(legacyLocation.root, 'config', 'mcp.json'), config, 'utf8');
+    await initializeUserStorageAt(location);
+    expect(await readFile(path.join(location.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
+    await rename(location.root, legacyLocation.root);
+    expect(await readFile(path.join(legacyLocation.root, 'config', 'mcp.json'), 'utf8')).toBe(config);
+    await expect(readFile(path.join(location.root, 'setup-journal.json'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+  }, 30000);
+
+  it('refuses migration while Tunnel Client state exists and preserves the source', async () => {
+    const location = await createLocation();
+    const legacyLocation = { ...location, root: path.join(location.localAppData, 'RCommander') };
     const initial = await initializeUserStorageAt(legacyLocation);
     const pidPath = path.join(legacyLocation.root, 'state', 'tunnel-client.pid');
     await writeFile(pidPath, '12345', 'utf8');

@@ -4,13 +4,13 @@
 
 - Product/service identity: RCommander / rcommander@0.2.0; global CLI: rcommander.
 - GitHub repository: berkcoff/rcommander; local checkout: C:\Users\evgeny\rcommander.
-- Managed user-data root: %LOCALAPPDATA%\RCommander; MCP configuration: %LOCALAPPDATA%\RCommander\config\mcp.json.
-- Managed Tunnel Client profile: %LOCALAPPDATA%\RCommander\config\tunnel-client\zone-mcp-local.yaml. The profile filename is a retained compatibility identifier, not the product brand.
+- Managed user-data root: %USERPROFILE%\.RCommander; MCP configuration: %USERPROFILE%\.RCommander\config\mcp.json.
+- Managed Tunnel Client profile: %USERPROFILE%\.RCommander\config\tunnel-client\zone-mcp-local.yaml. The profile filename is a retained compatibility identifier, not the product brand.
 - User launcher: %USERPROFILE%\RCommander\Start-RCommander.ps1.
 - Official Tunnel Client 0.0.22 is installed under the managed RCommander components directory. rcommander tunnel doctor passed and rcommander tunnel status reported RUNNING; local health listener: 127.0.0.1:8080.
 - Windows Credential Manager target ZoneMCP-OpenAI-Tunnel-RuntimeKey is retained as a compatibility identifier. Never read or expose its secret value in diagnostics or documentation.
 - The former %LOCALAPPDATA%\ZoneMCP root remains untouched as a rollback backup after verified copy migration. Do not delete it until the owner explicitly authorizes cleanup.
-- The live ChatGPT connection returns service=rcommander, version=0.2.0. Its ChatGPT-side App label may still show mcpzone; refresh/recreate that connection in ChatGPT's UI to update the visible label. The local service identity is already RCommander.
+- The live ChatGPT connection returns service=rcommander, version=0.2.0. The user confirmed that the ChatGPT App is displayed as RCommander.
 - Existing MCP server entries were preserved in the migrated configuration; current registry contains context7, playwright, sequential-thinking and serena.
 
 

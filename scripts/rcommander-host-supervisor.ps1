@@ -58,10 +58,10 @@ function Verify-Root {
     if($InstallationId -notmatch '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' -or $UserSid -notmatch '^S-1-5-21-(?:\d+-){3}\d+$') { throw 'Installation or owner identity format is invalid.' }
     if([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $UserSid) { throw 'Windows owner SID changed between CLI and supervisor.' }
     if(-not [IO.Path]::IsPathRooted($Root) -or $Root.StartsWith('\\') -or $Root.StartsWith('\\?\')) { throw 'User data root is not a supported local path.' }
-    $local=[Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
-    $expected=[IO.Path]::GetFullPath((Join-Path $local 'RCommander')).TrimEnd('\')
+    $profile=[Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+    $expected=[IO.Path]::GetFullPath((Join-Path $profile '.RCommander')).TrimEnd('\')
     $actual=[IO.Path]::GetFullPath($Root).TrimEnd('\')
-    if(-not [string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)) { throw 'User data root does not match the current Windows Local AppData RCommander directory.' }
+    if(-not [string]::Equals($actual,$expected,[StringComparison]::OrdinalIgnoreCase)) { throw 'User data root does not match the protected per-user RCommander directory.' }
     if(-not (Test-Path -LiteralPath $Root -PathType Container)) { throw 'Protected user storage is not initialized.' }
     $pathRoot=[IO.Path]::GetPathRoot($actual)
     $current=$pathRoot

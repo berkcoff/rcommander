@@ -11,7 +11,7 @@ $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicat
 $profile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
 $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
 if ([string]::IsNullOrWhiteSpace($local) -or [string]::IsNullOrWhiteSpace($profile) -or [string]::IsNullOrWhiteSpace($sid)) { throw 'Known folder or user SID unavailable' }
-$acl = [System.IO.Directory]::GetAccessControl($local)
+$acl = [System.IO.Directory]::GetAccessControl($profile)
 $ownerSid = $acl.Owner
 try { $ownerSid = ([System.Security.Principal.NTAccount]::new($acl.Owner)).Translate([System.Security.Principal.SecurityIdentifier]).Value } catch { }
 $expected = @($sid, 'S-1-5-18', 'S-1-5-32-544')
@@ -22,10 +22,11 @@ $aces = @($acl.Access | ForEach-Object {
     sid = $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
     rights = [int]$_.FileSystemRights
     allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    inheritance = [int]$_.InheritanceFlags
     propagation = [int]$_.PropagationFlags
   }
 })
-$valid = $ownerSid -eq $sid
+$valid = $acl.AreAccessRulesProtected -and ($expected -contains $ownerSid) -and $aces.Count -eq 3 -and @($aces | Where-Object { $_.sid -notin $expected -or -not $_.allow -or $_.rights -ne $full -or $_.inheritance -ne 3 -or $_.propagation -ne 0 }).Count -eq 0
 foreach ($principal in $expected) {
   if (@($aces | Where-Object { $_.sid -eq $principal -and $_.allow -and $_.rights -eq $full }).Count -lt 1) { $valid = $false }
 }
@@ -113,10 +114,11 @@ $aces = @($acl.Access | ForEach-Object {
     sid = $_.IdentityReference.Translate([System.Security.Principal.SecurityIdentifier]).Value
     rights = [int]$_.FileSystemRights
     allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
+    inheritance = [int]$_.InheritanceFlags
     propagation = [int]$_.PropagationFlags
   }
 })
-$valid = $ownerSid -eq $userSid
+$valid = $acl.AreAccessRulesProtected -and ($expected -contains $ownerSid) -and $aces.Count -eq 3 -and @($aces | Where-Object { $_.sid -notin $expected -or -not $_.allow -or $_.rights -ne $full -or $_.inheritance -ne 3 -or $_.propagation -ne 0 }).Count -eq 0
 foreach ($sid in $expected) {
   if (@($aces | Where-Object { $_.sid -eq $sid -and $_.allow -and $_.rights -eq $full }).Count -lt 1) { $valid = $false }
 }
@@ -171,7 +173,7 @@ foreach ($item in $targets) {
       allow = $_.AccessControlType -eq [System.Security.AccessControl.AccessControlType]::Allow
       inherited = $_.IsInherited
       inheritance = [int]$_.InheritanceFlags
-      propagation = [int]$_.PropagationFlags
+    propagation = [int]$_.PropagationFlags
     }
   })
   $valid = $acl.AreAccessRulesProtected -and $ownerSid -eq $userSid -and $aces.Count -eq 3
@@ -271,7 +273,7 @@ export async function resolveUserDataLocation(): Promise<UserDataLocation> {
   if (path.win32.normalize(canonical).toLowerCase() !== localAppData.toLowerCase()) {
     throw new StorageError('STORAGE_PATH_REDIRECTED', 'Local AppData resolves through a redirected or non-canonical path.');
   }
-  if (value.parentAclValid !== true) throw new StorageError('STORAGE_PARENT_ACL_UNSAFE', 'Windows Local AppData permissions allow an untrusted principal to modify the parent directory.');
+  if (value.parentAclValid !== true) throw new StorageError('STORAGE_PARENT_ACL_UNSAFE', 'Windows user-profile permissions do not satisfy the protected parent-directory ACL policy.');
   const userProfile = path.win32.normalize(value.profile);
   if (!path.win32.isAbsolute(userProfile) || /^\\\\/.test(userProfile) || /^\\\\\?\\/.test(userProfile)) {
     throw new StorageError('STORAGE_PATH_INVALID', 'The user profile must resolve to a local drive path.');
@@ -281,7 +283,7 @@ export async function resolveUserDataLocation(): Promise<UserDataLocation> {
   if (path.win32.normalize(canonicalProfile).toLowerCase() !== userProfile.toLowerCase()) {
     throw new StorageError('STORAGE_PATH_REDIRECTED', 'The user profile resolves through a redirected or non-canonical path.');
   }
-  const root = path.win32.join(localAppData, 'RCommander');
+  const root = path.win32.join(userProfile, '.RCommander');
   return { root, localAppData, userSid: value.sid, userProfile };
 }
 
@@ -294,7 +296,7 @@ export async function verifyParentAcl(targetPath: string, userSid: string): Prom
   let result: { valid?: unknown };
   try { result = JSON.parse(output) as { valid?: unknown }; }
   catch { throw new StorageError('STORAGE_PARENT_ACL_INVALID', 'Windows Local AppData ACL verification returned an invalid result.'); }
-  if (result.valid !== true) throw new StorageError('STORAGE_PARENT_ACL_UNSAFE', 'Windows Local AppData permissions allow an untrusted principal to modify the parent directory.');
+  if (result.valid !== true) throw new StorageError('STORAGE_PARENT_ACL_UNSAFE', 'Windows user-profile permissions do not satisfy the protected parent-directory ACL policy.');
 }
 export async function applyAndVerifyAcl(targetPath: string, kind: 'directory' | 'file', userSid: string): Promise<void> {
   await assertNoReparsePoints(targetPath);

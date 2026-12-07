@@ -86,7 +86,7 @@ export async function verifyManagedLauncherContent(filePath: string): Promise<vo
 
 const windowsPlatform: UninstallPlatform = {
   async verifyRoot(location) {
-    const expected = path.win32.join(location.localAppData, 'RCommander');
+    const expected = path.win32.join(location.userProfile ?? '', '.RCommander');
     if (path.win32.normalize(location.root).toLowerCase() !== path.win32.normalize(expected).toLowerCase()) {
       throw new StorageError('UNINSTALL_ROOT_MISMATCH', 'The product data root does not match the canonical RCommander location.');
     }

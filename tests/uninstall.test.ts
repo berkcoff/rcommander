@@ -9,7 +9,7 @@ const roots: string[] = [];
 async function fixture(): Promise<{ location: UserDataLocation; platform: UninstallPlatform }> {
   const localAppData = await mkdtemp(path.join(os.tmpdir(), 'rcommander-uninstall-'));
   roots.push(localAppData);
-  const root = path.join(localAppData, 'RCommander');
+  const root = path.join(localAppData, '.RCommander');
   await mkdir(root);
   const location: UserDataLocation = { root, localAppData, userSid: 'S-1-5-21-1-2-3-1001', userProfile: localAppData };
   let credential = true;

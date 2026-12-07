@@ -13,7 +13,7 @@ let testLocation: Awaited<ReturnType<typeof resolveUserDataLocation>> | undefine
 beforeAll(async () => {
   const actual = await resolveUserDataLocation();
   isolatedLocalAppData = await mkdtemp(path.join(tmpdir(), 'rcommander-managed-'));
-  testLocation = { ...actual, localAppData: isolatedLocalAppData, root: path.join(isolatedLocalAppData, 'RCommander') };
+  testLocation = { ...actual, localAppData: isolatedLocalAppData, root: path.join(isolatedLocalAppData, '.RCommander') };
   setManagedUserDataLocationForTests(testLocation);
 });
 
