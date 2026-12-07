@@ -1,6 +1,6 @@
 # Global Prompts & Skills
 
-**Status:** LOCAL IMPLEMENTATION AND FULL REGRESSION ACCEPTED. Create/read/update/enable/disable/delete and context rendering for all four adapters were verified. Full local check passed (182 tests passed / 6 skipped), npm audit reported 0 vulnerabilities, and the 83-tool MCP SDK smoke passed. Refreshed live Secure MCP Tunnel registry acceptance remains pending.
+**Status:** LOCAL IMPLEMENTATION AND FULL REGRESSION ACCEPTED. Create/read/update/enable/disable/delete and context rendering for all four adapters were verified. Full local check passed (183 tests passed / 6 skipped), npm audit reported 0 vulnerabilities, and the 83-tool MCP SDK smoke passed. Refreshed live Secure MCP Tunnel registry acceptance remains pending.
 
 ## Goal
 

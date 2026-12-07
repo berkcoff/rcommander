@@ -1,6 +1,6 @@
 # MCP Server Manager
 
-**Status:** LOCAL IMPLEMENTATION AND FULL REGRESSION ACCEPTED. Sequential Thinking, Context7 and Serena passed actual local MCP proxy discovery/invocation/stop checks. stdio and Streamable HTTP fixture tests pass; HTTP connections pin the validated DNS address set to prevent DNS-rebinding between validation and connection. The full local check passed (182 tests passed / 6 skipped), and the 83-tool MCP SDK smoke passed. Refreshed Secure MCP Tunnel registry acceptance remains pending. Third-party packages are not installed automatically.
+**Status:** LOCAL IMPLEMENTATION AND FULL REGRESSION ACCEPTED. Sequential Thinking, Context7 and Serena passed actual local MCP proxy discovery/invocation/stop checks. stdio and Streamable HTTP fixture tests pass; HTTP connections pin the validated DNS address set to prevent DNS-rebinding between validation and connection. Protected storage uses a read-only missing-root fast path, one-process known-folder/parent-ACL validation, batched ACL application and verification, and bounded atomic writes. The full local check passed (183 tests passed / 6 skipped), and the 83-tool MCP SDK smoke passed. Refreshed Secure MCP Tunnel registry acceptance remains pending. Third-party packages are not installed automatically.
 
 ## Purpose and approved scope
 
@@ -68,6 +68,8 @@ Third-party MCP servers are executable code, not sandboxed plugins. They run und
 - No implicit package install, update, auto-start, service, scheduled task or startup persistence.
 - No local per-call Allow/Deny prompt; plugin capability settings remain in ChatGPT.
 - Exact process identity, bounded I/O/time, strict schemas, protected data storage, secret references and fail-closed behavior are required.
+- A missing read-only catalog returns empty without creating protected storage. The first write resolves the canonical Windows known folder, validates parent ACLs, batch-applies/verifies root and managed-directory ACLs, and atomically writes lock/temp files with ACL verification before and after commit.
+- Windows ACL PowerShell calls are bounded at 60 seconds; manager operations and matching SDK smoke-client requests are bounded at 90 seconds.
 - Do not expose secret values in configuration, tool schemas, status, logs or process details.
 - Cursor configuration import/export is explicitly excluded.
 
@@ -87,7 +89,7 @@ Actual local integration acceptance (2026-12-06): all three installed servers we
 4. Aggregated tools are namespaced, discoverable and invokable through the MCP protocol.
 5. A broken or disabled upstream does not make native Zone MCP tools unavailable.
 6. Sequential Thinking, Serena and Context7 pass local live discovery and representative namespaced tool invocation; refreshed ChatGPT Secure MCP Tunnel calls remain pending.
-7. Typecheck, build, full regression (182 passed / 6 skipped), npm audit (0 vulnerabilities) and 83-tool MCP SDK smoke pass locally; refreshed live Secure MCP Tunnel acceptance remains pending.
+7. Typecheck, build, full regression (183 passed / 6 skipped), npm audit (0 vulnerabilities) and 83-tool MCP SDK smoke pass locally; refreshed live Secure MCP Tunnel acceptance remains pending.
 
 ## Explicit non-goals
 
