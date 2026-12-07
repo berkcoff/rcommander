@@ -63,7 +63,6 @@ function renderLegacyLauncher() {
     '}',
     '& $cli.Source start @Arguments',
     'exit $LASTEXITCODE',
-    '',
     ''
   ].join('\r\n');
 }

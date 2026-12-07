@@ -103,7 +103,6 @@ describe('per-user PowerShell launcher installation', () => {
       '}',
       '& $cli.Source start @Arguments',
       'exit $LASTEXITCODE',
-      '',
       ''
     ].join('\r\n');
     try {
