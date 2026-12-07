@@ -120,20 +120,145 @@ Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no produ
 
 ## MCP tool surface
 
-The current Host registers 83 native tools before any dynamically aggregated upstream tools:
+The live native Zone MCP registry currently exposes **83 native tools**. The inventory below is generated from the registered tool descriptions; exact argument types, limits and validation schemas are exposed by the MCP connection and maintained in the detailed specifications.
 
-- System diagnostics and health.
-- Filesystem listing, search, read, write, stat, move, delete and hashing.
-- Bounded PowerShell command execution.
-- Process listing, details, start, wait and termination.
-- Windows CPU, memory, storage, network, service, environment and system-resource inspection/control.
-- Git status, diff, log, branch operations, explicit staging/unstaging, commits and project script workflows.
-- npm and Chocolatey package/module discovery and guarded package operations.
-- Desktop monitor/window inspection, screenshots, foreground focus, bounded window control, mouse and keyboard actions.
-- MCP Server Manager: mcp.json, stdio and Streamable HTTP upstream configuration/lifecycle, tool discovery and namespaced tool aggregation.
-- Global Prompts & Skills: protected prompt/Skill catalogs, Markdown and SKILL.md, metadata, enable/disable, CRUD and AI-client formatting adapters for OpenAI Responses, Anthropic Messages, Google Gemini and generic MCP.
+### System and filesystem
 
-The authoritative tool schemas and safety contracts are maintained in `docs/specifications/MCP_TOOL_CATALOG.md` and the linked stage specifications.
+| Tool | Description |
+|---|---|
+| `system_info` | Return non-sensitive Zone MCP bootstrap status. No operating-system access is performed. |
+| `fs_list` | List one local directory accessible to the Zone MCP Windows process account. Read-only metadata; no file contents are returned. |
+| `fs_search` | Search directory and file names within a local directory accessible to the Zone MCP Windows process account. Literal case-insensitive substring only; no content search, glob or regex. |
+| `powershell_execute` | Execute a PowerShell script as the Windows account running Zone MCP. Full capabilities are bounded by that account and Windows security. Returns exit code and bounded stdout/stderr. |
+| `fs_read` | Read a bounded UTF-8 text file (maximum 256 KiB); binary/invalid UTF-8 is rejected. |
+| `fs_write` | Create or overwrite a UTF-8 text file (maximum 256 KiB). Existing files are not overwritten unless overwrite=true. |
+| `fs_stat` | Return basic metadata for one local file or directory; does not expose contents or ACL descriptors. |
+| `fs_move` | Move or rename one local file/directory. Destination must not already exist. |
+| `fs_delete` | Delete one exact local file/directory. Non-empty directories require recursive=true. |
+| `fs_hash` | Calculate a streaming SHA-256 digest for one file (maximum 64 MiB); never returns file contents. |
+
+### Process management
+
+| Tool | Description |
+|---|---|
+| `process_list` | List up to 200 Windows processes. Returns PID, parent PID, name, executable path and creation-time identity; command lines are intentionally omitted. |
+| `process_details` | Inspect one exact Windows process by PID. Returns executable metadata, creation-time identity, working-set memory and CPU time; does not return command-line arguments. |
+| `process_start` | Launch one exact absolute .exe path with an argument array (no shell). Runs under the Host Windows account; returns PID and creation-time identity when still running. |
+| `process_wait` | Wait for an exact PID + creation-time identity to exit, for at most 25 seconds. No persistent task is created. |
+| `process_terminate` | Request termination of one exact PID + creation-time identity. Graceful taskkill is default; force=true requests forced termination. Zone MCP Host and its direct parent Tunnel Client are protected. |
+
+### Windows resources, services and environment
+
+| Tool | Description |
+|---|---|
+| `resource_cpu` | Return bounded Windows CPU metadata and current load telemetry. |
+| `resource_memory` | Return physical and virtual memory totals, availability and utilization. |
+| `resource_storage` | List physical disks and volumes with capacity, free-space and health metadata; read-only. |
+| `resource_network_interfaces` | List Windows network adapters and IP/DNS configuration; read-only and bounded. |
+| `resource_network_connections` | List bounded TCP and UDP local/remote endpoints and owning process IDs; read-only. |
+| `service_list` | List Windows services with state, start mode and process ID; read-only and bounded. |
+| `service_details` | Inspect one exact Windows service by service name; read-only. |
+| `environment_list` | List process, user or machine environment variable names and non-sensitive values; secret-like names are redacted. |
+| `environment_get` | Read one exact process, user or machine environment variable; secret-like names are redacted. |
+| `service_control` | Start, stop or restart one exact Windows service under the Host account; respects Windows service permissions and protects Zone MCP/Tunnel Client. |
+| `environment_set` | Set one exact process, user or machine environment variable; value is never returned or logged. |
+| `environment_delete` | Delete one exact process, user or machine environment variable. |
+| `system_config` | Return non-sensitive Windows OS, hardware, uptime, time-zone and current-account information. |
+
+### Git and development workflows
+
+| Tool | Description |
+|---|---|
+| `git_status` | Inspect one exact Git repository; returns branch and bounded porcelain-v2 working-tree entries. |
+| `git_diff` | Return a bounded Git diff without external diff or textconv; supplied paths are exact repository-relative pathspecs. |
+| `git_log` | Read bounded Git commit history with hash, author, date and subject. |
+| `git_branch_list` | List local Git branches and identify the current branch. |
+| `git_branch_create` | Create one local Git branch without switching to it. |
+| `git_branch_switch` | Switch to one local Git branch; fails rather than stashing or discarding local changes. |
+| `git_branch_delete` | Delete one merged local branch using non-force Git deletion; refuses the current branch. |
+| `git_stage` | Stage only explicitly supplied repository-relative paths. No add-all or implicit staging. |
+| `git_unstage` | Unstage only explicitly supplied repository-relative paths; working-tree contents are preserved. |
+| `git_commit` | Create a commit from the current Git index only. Does not stage files or push to a remote. |
+| `dev_environment` | Return installed Node.js, npm, Git and Windows PowerShell versions and executable paths. |
+| `dev_project_scripts` | List exact npm scripts from one project package.json without executing any lifecycle script. |
+| `dev_run_script` | Run one exact script name present in project package.json using npm run; bounded to 90 seconds. |
+
+### Package and module management
+
+| Tool | Description |
+|---|---|
+| `package_manager_discover` | Discover Node.js and installed package managers. Read-only; npm and Chocolatey have management adapters, other detected managers are discovery-only. |
+| `npm_package_list` | List dependencies in one project or the user global npm prefix. Read-only; bounded JSON output. |
+| `npm_package_install` | Install explicit npm package specs in one project or globally. Lifecycle scripts are disabled by default; allowScripts=true enables package scripts. |
+| `npm_package_remove` | Remove explicit npm packages from one project or the user global prefix. Lifecycle scripts are disabled by default. |
+| `npm_package_update` | Update only explicitly named npm packages in one project or globally. No update-all operation; lifecycle scripts are disabled by default. |
+| `npm_package_outdated` | Check outdated packages in one project or globally. Read-only; may contact the configured npm registry. |
+| `choco_package_list` | List locally installed Chocolatey packages. Read-only. |
+| `choco_package_install` | Install one exact Chocolatey package ID and optional version. Runs under the Host Windows account; no elevation or arbitrary install arguments. |
+| `choco_package_upgrade` | Upgrade only explicitly named Chocolatey package IDs. No upgrade-all operation; runs under the Host Windows account. |
+| `choco_package_uninstall` | Uninstall one exact Chocolatey package ID. Protected Chocolatey manager packages and the active Node.js runtime cannot be removed. |
+
+### Windows desktop interaction
+
+| Tool | Description |
+|---|---|
+| `desktop_monitors` | Enumerate attached displays on the current interactive Windows desktop. |
+| `desktop_windows` | Enumerate up to 100 visible top-level windows in the Host session. Includes HWND, PID, process creation identity, title and bounds; no command lines. |
+| `desktop_screenshot` | Capture one monitor only on explicit request; returns JPEG up to 1280x720 and creates no files. |
+| `desktop_window_focus` | Restore and focus an exact HWND after revalidating PID, process creation identity and session. Windows foreground restrictions apply. |
+| `desktop_window_control` | Minimize, maximize, restore or post WM_CLOSE to an exact revalidated window; never force-terminates the process. |
+| `desktop_mouse` | Perform one bounded move, click, drag or scroll on the physical virtual desktop. |
+| `desktop_keyboard` | Send one allowlisted key, bounded hold, chord or Unicode text to the foreground app. No key capture or persistent key-down state. |
+
+### MCP Server Manager
+
+| Tool | Description |
+|---|---|
+| `mcp_server_list` | List configured MCP servers, transport, enabled state and live connection status. Secret values are never returned. |
+| `mcp_server_configure` | Create or update one MCP server entry in protected mcp.json. New entries default to disabled and are never launched by configuration. |
+| `mcp_server_enable` | Enable one configured MCP server for explicit start; does not launch a process. |
+| `mcp_server_disable` | Disable one stopped MCP server; does not terminate a running process. |
+| `mcp_server_remove` | Remove one stopped MCP server configuration entry. Running servers must be stopped first. |
+| `mcp_server_start` | Explicitly start one enabled stdio or Streamable HTTP MCP server and aggregate its tools under mcp_<serverId>__<toolName>. No package is installed automatically. |
+| `mcp_server_stop` | Stop one running MCP server through its owned MCP transport; verifies stdio PID + creation-time identity and never force-kills an unverified process. |
+| `mcp_server_restart` | Gracefully stop and explicitly restart one enabled MCP server. Does not install or update packages. |
+| `mcp_server_status` | Return connection state and stdio process identity for one configured MCP server. |
+| `mcp_server_refresh` | Refresh the upstream tool catalog and replace its namespaced proxy tools without restarting the server. |
+| `mcp_server_tools_list` | List tools exposed by one running MCP server, including namespaced proxy names and upstream JSON Schemas. |
+
+### Global Prompts, Skills and AI context adapters
+
+| Tool | Description |
+|---|---|
+| `prompt_list` | List global prompt metadata and enabled state. |
+| `prompt_get` | Read one global prompt and its Markdown content. |
+| `prompt_create` | Create a disabled-by-default global prompt in protected user storage. |
+| `prompt_update` | Update global prompt metadata and Markdown content. |
+| `prompt_set_enabled` | Enable or disable one global prompt. |
+| `prompt_delete` | Delete one global prompt and its content file. |
+| `skill_list` | List global Skills metadata and enabled state. |
+| `skill_get` | Read one global Skill and its SKILL.md body. |
+| `skill_create` | Create a disabled-by-default Skill with SKILL.md frontmatter. |
+| `skill_update` | Update Skill metadata and SKILL.md content. |
+| `skill_set_enabled` | Enable or disable one global Skill. |
+| `skill_delete` | Delete one Skill, its manifest and SKILL.md. |
+| `ai_context_adapter_list` | List supported prompt and Skill output adapters. No client configuration is imported or exported. |
+| `ai_context_render` | Render enabled global prompts and Skills for OpenAI Responses, Anthropic Messages, Google Gemini or generic MCP consumers. Cursor configuration import/export is not supported. |
+
+### Dynamically discovered upstream tools
+
+When an external MCP server is explicitly configured, enabled and started through MCP Server Manager, its discovered tools are exposed under the namespaced form `mcp_<serverId>__<toolName>`. These are upstream tools proxied by Zone MCP, not part of the 83 native tools. Their schemas are discovered from the upstream server and can be inspected with `mcp_server_tools_list`. Upstream servers are not installed or started automatically.
+
+### Common execution and safety boundaries
+
+- Native tools run under the Windows account running the Zone MCP Host; Windows ACL/UAC permissions remain authoritative. Zone MCP does not silently elevate privileges.
+- Each tool enforces its own typed argument schema, path/command constraints, output and time bounds. Read/write or process-control behavior is described above and in the detailed contracts.
+- A mutation interrupted after it may have started can have an unknown outcome. Reconcile the resulting state before retrying; tools do not automatically replay mutations.
+- Desktop input and screenshots are explicit, bounded calls. No background screen capture, keyboard hooks, keylogging or persistent input queue is provided.
+- Tool availability can depend on the Windows runtime, interactive desktop session, enabled capability categories and configured upstream MCP servers.
+- Tool descriptions are documentation, not independent authorization gates. Capability-category settings remain in the connected ChatGPT plugin settings.
+
+For detailed contracts and acceptance evidence, see `docs/specifications/MCP_TOOL_CATALOG.md`, `docs/specifications/PACKAGE_MODULE_MANAGEMENT.md`, `docs/specifications/STAGE7_DESKTOP_ADAPTER.md` and the linked stage specifications.
 
 ## Runtime architecture and data ownership
 
