@@ -38,6 +38,8 @@ jobs:
           $userProfile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
           $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
           $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          & takeown.exe /F $userProfile /A | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not take ownership of the ephemeral runner user profile.' }
           function Set-RestrictedAcl([string]$target, [string]$label) {
             & icacls.exe $target /reset /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not reset the ephemeral runner $label ACL." }
@@ -84,6 +86,8 @@ jobs:
           $userProfile = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
           $localAppData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
           $userSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+          & takeown.exe /F $userProfile /A | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'Could not take ownership of the ephemeral runner user profile.' }
           function Set-RestrictedAcl([string]$target, [string]$label) {
             & icacls.exe $target /reset /C | Out-Null
             if ($LASTEXITCODE -ne 0) { throw "Could not reset the ephemeral runner $label ACL." }
