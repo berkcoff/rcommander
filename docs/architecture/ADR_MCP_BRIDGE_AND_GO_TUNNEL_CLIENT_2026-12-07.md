@@ -739,3 +739,104 @@ The technical work is accepted only when:
 - all relevant tests and full regression gates pass.
 
 **Final status:** ADR-ZM-023 is OWNER_APPROVED as an architectural direction. The technical contracts and decomposition in this document are the proposed implementation baseline. Production implementation remains NOT AUTHORIZED until separately approved.
+
+## 17. B0 protocol verification record — 2026-12-08
+
+This section records read-only source inspection and disposable local protocol fixtures. It does not authorize or contain production implementation.
+
+### 17.1 TypeScript SDK 2.4.0 — verified
+
+Environment:
+- Node.js 26.13.1.
+- @modelcontextprotocol/client 2.4.0.
+- @modelcontextprotocol/server 2.4.0.
+- Disposable fixture used StdioClientTransport ↔ child process running serveStdio() and McpServer.
+- All temporary fixture files were removed after execution.
+
+Results:
+
+| Check | Result |
+|---|---|
+| Legacy 2025-11-25 notification callback | PASS |
+| Modern 2026-07-28 negotiation with versionNegotiation: { mode: "auto" } | PASS |
+| Auto-open subscriptions/listen | PASS |
+| Server acknowledgement and honored toolsListChanged filter | PASS |
+| Dynamic tool addition reflected in callback catalog | PASS |
+| Tool description update reflected in callback catalog | PASS |
+| Ordinary tools/call completes while subscription is active | PASS |
+| Default McpServer tool capability advertises tools.listChanged | PASS |
+| registerTool() / RegisteredTool.update() emit list-changed without explicit manual notification | PASS |
+
+Important SDK behavior:
+- The default TypeScript ClientOptions.versionNegotiation mode is legacy, even though SDK 2.4.0 contains the modern protocol implementation.
+- The Bridge must explicitly opt into versionNegotiation: { mode: "auto" } to negotiate 2026-07-28 when supported.
+- On the base StdioClientTransport, auto-negotiation uses a short-lived sibling process for server/discover, then starts the actual caller transport. This adds one probe spawn per stdio connection attempt. A legacy peer is detected and falls back to the legacy handshake.
+- ClientOptions.listChanged.tools.onChanged receives the refreshed tools array. The modern subscription is exposed as client.autoOpenedSubscription; its presence and honoredFilter should be used for runtime capability/health reporting.
+- listTools() auto-aggregates pages, with the SDK's default listMaxPages bound of 64. Explicit pagination/error/race tests remain required.
+- The installed Host SDK's McpServer advertises the tools list-changed capability by default when tools are registered. The disposable fixture confirmed this without explicit constructor capabilities.
+- RegisteredTool.update() and registerTool() triggered a client catalog callback without a manual sendToolListChanged() call. The existing Host instrumentToolRegistration() wrapper preserves the original update call; no additional notification shim should be added without a test demonstrating a gap.
+
+Implication for the existing RCommander manager:
+- src/mcp-manager.ts currently creates new Client({ name, version }) without versionNegotiation or listChanged options.
+- It performs initial listTools() and explicit manual refresh only.
+- B1 must create the upstream Client with explicit modern auto-negotiation and a tools list-changed callback. The callback must only enqueue/coalesce a refresh; it must not mutate proxy slots directly.
+- Legacy peers may remain event-driven only when they actually emit the supported unsolicited legacy list-changed notifications. If they do not, or a modern peer does not advertise the list-changed capability, report degraded/manual-refresh mode; never report a modern subscription as active when autoOpenedSubscription is absent.
+
+### 17.2 Go tunnel-client v0.0.22 — exact source revision inspected
+
+Installed component manifest:
+- Version: 0.0.22.
+- Source commit: a6b1820911559da47f763c0b5e3651eb63702288.
+- Go SDK dependency: github.com/modelcontextprotocol/go-sdk v1.7.0.
+
+The following files were fetched and inspected at that exact source commit:
+- pkg/mcpclient/fxmodule.go
+- pkg/mcpclient/stdio_command.go
+- pkg/mcpclient/serialized_forwarding_transport.go
+- pkg/mcpclient/protocol_observation.go
+- pkg/dispatcher/fxmodule.go
+- pkg/dispatcher/internal/processor.go
+- go.mod
+
+Confirmed facts:
+1. newMcpClient() constructs mcp.NewClient(..., nil), so no list-change handlers are registered there.
+2. probeMcpServer() explicitly skips startup probing for stdio. Therefore changing only newMcpClient() would not install the subscription in the actual working stdio command path.
+3. The actual stdio path is built by newProcessorChannelBindings(), which wraps the forwarding transport with NewStdioForwardingTransportWithOptions() and ObserveStdioForwardingTransport().
+4. serializedForwardingTransport uses a one-slot lifecycleSlot. The dispatcher comments explicitly state that only one request lifecycle may be active on a shared stdio connection so concurrent workers cannot consume another request's response.
+5. A subscriptions/listen request does not complete until cancellation/closure. The current forwarding lifecycle therefore retains the slot while that request is open; ordinary tool requests cannot proceed concurrently through the current wrapper.
+6. serializedForwardingConnection.observeRead() recognizes notifications/tools/list_changed and calls ProtocolObservation.listChanged().
+7. ProtocolObservation.listChanged() only advances diagnostic revision, resets the observed catalog and marks the tools observation partial. It does not issue tools/list and does not construct a callable catalog.
+8. ProtocolObservation parses only tool names, with bounded diagnostic retention; it does not preserve complete tool definitions or schemas.
+9. forwardResponses() can forward notifications received during an active request to the control plane through forwardNotification(). This proves transport-level event forwarding for that active command, not that the remote tool registry applies a refreshed catalog.
+10. Go SDK v1.7.0 source supports ClientOptions.ToolListChangedHandler; on modern protocol negotiation, Client.Connect() opens subscriptions/listen when a handler is configured. This API fact does not change the actual dispatcher topology described above.
+
+B0 limitation:
+- The Home-PC environment has no go executable and no cached Go SDK v1.7.0 module. A local Go runtime fixture was therefore not executed.
+- Go conclusions above are source-level findings pinned to the installed binary's exact source commit, not runtime test results.
+- The downstream remote registry update mechanism remains unverified and is still a release-blocking gate.
+
+### 17.3 Updated implementation constraints
+
+1. Do not add a handler only to newMcpClient() and call the Go fix complete.
+2. Do not run a long-lived subscription through the existing one-request-at-a-time serialized lifecycle.
+3. Do not use ProtocolObservation as the production tool catalog.
+4. Keep the current working stdio child ownership and restart/generation fencing, but introduce a session owner capable of one physical reader and concurrent request/response demultiplexing.
+5. Keep subscription event handling non-blocking; catalog refresh must run outside the physical reader.
+6. Before choosing a persistent Go SDK ClientSession, prove that the tunnel/control-plane command model can represent the long-lived subscription and concurrently deliver ordinary MCP calls. If it cannot, the transport/control-plane contract must be redesigned and separately reviewed.
+7. The Go runtime test must be run in a controlled Go 1.27.4 environment matching the installed tunnel-client build toolchain, against a disposable stdio MCP server. Do not install a Go toolchain or alter the Home-PC environment as part of this read-only B0 pass.
+
+### 17.4 Gate status after B0
+
+| Gate | Status |
+|---|---|
+| TypeScript SDK 2.4.0 subscription API | CLOSED — disposable modern stdio fixture passed |
+| TypeScript Host list-changed capability and dynamic tool notifications | CLOSED — disposable fixture passed |
+| TypeScript SDK modern protocol default | CLOSED — explicit versionNegotiation: auto required |
+| Go SDK v1.7.0 handler and modern auto-subscription source API | CLOSED — source verified |
+| Go actual working stdio session integration | OPEN — requires session/multiplexer redesign |
+| Go concurrent ordinary requests while subscription is active | BLOCKED by current serialized lifecycle; redesign and test required |
+| Full Go runtime fixture | OPEN — Go toolchain unavailable on Home-PC |
+| Downstream live remote catalog publication | OPEN — control-plane/remote registry behavior not proven |
+| End-to-end add/remove/schema propagation | OPEN — must be proven at remote boundary |
+
+**B0 outcome:** TypeScript upstream subscription mechanics are technically proven on a disposable modern stdio fixture. The Host SDK already provides the required server-side capability and dynamic notifications. The Go side cannot be fixed by adding a callback to the probe client; it requires a persistent, multiplexed working-session design and a separately verified downstream publication path. No production source, dependency, configuration or running process was changed.
