@@ -806,8 +806,8 @@ Binding architecture:
 - Bridge is a distinct logical subsystem responsible for upstream MCP connections, subscriptions, complete catalog snapshots, aggregation and tool-call routing.
 - RCommander Host remains the canonical configuration and lifecycle owner and remains the MCP Server connected to OpenAI Secure MCP Tunnel.
 - The production tunnel-client connects to Host over stdio. If Bridge is extracted into a separate process, Host remains between tunnel-client and Bridge: Host connects to Bridge as an MCP client, mirrors the Bridge catalog into its own MCP Server, and publishes Host-side tools/list_changed.
-- There are two distinct subscription hops: upstream MCP servers -> Bridge, and Host -> Go tunnel-client.
-- Go tunnel-client must subscribe on the actual working stdio session, support concurrent ordinary requests and subscription lifecycle, refresh the complete Host tools/list catalog, and propagate catalog changes using the verified downstream tunnel mechanism.
+- There are two distinct subscription hops: local MCP servers -> Bridge, and remote MCP client -> Host through Go tunnel-client (which transparently forwards the subscription stream).
+- Go tunnel-client must transparently forward remote-initiated subscriptions/listen on the actual working stdio path, support concurrent ordinary requests through a generation-scoped raw JSON-RPC multiplexer, and relay notifications through the control plane. The remote MCP client owns tools/list refresh and its catalog.
 - The existing src/mcp-manager.ts is the starting point. Do not create a parallel independent MCP Manager or a second mcp.json configuration writer.
 - Node.js / TypeScript is the approved Bridge technology.
 - A separate Bridge OS process is conditional on demonstrated isolation, independent lifecycle, multiple-consumer, reuse or operational/security requirements. It is not required merely to implement subscriptions.

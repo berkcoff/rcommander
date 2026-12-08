@@ -31,20 +31,24 @@ Important distinction:
 
 Removing serializedForwardingTransport without replacing its response ownership would create competing readers and allow one dispatcher command to consume another command's response.
 
+
 ## 3. Design objective
 
 Replace the one-request-at-a-time forwarding wrapper with a generation-scoped multiplexing layer that:
 
+- transparently forwards a remote-initiated subscriptions/listen request to the Host stdio child;
+- keeps that logical listen request and its notification stream active;
+- continues to forward ordinary MCP requests concurrently over the same child generation;
 - retains one physical reader for the child stdout stream;
 - serializes physical writes;
 - supports multiple outstanding JSON-RPC request IDs;
 - routes each response to the logical request that owns its ID;
-- routes subscription notifications to the matching active subscription;
+- routes subscription notifications to the logical listen request that the remote MCP client opened;
 - preserves the existing ForwardingTransport / ForwardingConnection contract where practical, minimizing changes in dispatcher response delivery;
 - keeps child-process lifecycle and generation ownership in stdioCommandTransport;
 - never treats ProtocolObservation as the production catalog.
 
-The multiplexer is a transport/session primitive. It is not a second MCP Manager and does not own upstream tool definitions.
+The Go tunnel-client does not initiate subscriptions and does not own or refresh a tool catalog. The remote MCP client initiates subscriptions/listen and requests tools/list after receiving tools/list_changed.
 
 ## 4. Proposed component boundaries
 
@@ -173,38 +177,48 @@ Physical session Close():
 
 Cancellation must be idempotent.
 
-## 6. Subscription protocol contract
 
-For modern protocol sessions:
+## 6. Remote-initiated subscription protocol contract
 
-1. The client/session owner establishes the supported modern protocol version.
-2. It requests tools-list change notifications with subscriptions/listen.
-3. It records the acknowledgement and the server-honored filter.
-4. It maps the returned subscription identity to the listen lifecycle.
-5. Each tools-list change notification is delivered to the matching subscription.
-6. The callback/event path only marks the catalog dirty and signals a refresh worker.
-7. The refresh worker performs a complete tools/list through the same multiplexed session.
-8. The catalog is committed only after the full result is validated.
-9. Subscription loss is explicit; it is not treated as a successful event-driven state.
-10. The subscription is cancelled on shutdown and re-established after a new child generation/session.
+For a modern remote MCP client session:
 
-The reader must not perform tools/list, catalog diffing, downstream publication or tool execution synchronously.
+1. The remote MCP client negotiates the Host protocol version through the tunnel.
+2. The remote MCP client sends subscriptions/listen through the control plane.
+3. The Go tunnel-client forwards that request unchanged to the Host stdio child.
+4. The Host acknowledges the subscription and emits notifications/tools/list_changed when its public tool catalog changes.
+5. The Go multiplexer routes the acknowledgement and subsequent notification events to the logical listen request.
+6. forwardResponses() forwards those notifications as intermediate events to the control plane.
+7. The remote MCP client receives the notification and issues a separate tools/list request through the tunnel.
+8. The Go multiplexer forwards that tools/list request and routes its terminal response independently of the still-active listen request.
+9. The remote MCP client updates its own view of the tool catalog.
+10. The remote MCP client cancels the listen request when the session closes; Go forwards cancellation and releases the logical subscription lifecycle.
 
-The notification itself does not carry the new tool definitions. A full tools/list is required after the event.
+The Go tunnel-client must not originate a second subscriptions/listen request, refresh tools/list itself or create a local callable catalog.
+
+The notification itself does not carry the new tool definitions. The remote MCP client must issue tools/list after the event.
+
 
 ## 7. Catalog refresh ownership
 
-The multiplexer is responsible only for correct message delivery and session lifecycle.
+The multiplexer is responsible only for correct message delivery, logical request routing and session lifecycle.
 
-A separate catalog worker owns:
-- dirty flag and notification coalescing;
-- complete tools/list pagination;
-- schema/description/metadata comparison;
-- generation and revision checks;
-- atomic snapshot replacement;
-- explicit publication event to the verified downstream adapter.
+The remote MCP client owns:
+- deciding whether to open subscriptions/listen;
+- receiving tools/list_changed;
+- requesting the complete tools/list result;
+- maintaining its own remote tool catalog.
 
-The existing ProtocolObservation remains a passive health/diagnostic projection. Its bounded tool-name list and partial-state tracking are not a substitute for the complete catalog.
+Bridge owns:
+- upstream MCP subscriptions;
+- complete versioned aggregate snapshots;
+- catalog diff and validation;
+- publication of the committed aggregate to Host.
+
+Host owns:
+- projecting the committed Bridge snapshot into its MCP Server tool registry;
+- emitting tools/list_changed only after the Host catalog has been updated.
+
+The Go tunnel-client does not own a catalog refresh worker. The existing ProtocolObservation remains a passive health/diagnostic projection; its bounded tool-name list and partial-state tracking are not a substitute for any of the above catalogs.
 
 ## 8. Compatibility requirements
 
@@ -242,17 +256,21 @@ Therefore a direct replacement of the current raw dispatcher with ClientSession 
 - A stale subscription ID or notification from an old generation is discarded.
 - Subscription cancellation and reconnect must not leak goroutines or pending maps.
 
+
 ## 10. Control-plane integration boundary
 
-The current dispatcher already forwards notifications received during an active request through forwardNotification() and Responder.PostResponse(). This is a useful existing delivery primitive for subscription events.
+The current dispatcher forwards notifications received during an active request through forwardNotification() and Responder.PostResponse(). This is the existing delivery primitive for events emitted during a remote-initiated subscriptions/listen command.
 
 However:
 - it only proves that an intermediate notification can be forwarded for the active command;
 - it does not prove that the remote control plane keeps a listen command open for the required duration;
-- it does not prove that the remote tool registry applies a live catalog refresh;
-- it does not prove that add/remove/schema changes are visible without a reconnect.
+- it does not prove that the remote MCP client actually sends subscriptions/listen;
+- it does not prove that the remote MCP client receives notifications in order;
+- it does not prove that the remote client reacts by issuing tools/list;
+- it does not prove that the remote tool registry applies add/remove/schema changes without reconnect.
 
-Before accepting the design, verify command TTL, response stream lifetime, cancellation propagation, retry behavior and remote catalog update semantics with the actual control-plane contract. Do not infer remote behavior from the local notification forwarding code.
+Before accepting the design, verify command TTL, response stream lifetime, cancellation propagation, retry behavior and remote catalog update semantics with the actual control-plane/client contract. Do not infer remote behavior from the local notification forwarding code.
+
 
 ## 11. Acceptance test matrix
 
@@ -266,14 +284,14 @@ Before accepting the design, verify command TTL, response stream lifetime, cance
 7. Retired late responses cannot satisfy a later request.
 8. Caller IDs reused after retirement are safely mapped to unique wire IDs.
 
-### Subscription and ordinary request concurrency
-9. Modern subscriptions/listen opens and acknowledgement is routed.
-10. A tools/list_changed event reaches only the owning subscription.
-11. An ordinary tools/list request completes while a subscription remains open.
-12. An ordinary tools/call completes while a subscription remains open.
-13. Multiple subscriptions are independently routed if the protocol/remote contract permits them.
-14. Subscription cancellation closes only its logical lifecycle.
-15. Subscription loss is reported and a replacement session re-subscribes.
+### Remote subscription and ordinary request concurrency
+9. A remote subscriptions/listen command is forwarded to Host and its acknowledgement is routed.
+10. Host tools/list_changed notifications reach the matching remote listen command.
+11. An ordinary tools/list request completes while the remote listen command remains active.
+12. An ordinary tools/call completes while the remote listen command remains active.
+13. Multiple listen commands are independently routed if the remote protocol/session contract permits them.
+14. Remote cancellation is forwarded and closes only its logical listen lifecycle.
+15. Child loss closes the listen stream; the remote client can establish a new session and subscribe again.
 16. Queue saturation does not block the physical reader or silently drop events.
 
 ### Child lifecycle and deadlines
@@ -281,7 +299,7 @@ Before accepting the design, verify command TTL, response stream lifetime, cance
 18. Old-generation responses/events cannot mutate the replacement generation.
 19. Per-command deadline retires only that logical request.
 20. A late response after deadline is discarded.
-21. A subscription lifetime/TTL expiry sends cancellation and releases resources.
+21. A listen lifetime/TTL expiry forwards a terminal failure/cancellation and releases resources.
 22. Shutdown closes the physical connection and all logical channels within the lifecycle bound.
 
 ### Compatibility and control plane
@@ -290,10 +308,11 @@ Before accepting the design, verify command TTL, response stream lifetime, cance
 25. Unknown/custom JSON-RPC methods remain transparently forwarded.
 26. Preserved MCP error payloads remain byte-exact.
 27. Intermediate subscription notifications reach the control plane.
-28. Remote tool registry reflects add, remove and schema changes without manual refresh or tunnel reconnect.
-29. Failure to publish a downstream catalog update is visible and recoverable without corrupting local state.
+28. The remote MCP client reacts to tools/list_changed by issuing tools/list.
+29. The remote tool registry reflects add/remove/schema changes without manual refresh or tunnel reconnect.
+30. Failure to deliver a downstream notification is visible and recoverable without corrupting local request routing.
 
-Tests 1–27 are local transport/session acceptance. Tests 28–29 require the actual control-plane/remote integration and are mandatory release gates.
+Tests 1–27 are local transport/session acceptance. Tests 28–30 require the actual control-plane/remote integration and are mandatory release gates.
 
 ## 12. Implementation sequence
 
@@ -325,8 +344,8 @@ Tests 1–27 are local transport/session acceptance. Tests 28–29 require the a
 
 ## 13. Decision recommendation
 
-**Recommended technical direction (PROPOSED):** implement a generation-scoped raw JSON-RPC multiplexer above the existing shared stdio connection and below the dispatcher-facing ForwardingTransport interface.
+**Recommended technical direction (PROPOSED):** implement a generation-scoped raw JSON-RPC multiplexer over the existing shared stdio connection, forwarding the remote MCP client’s subscriptions/listen stream alongside ordinary requests.
 
-This preserves transparent forwarding and the existing child-process supervisor while removing only the one-request-at-a-time limitation. It is safer than adding a callback to the probe client and more compatible than replacing the raw tunnel with typed ClientSession calls.
+This preserves transparent forwarding and the existing child-process supervisor while removing only the one-request-at-a-time limitation. It does not make Go an MCP client or give it catalog ownership. It is safer than adding a callback to the probe client and more compatible than replacing the raw tunnel with typed ClientSession calls.
 
 This recommendation remains subject to G0–G4 proof and separate production implementation authorization.

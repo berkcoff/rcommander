@@ -18,7 +18,7 @@ The approved direction is:
 - The existing RCommander MCP Manager is the starting point; do not create a second independent manager.
 - Bridge is a distinct logical subsystem responsible for upstream MCP connections, subscriptions, catalog aggregation and tool-call routing.
 - RCommander Host remains the owner of configuration and application lifecycle and remains the MCP endpoint connected to OpenAI Secure MCP Tunnel.
-- The Go tunnel-client must be corrected on its actual working stdio session so it subscribes to Host tool-catalog changes and propagates them through the tunnel.
+- The Go tunnel-client must be corrected on its actual working stdio path to transparently forward remote-initiated subscriptions/listen alongside ordinary MCP requests and relay Host notifications through the control plane. The remote MCP client owns the subscription and subsequent tools/list refresh; Go does not own a local tool catalog.
 - A separate Bridge OS process is conditional. It is introduced only when the isolation, lifecycle, multiple-consumer or reuse criteria in the approved ADR are demonstrated.
 
 This is an architecture and implementation contract only. It does not authorize production source changes, tests, dependency changes, runtime configuration changes, process restarts, deployment or publication.
@@ -79,18 +79,21 @@ If Bridge is extracted into another process, Host must remain in the middle:
 3. Bridge exposes the aggregated upstream tool catalog and proxies tool calls.
 4. Host mirrors those tools into its own MCP Server catalog.
 5. Host emits its own tools/list_changed notification after the Host catalog has been updated.
-6. Go tunnel-client subscribes to the Host catalog, refreshes tools/list on Host and propagates the resulting catalog change downstream.
+6. The remote MCP client opens subscriptions/listen through the tunnel. Go tunnel-client forwards that long-lived request and its notification stream while multiplexing ordinary requests; the remote client then issues tools/list.
 
 The Bridge must not be described as directly connected to tunnel-client unless the production topology is deliberately redesigned and separately approved. That redesign is outside this contract.
+
 
 ### 3.2 Two distinct subscription hops
 
 There are two independent subscription relationships:
 
-- **Upstream hop:** Bridge subscribes to each local MCP server and refreshes its own catalog.
-- **Tunnel hop:** Go tunnel-client subscribes to the RCommander Host MCP Server and refreshes the catalog exposed by Host.
+- **Upstream hop:** Bridge subscribes to each configured local MCP server and refreshes its own aggregate catalog.
+- **Tunnel-facing hop:** the remote MCP client sends subscriptions/listen to the RCommander Host through the tunnel. Go tunnel-client transparently forwards the request and streams the resulting notifications back through the control plane.
 
-Host is the bridge between those hops. An upstream notification alone does not notify the tunnel-client. A tunnel-client subscription alone does not cause Bridge to refresh its upstream catalog.
+Host is the MCP server at the tunnel boundary. Go tunnel-client is a transport proxy, not the MCP client that owns the Host subscription. After receiving tools/list_changed, the remote MCP client is responsible for requesting tools/list and refreshing its own view.
+
+An upstream Bridge notification alone does not notify the remote MCP client. Host must first commit its public catalog and emit tools/list_changed. The remote MCP client must have an active subscription, and the tunnel must keep that logical stream alive while ordinary calls continue.
 
 ## 4. Component ownership
 
@@ -132,22 +135,25 @@ Responsibilities:
 
 Bridge does not own the canonical user configuration file, Host MCP endpoint, tunnel process, tunnel credential, ChatGPT connection or downstream tunnel protocol.
 
+
 ### 4.3 Go tunnel-client
 
-The Go tunnel-client remains the MCP client of the RCommander Host stdio server and the owner of the tunnel transport.
+The Go tunnel-client remains a transparent JSON-RPC tunnel proxy for the main stdio channel. It is not an MCP ClientSession toward Host in the working data path.
 
 Responsibilities:
 
-- create the subscription handler on the actual working stdio session;
-- open the tools-list subscription against Host;
-- multiplex the long-lived subscription with normal MCP requests;
-- receive change notifications without blocking ordinary calls;
-- request a complete Host tools/list snapshot after a notification;
-- update its current catalog consistently;
-- propagate catalog changes using the actual supported tunnel/control-plane mechanism;
-- cancel and recreate subscriptions with the working session lifecycle.
+- receive remote MCP JSON-RPC commands from the control plane;
+- forward raw requests and notifications to the Host stdio child without narrowing the supported method surface;
+- preserve caller request IDs, errors, response metadata and command deadlines;
+- forward server notifications received during an active request as intermediate control-plane response events;
+- support a remote-initiated subscriptions/listen request without blocking ordinary tools/list and tools/call requests;
+- multiplex concurrent logical requests over the existing shared physical stdio connection using one reader and response-ID routing;
+- forward cancellation to the matching active logical request/subscription;
+- retain child-generation fencing, late-response protection and current process restart/shutdown ownership.
 
-The probe client is not an acceptable substitute for the working session.
+The Go tunnel-client must not initiate its own subscriptions/listen, register ToolListChangedHandler as a substitute for remote subscription, fetch tools/list to maintain a local catalog, or claim ownership of catalog refresh. The remote MCP client owns subscription intent and refreshes tools/list after receiving tools/list_changed.
+
+The Go SDK ClientOptions.ToolListChangedHandler API is relevant only if the architecture deliberately changes Go into an MCP client. That is not the current transparent tunnel design.
 
 ## 5. Bridge logical API contract
 
@@ -337,7 +343,7 @@ Required ordering:
 5. Host atomically publishes the new proxy set.
 6. Host advances hostCatalogRevision.
 7. Host MCP Server emits tools/list_changed.
-8. Go tunnel-client receives the notification and refreshes Host tools/list.
+8. The remote MCP client receives the notification and issues tools/list through the tunnel.
 
 Host must not emit tools/list_changed before its own tools/list response reflects the committed snapshot.
 
@@ -389,7 +395,7 @@ If selected:
 - Host shutdown closes its Bridge MCP client, requests Bridge shutdown, waits within a bounded grace and verifies the exact child process identity.
 - A Bridge crash invalidates its session and proxy catalog; Host reports a disconnected state and does not route calls to stale child generations.
 
-The tunnel-client must continue to launch/connect to Host. It must not be reconfigured to launch Bridge directly under this contract.
+The tunnel-client must continue to launch/connect to Host. It must not be reconfigured to launch Bridge directly under this contract. The remote MCP client remains responsible for subscriptions/listen and tools/list refresh.
 
 ### 8.3 Extraction criteria
 
@@ -405,84 +411,77 @@ Extraction is justified when at least one concrete requirement is demonstrated:
 
 Otherwise keep the Bridge as an in-process subsystem.
 
-## 9. Go tunnel-client working-session contract
 
-### 9.1 Correct integration point
+## 9. Go tunnel-client transparent forwarding contract
 
-The subscription must be owned by the actual MCP client session connected to the RCommander Host stdio child.
+### 9.1 Actual working data path
 
-Do not implement the fix only in the probe client or only in newMcpClient() if that function is not used by the working stdio session.
+The verified path is:
 
-The exact production path previously inspected includes ForwardingTransport and serializedForwardingTransport. The implementation must begin with a fresh source trace from the working stdio entrypoint to the session/transport that owns requests to Host.
+1. The remote MCP client submits a JSON-RPC request through the control plane.
+2. The dispatcher receives it as a polled JsonRpcCommand.
+3. processJsonRpcCommand() opens a logical forwarding connection and writes the raw request to the Host stdio child.
+4. forwardResponses() reads server responses and notifications.
+5. Intermediate notifications are forwarded to the control plane through forwardNotification() / Responder.PostResponse().
+6. The terminal response completes that command.
 
-### 9.2 One reader, concurrent request handling
+The Go tunnel-client does not create a main-channel ClientSession with the Go SDK for this working stdio path. newMcpClient() is used by the startup probe; the probe explicitly skips stdio.
 
-The stdio JSON-RPC stream has one physical reader.
+### 9.2 Remote-initiated subscription
 
-The session implementation must provide a single inbound reader/dispatcher that demultiplexes:
+The remote MCP client is responsible for sending subscriptions/listen.
 
-- responses to ordinary JSON-RPC requests by request ID;
-- the long-lived subscription/listen response and lifecycle;
-- subscription notifications/events by subscription identity;
-- errors, cancellation and session closure.
+Go must:
+- forward the raw subscriptions/listen request to Host;
+- keep its logical request stream alive while the server subscription is active;
+- forward the acknowledgement and subsequent notifications to the control plane as intermediate events;
+- preserve the original request correlation and response semantics;
+- forward the remote cancellation notification to the matching active listen request;
+- terminate the logical stream cleanly on cancellation, session loss, child loss or the applicable command TTL.
 
-Do not create a second competing reader on the same stdin/stdout stream.
+Go must not open a second, independent subscription to Host.
 
-Do not serialize the long-lived subscription as an ordinary request that blocks all subsequent tools/list or tools/call requests.
+### 9.3 Concurrent ordinary requests
 
-The session must allow normal requests to continue while a subscription is active. Multiple normal requests must retain the concurrency behavior required by the existing client.
+The long-lived listen command must coexist with normal tools/list, tools/call and other supported JSON-RPC commands on the same child generation.
 
-### 9.3 Subscription lifecycle
+The current serializedForwardingTransport holds its one-slot lifecycleSlot until a matching terminal response. A subscriptions/listen request remains active while waiting for cancellation, so the current wrapper blocks ordinary requests.
 
-The working session must:
+The production correction therefore requires a generation-scoped raw JSON-RPC multiplexer:
+- one physical reader for the shared stdio stream;
+- serialized physical writes;
+- pending request map keyed by unique wire request ID;
+- response demultiplexing back to logical control-plane commands;
+- subscription event routing to the owning listen command;
+- cancellation and bounded queue/backpressure handling;
+- stale generation and late-response protection.
 
-1. register the appropriate tool-list change handler;
-2. open subscriptions/listen against the Host session;
-3. confirm successful subscription establishment;
-4. receive and acknowledge/process notifications according to the MCP protocol and Go SDK v1.7.0 contract;
-5. cancel the subscription when the session closes;
-6. recreate the subscription after a new working session is initialized;
-7. handle subscription loss explicitly;
-8. avoid duplicate active subscriptions for the same session.
+The multiplexer must preserve raw method forwarding. A typed Go SDK ClientSession is not a transparent substitute because its public API does not expose arbitrary JSON-RPC forwarding.
 
-The callback must only signal the catalog-refresh worker. It must not synchronously execute tools/list or block the JSON-RPC reader.
+### 9.4 Remote catalog refresh
 
-### 9.4 Local client catalog refresh
+After receiving tools/list_changed, the remote MCP client must issue tools/list through the control plane. Go forwards that request and its response like any other command.
 
-After a valid Host tools-list change notification:
+Go does not independently call tools/list, compare tool schemas, maintain a callable tool catalog or publish a catalog snapshot. Those responsibilities belong to the remote MCP client and to Bridge/Host on the server side.
 
-- mark the current Host catalog dirty;
-- fetch the complete Host tools/list catalog, including pagination;
-- validate the full candidate;
-- ensure the Host session generation is still current;
-- replace the local catalog atomically;
-- calculate added, removed and changed definitions;
-- publish the new catalog through the verified downstream adapter.
+### 9.5 Downstream/control-plane verification gate
 
-Do not assume that a notification alone contains the new tool definitions.
+The following must be proven against the actual control-plane and remote MCP client contract:
 
-### 9.5 Downstream publication — mandatory source gate
+- the remote client actually sends subscriptions/listen for the Host MCP session;
+- the control plane keeps the listen command open for the required duration;
+- intermediate notifications posted by forwardNotification() reach the remote MCP client in order;
+- cancellation reaches the tunnel-client and Host;
+- the remote MCP client processes tools/list_changed and issues a fresh tools/list;
+- add, remove and schema changes become visible without manual refresh or tunnel reconnect.
 
-The exact mechanism by which tunnel-client propagates a changed local MCP catalog to the remote tunnel/control plane must be traced in the Go source and verified against the supported protocol.
+Local forwarding code proves only that notifications can be posted as intermediate events for an active command. It does not prove remote catalog refresh.
 
-A local handler, successful subscriptions/listen, or successful tools/list call does not prove that the remote consumer receives the new catalog.
+### 9.6 Legacy compatibility
 
-Before implementation is accepted, identify:
+For legacy protocol peers, the remote client may rely on the legacy notification behavior supported by the negotiated protocol. Go forwards those notifications verbatim. It must not synthesize its own subscriptions or change the negotiated protocol on behalf of the remote client.
 
-- the exact downstream catalog owner;
-- the event or API used to publish the updated catalog;
-- whether add, remove and schema/description changes are supported;
-- whether the remote side refreshes the exposed tool registry without reconnect;
-- error and retry behavior;
-- behavior after tunnel reconnect or child replacement.
-
-If the current tunnel protocol does not support live catalog propagation, record that as a blocking limitation and propose a separately reviewed fallback. Do not invent a downstream API, silently claim success, or switch to reconnect-based behavior without evidence and approval.
-
-### 9.6 Legacy and unsupported peers
-
-Determine whether any supported peer requires legacy unsolicited notifications or does not support subscriptions/listen.
-
-Compatibility behavior must be explicit and tested. The modern subscription path is the primary target. A periodic poll or manual refresh is a degraded fallback and must not be represented as event-driven synchronization.
+A peer that does not subscribe in the modern protocol and does not use a supported legacy notification path cannot receive event-driven updates. Report this as a remote capability limitation, not as a successful subscription.
 
 ## 10. Failure and consistency rules
 
@@ -496,9 +495,9 @@ Compatibility behavior must be explicit and tested. The modern subscription path
 | Old upstream generation responds late | Discard result |
 | Bridge process exits | Host marks Bridge unavailable; no stale routing |
 | Host update fails | Preserve previous Host catalog |
-| Go subscription lost | Mark subscription unhealthy; attempt controlled recovery |
-| Go tools/list fails | Retain previous local catalog; do not publish partial update |
-| Downstream publish fails | Keep local state explicit; retry only the catalog publication operation if safe and supported |
+| Remote listen stream lost | Report the logical stream as lost; the remote client must re-establish its subscription |
+| Remote tools/list fails | Forward the actual request error; the remote client retains its prior catalog |
+| Notification delivery to control plane fails | Mark the listen stream unhealthy and apply only the verified transport retry policy |
 | Tool call times out/disconnects | Report actual/unknown outcome; never automatically replay mutation |
 | Host/tunnel session replaced | Cancel old subscription; create a new one after fresh initialization |
 
@@ -541,7 +540,7 @@ Acceptance:
 - Refactor McpServerManager into configuration/lifecycle orchestration plus Bridge adapter.
 - Preserve existing management tools and configuration schema.
 - Preserve current server IDs, namespacing, bounds and secret-handling behavior.
-- Make Host catalog replacement transactional from the MCP client's perspective.
+- Make Host catalog replacement transactional from the MCP client's perspective; batch proxy-slot notifications into one tools/list_changed after commit.
 - Emit Host tools/list_changed only after a successful Host catalog commit.
 - Preserve unrelated native Host tools.
 - Preserve bounded shutdown and exact child ownership if process mode is later selected.
@@ -601,6 +600,7 @@ If extraction is justified, implement:
 
 Do not combine process extraction with the initial protocol correctness fix unless a demonstrated requirement makes it necessary.
 
+
 ## 12. Test contract
 
 ### 12.1 Bridge tests
@@ -638,36 +638,43 @@ Do not combine process extraction with the initial protocol correctness fix unle
 8. Old Bridge generation cannot mutate current Host catalog.
 9. Existing mcp_server_* behavior and configuration remain compatible.
 10. Host shutdown closes Bridge integration within the lifecycle bound.
+11. A multi-slot proxy catalog commit emits one Host tools/list_changed after the commit; rollback emits at most one event reflecting the restored catalog.
 
 ### 12.3 Go tunnel-client tests
 
-1. Subscription is registered on the actual working session.
-2. Probe-client behavior is not used as proof of working-session subscription.
-3. Subscription establishment and acknowledgement succeed.
-4. Ordinary request responses are demultiplexed by request ID.
-5. Subscription events are routed by subscription identity.
-6. Normal tools/list and tools/call continue during the long-lived subscription.
-7. No second reader consumes the same stdio stream.
-8. Repeated notifications do not create unbounded refreshes.
-9. tools/list pagination completes before catalog commit.
-10. Add/remove/schema/description changes update the local catalog.
-11. Old session events are discarded after reconnect.
-12. Subscription is cancelled on close and recreated on a new session.
-13. Downstream publication is verified through the real supported adapter.
-14. A downstream publication failure is visible and does not corrupt the local snapshot.
-15. No tool call is replayed because of catalog refresh or reconnect.
+1. A remote subscriptions/listen command is forwarded to the actual Host stdio child.
+2. The acknowledgement and tools/list_changed notifications are forwarded to the matching control-plane request stream.
+3. An ordinary tools/list request completes while the listen command remains active.
+4. An ordinary tools/call completes while the listen command remains active.
+5. Multiple concurrent request IDs receive only their matching responses.
+6. Notifications are routed only to the owning active subscription.
+7. Remote cancellation reaches the correct listen request and releases its resources.
+8. No second reader consumes the same physical stdio stream.
+9. A child restart invalidates all old logical requests and subscriptions.
+10. Late responses from old/retired requests cannot satisfy new requests.
+11. Per-command deadlines retire only the matching logical request.
+12. Unknown/custom JSON-RPC methods remain transparently forwarded.
+13. Existing initialization and initialized-notification behavior remains unchanged.
+14. Intermediate notification forwarding failure is visible and does not corrupt unrelated request routing.
+15. No tool call is replayed because a subscription or catalog notification was lost.
 
 ### 12.4 End-to-end acceptance
 
-The acceptance test must assert the same catalog content at each boundary:
+The acceptance test must assert the same visible catalog at each boundary:
 
 - upstream server tools/list;
 - Bridge committed snapshot;
 - Host tools/list;
-- Go tunnel-client local catalog;
-- downstream/remote tool registry.
+- remote MCP client's tools/list after it receives tools/list_changed.
 
-At least one add, one removal and one schema change must be observed at the downstream boundary without manual refresh or tunnel reconnect. If the supported tunnel protocol cannot satisfy this, the end-to-end requirement remains BLOCKED and the limitation must be documented.
+The test must show:
+- Bridge subscribes to upstream changes and updates Host;
+- remote MCP client opens subscriptions/listen through the tunnel;
+- Go forwards the long-lived stream and ordinary calls concurrently;
+- the remote client receives the event and issues tools/list;
+- add, remove and schema changes are visible remotely without manual refresh or tunnel reconnect.
+
+If the remote control plane/client does not support this flow, the end-to-end requirement remains BLOCKED and must be handled as a separate control-plane design. Do not simulate success by making Go maintain an unrelated local catalog.
 
 ## 13. Diagnostics contract
 
@@ -708,32 +715,36 @@ MCP stdout remains protocol-only. Diagnostics go to stderr or the existing safe 
 - Do not install/update third-party MCP servers automatically.
 - Do not add services, scheduled tasks, startup persistence or privilege elevation.
 
+
 ## 15. Open technical gates
 
 These are implementation questions, not reasons to reopen the approved architecture direction:
 
-1. Confirm the exact Go working stdio session constructor and the ownership boundary for its reader/dispatcher against the current tunnel-client source revision.
-2. Identify the exact downstream publication API/event and prove whether the remote tool registry supports live add/remove/schema updates.
-3. Verify the exact Go SDK v1.7.0 subscription API and cancellation semantics on the working session.
-4. Verify the installed TypeScript SDK 2.4.0 client and server subscription APIs with a disposable stdio fixture.
-5. Confirm whether the in-process Bridge core can share the current proxy registration/update primitives without exposing an intermediate partial catalog.
-6. Select and specify the Host ↔ Bridge Named Pipe control protocol only if process extraction is approved by evidence.
-7. Decide whether resources/prompts are future Bridge catalog types. The first implementation scope is tools only; resources and prompts are not implicitly included.
+1. Verify the exact current Host stdio child/session path and the response-ID/deadline protections that the new multiplexer must preserve.
+2. Prove that the remote MCP client/control plane sends subscriptions/listen for the Host session.
+3. Prove that the control plane keeps the long-lived listen command open while allowing ordinary commands to run concurrently.
+4. Verify intermediate notification ordering and cancellation propagation through the control plane.
+5. Design and test the raw JSON-RPC multiplexer over the existing shared stdio connection; do not attach a handler to the startup probe and call that the fix.
+6. Verify the remote MCP client refreshes tools/list after tools/list_changed and exposes add/remove/schema changes without reconnect.
+7. Verify the installed TypeScript SDK 2.4.0 subscription behavior for Bridge upstream clients and Host catalog projection.
+8. Select and specify the Host ↔ Bridge Named Pipe control protocol only if separate-process extraction is justified.
+9. Decide whether resources/prompts are future Bridge catalog types. The first implementation scope is tools only; resources and prompts are not implicitly included.
 
 A gate may be closed only by source inspection, a disposable protocol test or a documented upstream guarantee. It must not be closed by architectural assumption.
+
 
 ## 16. Definition of done
 
 The technical work is accepted only when:
 
 - Bridge receives upstream change notifications and maintains complete versioned snapshots;
-- Host reflects the committed Bridge catalog and emits its own list-changed notification;
-- Go tunnel-client subscribes on its actual working stdio session;
-- ordinary MCP calls remain concurrent with the subscription;
-- the Go local catalog is refreshed atomically;
-- changes are proven to reach the downstream tool registry;
-- add, remove and schema changes work without manual refresh or tunnel reconnect;
-- stale generations and partial results cannot overwrite current state;
+- Host reflects the committed Bridge catalog and emits its own tools/list_changed notification only after commit;
+- the remote MCP client opens subscriptions/listen through the control plane for the Host session;
+- Go tunnel-client forwards that long-lived request and its notifications over the actual working stdio path;
+- ordinary MCP calls remain concurrent with the active listen request;
+- notification events reach the remote MCP client in order and cancellation is propagated;
+- the remote MCP client requests tools/list and sees add, remove and schema changes without manual refresh or tunnel reconnect;
+- stale generations and partial Bridge/Host snapshots cannot overwrite current state;
 - no mutation is automatically replayed;
 - existing Manager, Host and tunnel lifecycle behavior remains intact;
 - all relevant tests and full regression gates pass.
@@ -807,40 +818,42 @@ Confirmed facts:
 6. serializedForwardingConnection.observeRead() recognizes notifications/tools/list_changed and calls ProtocolObservation.listChanged().
 7. ProtocolObservation.listChanged() only advances diagnostic revision, resets the observed catalog and marks the tools observation partial. It does not issue tools/list and does not construct a callable catalog.
 8. ProtocolObservation parses only tool names, with bounded diagnostic retention; it does not preserve complete tool definitions or schemas.
-9. forwardResponses() can forward notifications received during an active request to the control plane through forwardNotification(). This proves transport-level event forwarding for that active command, not that the remote tool registry applies a refreshed catalog.
-10. Go SDK v1.7.0 source supports ClientOptions.ToolListChangedHandler; on modern protocol negotiation, Client.Connect() opens subscriptions/listen when a handler is configured. This API fact does not change the actual dispatcher topology described above.
+9. forwardResponses() can forward notifications received during an active request to the control plane through forwardNotification(). This is the transport primitive for forwarding a remote-initiated listen stream; it does not prove that the remote tool registry applies a refreshed catalog.
+10. Go SDK v1.7.0 source supports ClientOptions.ToolListChangedHandler and modern auto-subscription, but this API is not used by the transparent main stdio forwarding path and is not the required fix.
+11. The remote MCP client is the subscription owner. Go tunnel-client forwards its subscriptions/listen request, the resulting notifications and subsequent tools/list request; it does not maintain its own tool catalog.
 
 B0 limitation:
 - The Home-PC environment has no go executable and no cached Go SDK v1.7.0 module. A local Go runtime fixture was therefore not executed.
 - Go conclusions above are source-level findings pinned to the installed binary's exact source commit, not runtime test results.
 - The downstream remote registry update mechanism remains unverified and is still a release-blocking gate.
 
+
 ### 17.3 Updated implementation constraints
 
-1. Do not add a handler only to newMcpClient() and call the Go fix complete.
-2. Do not run a long-lived subscription through the existing one-request-at-a-time serialized lifecycle.
+1. Do not add a ToolListChangedHandler only to newMcpClient(); that client belongs to the probe/typed-client path, not the working transparent stdio data path.
+2. Do not run a remote long-lived subscriptions/listen request through the existing one-request-at-a-time serialized lifecycle.
 3. Do not use ProtocolObservation as the production tool catalog.
-4. Keep the current working stdio child ownership and restart/generation fencing, but introduce a session owner capable of one physical reader and concurrent request/response demultiplexing.
-5. Keep subscription event handling non-blocking; catalog refresh must run outside the physical reader.
-6. Before choosing a persistent Go SDK ClientSession, prove that the tunnel/control-plane command model can represent the long-lived subscription and concurrently deliver ordinary MCP calls. If it cannot, the transport/control-plane contract must be redesigned and separately reviewed.
-7. The Go runtime test must be run in a controlled Go 1.27.4 environment matching the installed tunnel-client build toolchain, against a disposable stdio MCP server. Do not install a Go toolchain or alter the Home-PC environment as part of this read-only B0 pass.
+4. Keep the current working stdio child ownership and restart/generation fencing, but introduce a raw JSON-RPC session multiplexer with one physical reader and concurrent logical request/response demultiplexing.
+5. Treat the remote MCP client as the subscription owner; Go forwards its listen request, notifications and cancellation.
+6. Do not make Go call tools/list or maintain a parallel local catalog. The remote client refreshes tools/list after receiving tools/list_changed.
+7. Verify the control-plane stream lifetime and remote refresh behavior before claiming end-to-end propagation.
+8. The Go runtime test must be run in a controlled Go 1.27.4 environment matching the installed tunnel-client build toolchain, against a disposable stdio MCP server. Do not install a Go toolchain or alter the Home-PC environment as part of this read-only B0 pass.
+
 
 ### 17.4 Gate status after B0
 
 | Gate | Status |
 |---|---|
-| TypeScript SDK 2.4.0 subscription API | CLOSED — disposable modern stdio fixture passed |
+| TypeScript SDK 2.4.0 upstream subscription API | CLOSED — disposable modern stdio fixture passed |
 | TypeScript Host list-changed capability and dynamic tool notifications | CLOSED — disposable fixture passed |
 | TypeScript SDK modern protocol default | CLOSED — explicit versionNegotiation: auto required |
-| Go SDK v1.7.0 handler and modern auto-subscription source API | CLOSED — source verified |
-| Go actual working stdio session integration | OPEN — requires session/multiplexer redesign |
-| Go concurrent ordinary requests while subscription is active | BLOCKED by current serialized lifecycle; redesign and test required |
+| Go SDK v1.7.0 ClientSession subscription API | VERIFIED AS SDK CAPABILITY; NOT USED BY THE MAIN TRANSPARENT PROXY PATH |
+| Go actual working stdio multiplexing | OPEN — requires raw JSON-RPC session/multiplexer design and runtime tests |
+| Remote subscriptions/listen request through the control plane | OPEN — remote request origin and stream behavior not verified |
+| Concurrent ordinary requests while remote listen is active | BLOCKED by current serialized lifecycle; redesign and test required |
 | Full Go runtime fixture | OPEN — Go toolchain unavailable on Home-PC |
-| Downstream live remote catalog publication | OPEN — control-plane/remote registry behavior not proven |
+| Remote client tools/list refresh after notification | OPEN — remote client behavior not proven |
 | End-to-end add/remove/schema propagation | OPEN — must be proven at remote boundary |
-
-**B0 outcome:** TypeScript upstream subscription mechanics are technically proven on a disposable modern stdio fixture. The Host SDK already provides the required server-side capability and dynamic notifications. The Go side cannot be fixed by adding a callback to the probe client; it requires a persistent, multiplexed working-session design and a separately verified downstream publication path. No production source, dependency, configuration or running process was changed.
-
 
 ### 17.5 Go SDK ClientSession suitability for transparent tunnel forwarding
 
@@ -873,3 +886,25 @@ docs/architecture/GO_STDIO_SESSION_MULTIPLEXER_CONTRACT_2026-12-08.md
 That document specifies the generation-scoped raw JSON-RPC multiplexer over the existing shared stdio connection, logical request routing, one-reader rule, subscription registry, cancellation, backpressure, child-generation fencing, compatibility constraints and G0-G4 test sequence.
 
 The multiplexer design is a technical recommendation only. It does not change the owner-approved architecture direction and does not authorize production implementation.
+
+
+### 17.7 Host tools/list_changed notification batching
+
+The TypeScript SDK 2.4.0 server implementation was inspected after the disposable subscription fixture:
+
+- each registerTool() operation calls sendToolListChanged();
+- each RegisteredTool.update() operation calls sendToolListChanged();
+- a disposable modern stdio fixture with three tool mutations separated in time produced three distinct client onChanged callbacks.
+
+Implication:
+- a Bridge catalog refresh that changes several preallocated Host proxy slots can produce a burst of Host tools/list_changed notifications;
+- the remote MCP client may perform repeated tools/list refreshes for one logical Bridge catalog commit unless the Host side batches the notifications or the remote side is proven to coalesce them.
+
+B2 must therefore include a notification-batching contract around Host proxy catalog commits:
+1. apply all proxy-slot changes as one synchronous/atomic catalog transaction;
+2. suppress intermediate list-changed emissions only within that transaction;
+3. emit one Host tools/list_changed after the new catalog is committed;
+4. if the transaction rolls back, emit at most one notification reflecting the restored public catalog;
+5. do not suppress independent native Host tool changes outside the transaction.
+
+A disposable fixture verified a synchronous wrapper around the public McpServer.sendToolListChanged() method: three tool mutations inside one batch produced one onChanged callback containing the final three-tool catalog; a later independent update outside the batch produced its own callback. Batching is therefore technically feasible without changing SDK internals. The fixture wrapper was temporary and removed; production was not changed. B2 must still test failure rollback, native Host tool changes outside a batch, asynchronous notification errors and preservation of the original method return semantics. Keep the batch synchronous; do not await inside it.
