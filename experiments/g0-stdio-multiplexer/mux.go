@@ -1,4 +1,4 @@
-﻿package g0mux
+package g0mux
 
 import (
 	"bufio"
@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 )
+
+const maxRetiredWireIDs = 1024
 
 var ErrSessionClosed = errors.New("stdio session closed")
 var ErrSubscriptionOverflow = errors.New("subscription event queue overflow")
@@ -66,12 +68,13 @@ func (s *Subscription) Err() error {
 type Session struct {
 	conn wireConn
 
-	writeMu sync.Mutex
-	mu      sync.Mutex
-	nextID  atomic.Uint64
-	pending map[string]*pendingRequest
-	subs    map[string]*Subscription
-	retired map[string]struct{}
+	writeMu      sync.Mutex
+	mu           sync.Mutex
+	nextID       atomic.Uint64
+	pending      map[string]*pendingRequest
+	subs         map[string]*Subscription
+	retired      map[string]struct{}
+	retiredOrder []string
 
 	closed    chan struct{}
 	closeOnce sync.Once
@@ -140,6 +143,7 @@ func (s *Session) OpenSubscription(ctx context.Context, callerID json.RawMessage
 		return sub, nil
 	case <-ctx.Done():
 		s.retire(wireKey(wireID))
+		sub.finish(ctx.Err())
 		return nil, ctx.Err()
 	case <-s.closed:
 		return nil, s.sessionErr()
@@ -184,9 +188,22 @@ func (s *Session) register(id string, p *pendingRequest, sub *Subscription) erro
 func (s *Session) retire(id string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.retireLocked(id)
+}
+
+func (s *Session) retireLocked(id string) {
 	delete(s.pending, id)
 	delete(s.subs, id)
+	if _, exists := s.retired[id]; exists {
+		return
+	}
 	s.retired[id] = struct{}{}
+	s.retiredOrder = append(s.retiredOrder, id)
+	if len(s.retiredOrder) > maxRetiredWireIDs {
+		oldest := s.retiredOrder[0]
+		s.retiredOrder = s.retiredOrder[1:]
+		delete(s.retired, oldest)
+	}
 }
 
 func (s *Session) writeMessage(v any) error {
@@ -202,8 +219,27 @@ func (s *Session) writeMessage(v any) error {
 		return s.sessionErr()
 	default:
 	}
-	_, err = s.conn.Write(raw)
+	err = writeFull(s.conn, raw)
+	if err != nil {
+		s.failSession(fmt.Errorf("write stdio frame: %w", err))
+	}
 	return err
+}
+
+func writeFull(w io.Writer, data []byte) error {
+	for len(data) > 0 {
+		n, err := w.Write(data)
+		if n > 0 {
+			data = data[n:]
+		}
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return io.ErrShortWrite
+		}
+	}
+	return nil
 }
 
 func (s *Session) readLoop() {
@@ -292,8 +328,7 @@ func (s *Session) route(raw json.RawMessage) {
 	case sub.Events <- Event{Raw: raw}:
 	default:
 		s.mu.Lock()
-		delete(s.subs, wireKey(subID))
-		delete(s.pending, wireKey(subID))
+		s.retireLocked(wireKey(subID))
 		s.mu.Unlock()
 		sub.finish(ErrSubscriptionOverflow)
 	}
@@ -308,6 +343,7 @@ func (s *Session) failSession(err error) {
 		s.subs = make(map[string]*Subscription)
 		close(s.closed)
 		s.mu.Unlock()
+		_ = s.conn.Close()
 		for _, p := range pending {
 			if p.sub != nil {
 				select {

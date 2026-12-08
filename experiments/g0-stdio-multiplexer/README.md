@@ -1,44 +1,52 @@
-﻿# G0 вЂ” isolated Go stdio multiplexer prototype
+# G0/G1 — isolated Go stdio session multiplexer
 
-**Status:** disposable experiment; not production code.
-**Toolchain:** Go 1.27.4 Windows/amd64, unpacked under the user's temporary directory (not installed globally).
-**Scope:** one real child process, one newline-delimited stdio connection, one reader, serialized writes, concurrent outstanding JSON-RPC requests, a long-lived `subscriptions/listen` lifecycle, subscription-ID notification routing, cancellation, child exit and late-response retirement.
-
-## Why the prototype uses raw JSON-RPC
-
-The production tunnel is a transparent forwarding layer. The Go SDK typed client API does not provide a generic arbitrary JSON-RPC pass-through operation, so G0 isolates the transport/router mechanics with standard-library JSON framing. This avoids accidentally narrowing the tunnel's method surface. The protocol messages are shaped according to MCP stdio and subscriptions/listen semantics; this prototype is not an MCP SDK server implementation.
+**Status:** G0 and G1 passed; disposable experiment only, not production code.
+**Toolchain:** Go 1.27.4 Windows/amd64, unpacked under the user's temporary directory.
+**Scope:** newline-delimited stdio, one reader, serialized full writes, concurrent JSON-RPC requests, long-lived subscriptions, request-ID demultiplexing, bounded retired-ID tracking, cancellation and child exit.
 
 ## Run
 
-From this directory, using the isolated toolchain:
+From this directory:
 
 ```powershell
-$go = "$env:LOCALAPPDATA\Temp\rcommander-g0-go1274\sdk\go\bin\go.exe"
-& $go version
-& $go test -count=20 ./...
-& $go vet ./...
+$env:GOROOT = "$env:LOCALAPPDATA\Temp\rcommander-g0-go1274\sdk\go"
+$env:GOTOOLCHAIN = "local"
+$env:GOCACHE = "$env:LOCALAPPDATA\Temp\rcommander-g0-go1274\gocache"
+& "$env:GOROOT\bin\go.exe" version
+& "$env:GOROOT\bin\go.exe" test -count=50 ./...
+& "$env:GOROOT\bin\go.exe" vet ./...
 ```
 
-The toolchain is intentionally not added to PATH and does not modify machine-wide Go settings.
+Go is invoked by absolute path. The experiment does not install Go globally, modify PATH, or change machine-wide Go settings.
 
-## Test coverage
+## G0 coverage
 
-- Concurrent `tools/call` and `tools/list` while a subscription remains active.
-- Out-of-order responses mapped to their original caller IDs.
-- Long-lived subscription acknowledgement and `notifications/tools/list_changed` routing by `io.modelcontextprotocol/subscriptionId`.
-- Cancellation via `notifications/cancelled` and terminal response.
-- Late response after timeout cannot satisfy a subsequent request.
-- Child-process exit releases pending requests.
+- A real disposable child process connected through OS stdin/stdout pipes.
+- Sixteen concurrent `tools/call` requests plus `tools/list` while a subscription is active.
+- Out-of-order responses restored to original caller IDs.
+- Subscription acknowledgement and `notifications/tools/list_changed` routing by `io.modelcontextprotocol/subscriptionId`.
+- Two independent subscriptions and cancellation of one without affecting the other.
+- Late response after timeout cannot satisfy another request.
+- Child exit releases pending calls.
 
-## Known G0 limitations
+## G1 coverage
 
-- No production integration with `stdioCommandTransport`, dispatcher or tunnel control plane.
-- No reconnect supervisor or generation replacement yet.
-- No stress/soak or race-detector result is claimed until actually run.
-- Queue overflow currently terminates only the affected subscription; policy needs review before G1.
-- Tombstone retention is unbounded in this disposable prototype; production must use bounded TTL/capacity.
-- G0 does not prove that a remote control plane keeps a long-lived command open or that the remote MCP client applies refreshed tools/list results.
+- Partial writes are completed; zero-progress writes return `io.ErrShortWrite`.
+- Unknown response IDs and malformed JSON-RPC frames fail the session.
+- Closing the session releases pending calls.
+- Subscription queue overflow retires its long-lived request ID; a later terminal response does not poison the shared session.
+- Retired wire-ID tombstones are bounded to 1024 entries.
+- Write failure closes the underlying connection and releases the call.
+- Subscription-open timeout ignores a late acknowledgement and leaves the session usable.
+- Caller JSON-RPC ID type (numeric vs string) is preserved.
 
-## Promotion rule
+## Known limits
 
-Only after G0 tests pass should the design proceed to G1 unit tests and G2 integration fixture. No production source, configuration, active tunnel process or deployment is modified by this experiment.
+- No production integration with the tunnel-client dispatcher or its child-session owner.
+- No reconnect supervisor or child-generation fencing.
+- No queue backpressure recovery beyond fail-and-retire for the affected subscription.
+- Race detector not run: isolated toolchain reports `CGO_ENABLED=0`; GCC/Clang were not available.
+- The prototype uses raw JSON-RPC to preserve transparent method forwarding; it does not prove compatibility with the pinned Go SDK typed client API.
+- G0/G1 do not prove control-plane stream lifetime, remote cancellation, remote-client subscription behavior, or end-to-end remote catalog refresh.
+
+See `docs/architecture/G0_GO_STDIO_MULTIPLEXER_RESULTS_2026-12-08.md` and `docs/architecture/G1_GO_STDIO_MULTIPLEXER_UNIT_TESTS_2026-12-08.md`.

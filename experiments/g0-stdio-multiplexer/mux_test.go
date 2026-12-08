@@ -1,4 +1,4 @@
-﻿package g0mux
+package g0mux
 
 import (
 	"bufio"
