@@ -16,6 +16,7 @@ const maxRetiredWireIDs = 1024
 
 var ErrSessionClosed = errors.New("stdio session closed")
 var ErrSubscriptionOverflow = errors.New("subscription event queue overflow")
+var ErrNotificationOverflow = errors.New("session notification queue overflow")
 
 type wireConn interface {
 	io.Reader
@@ -66,7 +67,8 @@ func (s *Subscription) Err() error {
 }
 
 type Session struct {
-	conn wireConn
+	conn   wireConn
+	Events chan Event
 
 	writeMu      sync.Mutex
 	mu           sync.Mutex
@@ -83,7 +85,7 @@ type Session struct {
 
 func NewSession(conn wireConn) *Session {
 	s := &Session{
-		conn: conn, pending: make(map[string]*pendingRequest),
+		conn: conn, Events: make(chan Event, 64), pending: make(map[string]*pendingRequest),
 		subs: make(map[string]*Subscription), retired: make(map[string]struct{}),
 		closed: make(chan struct{}),
 	}
@@ -121,6 +123,17 @@ func (s *Session) Call(ctx context.Context, callerID json.RawMessage, method str
 	}
 }
 
+func (s *Session) Notify(ctx context.Context, method string, params any) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	select {
+	case <-s.closed:
+		return s.sessionErr()
+	default:
+	}
+	return s.writeMessage(map[string]any{"jsonrpc": "2.0", "method": method, "params": params})
+}
 func (s *Session) OpenSubscription(ctx context.Context, callerID json.RawMessage, notifications map[string]any) (*Subscription, error) {
 	wireID := s.nextWireID()
 	sub := newSubscription(wireID)
@@ -141,6 +154,13 @@ func (s *Session) OpenSubscription(ctx context.Context, callerID json.RawMessage
 			return nil, err
 		}
 		return sub, nil
+	case raw := <-p.response:
+		var response map[string]json.RawMessage
+		_ = json.Unmarshal(raw, &response)
+		if rpcErr, ok := response["error"]; ok {
+			return nil, fmt.Errorf("subscriptions/listen rejected: %s", string(rpcErr))
+		}
+		return nil, errors.New("subscriptions/listen ended before acknowledgement")
 	case <-ctx.Done():
 		s.retire(wireKey(wireID))
 		sub.finish(ctx.Err())
@@ -308,6 +328,11 @@ func (s *Session) route(raw json.RawMessage) {
 	var subID string
 	_ = json.Unmarshal(meta["io.modelcontextprotocol/subscriptionId"], &subID)
 	if subID == "" {
+		select {
+		case s.Events <- Event{Raw: raw}:
+		default:
+			s.failSession(ErrNotificationOverflow)
+		}
 		return
 	}
 
