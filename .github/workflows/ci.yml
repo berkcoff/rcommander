@@ -63,7 +63,7 @@ jobs:
       - name: MCP SDK read-only protocol smoke test
         run: npm run smoke
         env:
-          ZONE_MCP_SMOKE_READ_ONLY: '1'
+          RCOMMANDER_SMOKE_READ_ONLY: '1'
       - name: Dependency audit
         run: npm audit --audit-level=high
 
@@ -109,6 +109,6 @@ jobs:
       - name: MCP SDK read-only protocol smoke test
         run: npm run smoke
         env:
-          ZONE_MCP_SMOKE_READ_ONLY: '1'
+          RCOMMANDER_SMOKE_READ_ONLY: '1'
       - name: Dependency audit
         run: npm audit --audit-level=high
