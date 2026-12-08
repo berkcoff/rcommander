@@ -4,7 +4,11 @@ import { createRCommanderServer } from './mcp-server.js';
 import { HostLifecycle } from './operations/host-lifecycle.js';
 
 const lifecycle = new HostLifecycle();
-const handle = serveStdio(() => createRCommanderServer(lifecycle), {
+const handle = serveStdio(async () => {
+  const server = createRCommanderServer(lifecycle);
+  await lifecycle.startup();
+  return server;
+}, {
   onerror(error) {
     // Never write diagnostics to stdout: it is reserved for MCP framing.
     process.stderr.write('RCommander stdio transport error: ' + error.name + '\n');
@@ -30,4 +34,5 @@ function shutdown(): Promise<void> {
 
 process.once('SIGINT', () => { void shutdown(); });
 process.once('SIGTERM', () => { void shutdown(); });
+process.once('SIGBREAK', () => { void shutdown(); });
 process.stdin.once('end', () => { void shutdown(); });

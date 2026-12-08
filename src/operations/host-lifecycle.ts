@@ -12,8 +12,24 @@ export class HostLifecycle {
   readonly #idleWaiters = new Set<() => void>();
   #state: HostLifecycleState = 'ACCEPTING';
   #active = 0;
+  #startupPromise: Promise<void> | undefined;
   #shutdownPromise: Promise<{ forced: boolean }> | undefined;
+  readonly #startupHooks = new Set<() => Promise<void> | void>();
   readonly #shutdownHooks = new Set<() => Promise<void> | void>();
+  registerStartupHook(hook: () => Promise<void> | void): () => void {
+    if (this.#state !== 'ACCEPTING' || this.#startupPromise) throw new HostShuttingDownError();
+    this.#startupHooks.add(hook);
+    return () => this.#startupHooks.delete(hook);
+  }
+  startup(): Promise<void> {
+    if (this.#startupPromise) return this.#startupPromise;
+    if (this.#state !== 'ACCEPTING') throw new HostShuttingDownError();
+    this.#startupPromise = (async () => {
+      for (const hook of [...this.#startupHooks]) await hook();
+      this.#startupHooks.clear();
+    })();
+    return this.#startupPromise;
+  }
   registerShutdownHook(hook: () => Promise<void> | void): () => void {
     if (this.#state !== 'ACCEPTING') throw new HostShuttingDownError();
     this.#shutdownHooks.add(hook);
@@ -58,6 +74,7 @@ export class HostLifecycle {
       let closeTimer: NodeJS.Timeout | undefined;
       const closeResult = await Promise.race([
         Promise.resolve().then(async () => {
+          if (this.#startupPromise) await this.#startupPromise.catch(() => undefined);
           for (const hook of [...this.#shutdownHooks]) await hook();
           this.#shutdownHooks.clear();
           await closeTransport();

@@ -1,3 +1,111 @@
+# CURRENT AUTHORITATIVE ROADMAP — ZM-024 / ZM-025 — 2026-12-08
+
+**This section is the current execution authority.** It supersedes earlier roadmap ordering/status statements below wherever they conflict with ZM-024 or the current accepted implementation evidence. Dated entries are retained as project history; they must not be interpreted as active gates when superseded here.
+
+## Product objective
+
+Deliver the complete capability for ChatGPT to discover and invoke tools from MCP servers running on the user's local PC through RCommander, and receive their results:
+
+**ChatGPT -> MCP connection / Secure Tunnel -> RCommander Host -> MCP Manager / MCP Bridge -> configured local MCP server -> result back to ChatGPT.**
+
+Bridge is an internal Node.js / TypeScript subsystem, not a separate product. Filesystem, Git and other MCP servers are examples, not an exhaustive or hard-coded list.
+
+Canonical integrated description: `docs/architecture/CHATGPT_LOCAL_MCP_ACCESS_ARCHITECTURE.md`. Binding owner decision: ZM-024 in `docs/DECISION_LOG.md`. The earlier Bridge ADR remains historical where it conflicts with the superseding Section 24 / ZM-024 correction.
+
+## Accepted implementation baseline
+
+The following are accepted and are not in the remaining implementation queue:
+
+- Package & Module Management — ACCEPTED.
+- Stage 5 base Git and development workflows — BASE ACCEPTED / LIVE ACCEPTED.
+- Stage 7 Desktop Adapter — LIVE ACCEPTED.
+- Stage 6 Windows Launcher — LIVE ACCEPTED.
+- MCP Server Manager — local and live registry acceptance recorded; stdio and Streamable HTTP upstream support, discovery, namespaced proxy calls, enabled-entry Host auto-start and identity-checked shutdown implemented.
+- Global Prompts & Skills — local acceptance and live ChatGPT invocation/rendering acceptance recorded.
+- B0 MCP protocol/SDK verification — COMPLETE.
+- B1 Node.js / TypeScript MCP Bridge Core — COMPLETE in the current working tree.
+- B2 Host integration and transactional Bridge catalog projection — COMPLETE in the current working tree.
+
+P1 is now verified through a real ChatGPT-to-local-upstream tool call; this does not imply P2 transport notification/reconnect behavior is complete.
+
+## Current execution order - owner-confirmed
+
+| Priority | Work item | Current state |
+|---:|---|---|
+| 1 | **P1 - Real ChatGPT invocation of a local MCP-server tool** | **COMPLETE - LIVE CHATGPT-TO-UPSTREAM CALL VERIFIED 2026-12-08** |
+| 2 | **P2 - Notifications, subscriptions, cancellation and reconnect through the existing transport** | **OPEN - capability assessment after P1** |
+| 3 | **P3 - Extract Bridge into a separate process** | **DEFERRED** |
+| 4 | **Installed Tools Discovery** | **APPROVED BACKLOG** |
+
+### 1. P1 — Core product end-to-end acceptance
+
+**COMPLETE - LIVE PRODUCT ACCEPTANCE RECORDED 2026-12-08.**
+
+Using the actual configured ChatGPT MCP connection / Secure Tunnel and a real configured local upstream MCP server:
+
+1. RCommander starts and connects to the local upstream MCP server.
+2. The upstream tool is discovered by Bridge and projected by Host.
+3. ChatGPT discovers that tool through the RCommander endpoint.
+4. ChatGPT invokes the tool.
+5. The local server performs the operation and returns a result.
+6. ChatGPT receives the expected result through the same path.
+
+P1 was completed through the actual ChatGPT MCP connection: the caller listed the Playwright upstream tools and invoked browser_tabs through the stable powershell_execute gateway; ChatGPT received the upstream result. Exact evidence is in docs/specifications/CHATGPT_FROZEN_CATALOG_GATEWAY.md. Dynamic catalog notification propagation, reconnect and cancellation across the external transport remain P2.
+
+### 2. P2 - Notifications, subscriptions, cancellation and reconnect through the existing external transport
+
+**OPEN / CAPABILITY ASSESSMENT AFTER P1.**
+
+Assess and, where supported by the existing transport, verify:
+- upstream `tools/list_changed` propagation to the remote ChatGPT MCP client;
+- long-lived subscriptions and cancellation;
+- concurrent requests and independent upstream-server behavior;
+- tunnel/Host restart, reconnect and recovery;
+- accurate health and error reporting.
+
+Keep basic tool discovery/invocation separate from dynamic catalog notifications. If the external transport cannot carry an advanced behavior, first assess a Node.js / TypeScript Host or Bridge solution. Otherwise document the limitation and its product impact. Do not expand scope implicitly.
+
+### 3. P3 — Separate-process Bridge extraction
+
+**DEFERRED.**
+
+The current Bridge is in-process with Host. Consider extraction only if concrete evidence demonstrates a need for process isolation, independent lifecycle, reuse or fault containment. It is not required for P1.
+
+### 4. Installed Tools Discovery - approved backlog
+
+The Stage 5 Installed Tools Discovery extension remains an approved backlog item from the earlier delivery order. It is not a prerequisite for P1 and must not displace the core ChatGPT-to-local-MCP acceptance. Reassess its priority after P1/P2 based on product value and current owner direction.
+
+## Binding scope boundaries
+
+- **No new Go development.** The deployed Secure Tunnel / tunnel-client is an existing external transport dependency. No Go B3 phase, Go source checkout search, Go multiplexer implementation or Go source modification is part of this roadmap.
+- Do not treat catalog synchronization as the primary product objective; it supports tool availability but is secondary to successful tool invocation and result delivery.
+- Host remains the authoritative MCP Server endpoint connected to the external transport.
+- Manager owns upstream configuration, validation, credentials, transport construction, process identity and lifecycle.
+- Bridge owns upstream MCP sessions, catalog discovery/aggregation, refresh and routing.
+- Local MCP servers are independently configured. New entries default to disabled and configuration never installs packages. At Host startup, every entry with enabled=true auto-starts; disabled entries are skipped. Enabling an entry while Host is already running does not launch it immediately: call mcp_server_start or restart RCommander. Host shutdown closes managed upstreams; the next Host instance reads the same mcp.json and starts enabled entries.
+- Preserve existing user modifications, untracked experiments and references. No blanket staging, destructive Git operation, commit or push is implied by this roadmap update.
+- Release/version changes remain governed by the separate release gates; current product version remains 0.2.0 until those gates are satisfied.
+
+## Local Windows launch and visibility (current behavior)
+
+The production local path is managed by the CLI:
+- `rcommander start` starts the managed production stdio tunnel; the managed Tunnel Client is launched as a hidden process and the MCP Host runs as its stdio child.
+- `rcommander status`, `rcommander tunnel status` and `rcommander tunnel doctor` provide read-only status/identity/health checks.
+- The managed Tunnel Client log is written to `%USERPROFILE%\.RCommander\logs\tunnel-client.log`.
+- The repository's existing `Start-RCommander.ps1` is a user-owned, untracked launcher wrapper. Preserve it. It calls the globally installed `rcommander start`; it does not stream Host stdout into the console.
+- A separate RCommander-Console.ps1 and Desktop shortcut RCommander-Console.lnk provide a visible development-console path: build the local checkout, run npm run cli -- start, show status / tunnel status / tunnel doctor, then follow the last 30 lines of the managed Tunnel Client log. Ctrl+C stops log viewing only; it does not stop the managed RCommander runtime. The script does not redirect or expose the MCP Host stdio protocol stream.
+- For a development checkout, build first and run the local CLI with `npm run cli -- start`; then inspect with `npm run cli -- status`, `npm run cli -- tunnel status` and `npm run cli -- tunnel doctor`. Follow the managed log in a second PowerShell window with `Get-Content "$env:USERPROFILE\.RCommander\logs\tunnel-client.log" -Tail 50 -Wait`.
+- This is a managed background runtime, not a foreground console-host mode. A visible CLI success message and a RUNNING status/doctor result confirm the managed tunnel process and health listener; the real P1 ChatGPT-to-upstream invocation is recorded in CHATGPT_FROZEN_CATALOG_GATEWAY.md. Do not run the stdio Host executable directly in an interactive console: stdout is the MCP protocol stream and must remain protocol-clean.
+
+## Documentation authority
+
+- Product topology, component responsibilities, implementation and P1/P2/P3 criteria: `docs/architecture/CHATGPT_LOCAL_MCP_ACCESS_ARCHITECTURE.md`.
+- Binding owner scope: `docs/DECISION_LOG.md`, ZM-024.
+- Detailed B1/B2 implementation and tests: the Bridge implementation contract and B1/B2 progress/review documents listed in the canonical architecture.
+- This roadmap controls the active work order. Earlier dated sequence sections below are historical records wherever they conflict with this current ZM-024 section.
+
+---
+
 # ZM-017 Stage 4 acceptance and Stage 5 implementation - 2026-12-07
 
 **Stage 1 documentation: COMPLETE. Stage 2 filesystem tools: COMPLETE. Stage 3 process/application management: COMPLETE / LIVE ACCEPTED. Stage 4 Windows resources: LIVE ACCEPTED / SERVICE TRANSITION EDGE PENDING. Stage 5 Git and development workflows: BASE ACCEPTED. Package & Module Management: ACCEPTED. Stage 7 Desktop Adapter: LIVE ACCEPTED. Stage 6 Windows Launcher: LIVE ACCEPTED / VERIFIED TWO-VERSION INSTALL AND ROLLBACK / FULL REGRESSION AND LIVE TUNNEL ACCEPTANCE PASSED. MCP Server Manager: LIVE ACCEPTED / SEQUENTIAL THINKING, CONTEXT7 AND SERENA LOCAL PROXY TESTS PASSED / REFRESHED CHATGPT SECURE TUNNEL REGISTRY ACCEPTED WITH 83 TOOLS. Global Prompts & Skills: LIVE ACCEPTED / CRUD, ENABLE-DISABLE AND FOUR ADAPTERS VERIFIED LOCALLY / LIVE CHATGPT TOOL INVOCATION AND FOUR-ADAPTER RENDERING ACCEPTED.**
@@ -438,7 +546,8 @@ Home-PC Windows 10 Pro: typecheck PASS; Vitest **61/61** PASS (7 files); build P
 - ZM-012 / OD-ACT-05 local consent modes remain unresolved; OD-ACT-06/08 and OD-AUTH-01/ZM-013/ZM-014 require reassessment. Do not continue implementation based on their old assumptions until the revised architecture is approved.
 - This is a documentation/architecture direction, not blanket production implementation authorization. No production code or capabilities were changed.
 
-\n
+
+
 
 ## Owner decision - remove local ZM-012 consent modes - 2026-12-05
 

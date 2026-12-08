@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createOperationContext } from '../src/operations/context.js';
 import { McpServerManager, type ManagerConfig } from '../src/mcp-manager.js';
+import { RCOMMANDER_VERSION } from '../src/version.js';
 
 const enabled = process.env.RCOMMANDER_EXTERNAL_MCP_TESTS === '1';
 const root = process.cwd();
@@ -19,7 +20,7 @@ async function runUpstream(
   config: ManagerConfig['mcpServers'][string],
   verify: (client: Client, tools: Array<{ name: string }>) => Promise<void>
 ): Promise<void> {
-  const host = new McpServer({ name: 'rcommander-external-acceptance', version: '0.2.0' });
+  const host = new McpServer({ name: 'rcommander-external-acceptance', version: RCOMMANDER_VERSION });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'rcommander-external-acceptance-client', version: '1.0.0' });
   const managerConfig: ManagerConfig = { version: 1, mcpServers: { [id]: config } };

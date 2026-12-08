@@ -7,9 +7,10 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash, randomUUID } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
+import { RCOMMANDER_VERSION } from './version.js';
 
 const serverPath = join(dirname(fileURLToPath(import.meta.url)), 'index.js');
-const client = new Client({ name: 'rcommander-smoke-client', version: '0.3.0' });
+const client = new Client({ name: 'rcommander-smoke-client', version: RCOMMANDER_VERSION });
 const transport = new StdioClientTransport({ command: process.execPath, args: [serverPath] });
 function textOf(result: any, name: string): string {
   if (result.isError) throw new Error(name + ' returned isError: ' + JSON.stringify(result.content));
@@ -23,9 +24,12 @@ try {
   await client.connect(transport);
   const listed = await client.listTools();
   const names = listed.tools.map((tool) => tool.name);
-  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard', 'mcp_server_list', 'mcp_server_configure', 'mcp_server_enable', 'mcp_server_disable', 'mcp_server_remove', 'mcp_server_start', 'mcp_server_stop', 'mcp_server_restart', 'mcp_server_status', 'mcp_server_refresh', 'mcp_server_tools_list', 'prompt_list', 'prompt_get', 'prompt_create', 'prompt_update', 'prompt_set_enabled', 'prompt_delete', 'skill_list', 'skill_get', 'skill_create', 'skill_update', 'skill_set_enabled', 'skill_delete', 'ai_context_adapter_list', 'ai_context_render'];
-  if (JSON.stringify(names) !== JSON.stringify(expected)) throw new Error('Unexpected MCP tool registry: ' + names.join(', '));
-  console.log('[PASS] MCP initialize/list_tools: ' + names.length + ' tools: ' + names.join(', '));
+  const expected = ['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard', 'mcp_server_list', 'mcp_server_configure', 'mcp_server_enable', 'mcp_server_disable', 'mcp_server_remove', 'mcp_server_start', 'mcp_server_stop', 'mcp_server_restart', 'mcp_server_status', 'mcp_server_refresh', 'mcp_server_tools_list', 'mcp_server_tool_call', 'prompt_list', 'prompt_get', 'prompt_create', 'prompt_update', 'prompt_set_enabled', 'prompt_delete', 'skill_list', 'skill_get', 'skill_create', 'skill_update', 'skill_set_enabled', 'skill_delete', 'ai_context_adapter_list', 'ai_context_render'];
+  const dynamicNames = names.filter((name) => name.startsWith('mcp_') && name.includes('__'));
+  const nativeNames = names.filter((name) => !(name.startsWith('mcp_') && name.includes('__')));
+  if (JSON.stringify(nativeNames) !== JSON.stringify(expected)) throw new Error('Unexpected native MCP tool registry: ' + nativeNames.join(', '));
+  if (dynamicNames.some((name) => !/^mcp_.+__.+$/.test(name))) throw new Error('Malformed namespaced upstream tool name.');
+  console.log('[PASS] MCP initialize/list_tools: ' + nativeNames.length + ' native tools and ' + dynamicNames.length + ' dynamic upstream tools.');
   const managerList = jsonOf(await client.callTool({ name: 'mcp_server_list', arguments: {} }, { timeout: 90_000 }), 'mcp_server_list');
   if (!Array.isArray(managerList.servers)) throw new Error('mcp_server_list response invalid.');
   const adapters = jsonOf(await client.callTool({ name: 'ai_context_adapter_list', arguments: {} }), 'ai_context_adapter_list');
@@ -37,7 +41,7 @@ try {
 
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
-  if (status.status !== 'ok' || status.service !== 'rcommander' || status.version !== '0.3.0') throw new Error('system_info returned an invalid status.');
+  if (status.status !== 'ok' || status.service !== 'rcommander' || status.version !== RCOMMANDER_VERSION) throw new Error('system_info returned an invalid status.');
   for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'desktop', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
   console.log('[PASS] system_info: status, service, version and declared capabilities');
 
@@ -163,6 +167,8 @@ try {
     if (!discovered.tools.some((tool: any) => tool.proxyName === 'mcp_' + managerId + '__echo')) throw new Error('MCP tool aggregation did not expose the namespaced echo tool.');
     const echoed = await client.callTool({ name: 'mcp_' + managerId + '__echo', arguments: { text: 'aggregated stdio works' } });
     if (textOf(echoed, 'aggregated stdio echo') !== 'aggregated stdio works') throw new Error('Aggregated stdio tool returned an unexpected result.');
+    const stableGateway = jsonOf(await client.callTool({ name: 'mcp_server_tool_call', arguments: { serverId: managerId, toolName: 'echo', arguments: { text: 'stable gateway works' } } }), 'mcp_server_tool_call');
+    if (stableGateway.content?.[0]?.text !== 'stable gateway works') throw new Error('Stable MCP tool gateway returned an unexpected result.');
     const refreshed = jsonOf(await client.callTool({ name: 'mcp_server_refresh', arguments: { serverId: managerId } }), 'mcp_server_refresh');
     if (refreshed.refreshed !== true || refreshed.toolCount !== 2) throw new Error('MCP tool refresh failed.');
     const restarted = jsonOf(await client.callTool({ name: 'mcp_server_restart', arguments: { serverId: managerId } }), 'mcp_server_restart');

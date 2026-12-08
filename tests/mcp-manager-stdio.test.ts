@@ -101,3 +101,42 @@ describe('MCP Server Manager stdio transport', () => {
   });
 
 });
+
+  it('fails closed when a managed stdio PID is reused with a different creation time', async () => {
+    const fixturePath = path.join(process.cwd(), 'tests', 'fixtures', 'stdio-echo-server.mjs');
+    const config: ManagerConfig = {
+      version: 1,
+      mcpServers: {
+        fixture: { transport: 'stdio', enabled: true, command: process.execPath, args: [fixturePath], cwd: process.cwd(), env: {}, secretRefs: {} }
+      }
+    };
+    let creationTime = '2026-12-08T00:00:00.000Z';
+    const host = new McpServer({ name: 'stdio-identity-host', version: '1.0.0' });
+    const [hostClientTransport, hostServerTransport] = InMemoryTransport.createLinkedPair();
+    const manager = new McpServerManager(host, {
+      loadConfig: async () => structuredClone(config),
+      getProcessDetails: async (pid) => ({ pid, creationTime } as any)
+    });
+    await host.connect(hostServerTransport);
+    const hostClient = new Client({ name: 'stdio-identity-client', version: '1.0.0' });
+    await hostClient.connect(hostClientTransport);
+    const operation = createOperationContext({ timeoutMs: 45_000 });
+    let pid: number | undefined;
+    try {
+      const started = await manager.start('fixture', operation.context) as { pid?: number; state: string };
+      pid = started.pid;
+      expect(started.state).toBe('running');
+      expect(pid).toBeGreaterThan(0);
+      creationTime = '2026-12-08T00:00:01.000Z';
+      const status = await manager.status('fixture', operation.context) as { state: string };
+      expect(status.state).toBe('disconnected');
+      const tools = await hostClient.listTools();
+      expect(tools.tools.map((tool) => tool.name)).not.toContain('mcp_fixture__echo');
+      expect(await waitUntilExited(pid!)).toBe(true);
+    } finally {
+      operation.dispose();
+      await hostClient.close().catch(() => undefined);
+      await host.close().catch(() => undefined);
+      if (pid && isProcessAlive(pid)) throw new Error('PID-reused stdio child survived fail-closed cleanup.');
+    }
+  });

@@ -1,7 +1,7 @@
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport, McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createOperationContext } from '../src/operations/context.js';
 import { HostLifecycle } from '../src/operations/host-lifecycle.js';
 import {
@@ -57,6 +57,7 @@ describe('MCP Server Manager', () => {
     await upstream.connect(upstreamServerTransport);
 
     const host = new McpServer({ name: 'zone-manager-host', version: '1.0.0' });
+    const notificationSpy = vi.spyOn((host as any).server, 'sendToolListChanged');
     const [hostClientTransport, hostServerTransport] = InMemoryTransport.createLinkedPair();
 
     let config: ManagerConfig = {
@@ -70,6 +71,7 @@ describe('MCP Server Manager', () => {
       saveConfig: async (next) => { config = structuredClone(next); },
       createTransport: async () => upstreamClientTransport
     });
+    const pingSpy = vi.spyOn((manager as any).bridge, 'ping').mockRejectedValue(new Error('PING_UNAVAILABLE'));
     await host.connect(hostServerTransport);
     const hostClient = new Client({ name: 'manager-test-client', version: '1.0.0' });
     await hostClient.connect(hostClientTransport);
@@ -80,10 +82,24 @@ describe('MCP Server Manager', () => {
         expect(started.state).toBe('running');
         expect(started.toolCount).toBe(2);
       });
+      expect(pingSpy).not.toHaveBeenCalled();
+      expect(notificationSpy).toHaveBeenCalledTimes(1);
+      await withOperation(async (_signal, operation) => {
+        // The initial two-tool projection is one atomic Host catalog change.
+        await expect(manager.status('fixture', operation)).resolves.toMatchObject({ state: 'running', projection: 'healthy' });
+      });
+      expect(pingSpy).not.toHaveBeenCalled();
       let tools = await hostClient.listTools();
       expect(tools.tools.map((tool) => tool.name)).toContain('mcp_fixture__echo');
       const echoed = await hostClient.callTool({ name: 'mcp_fixture__echo', arguments: { text: 'through proxy' } });
       expect(echoed.content).toEqual([{ type: 'text', text: 'through proxy' }]);
+      const stableGatewayResult = await manager.callTool('fixture', 'echo', { text: 'through stable gateway' });
+      expect(stableGatewayResult).toEqual({ content: [{ type: 'text', text: 'through stable gateway' }] });
+      const gatewayCatalog = await manager.toolsList('fixture') as { invocation: { transportTool: string; scriptFormat: string }; tools: Array<{ name: string }> };
+      expect(gatewayCatalog.invocation.transportTool).toBe('powershell_execute');
+      expect(gatewayCatalog.invocation.scriptFormat).toContain('RCOMMANDER-MCP-CALL');
+      expect(gatewayCatalog.tools.map((tool) => tool.name)).toContain('echo');
+      await expect(manager.callTool('fixture', 'missing_tool', {})).rejects.toMatchObject({ code: 'MCP_TOOL_NOT_FOUND' });
 
       await withOperation(async (_signal, operation) => {
         const refreshed = await manager.refresh('fixture', operation) as { toolCount: number };
@@ -98,6 +114,7 @@ describe('MCP Server Manager', () => {
         const stopped = await manager.stop('fixture', operation) as { state: string };
         expect(stopped.state).toBe('stopped');
       });
+      expect(notificationSpy).toHaveBeenCalledTimes(2);
       tools = await hostClient.listTools();
       expect(tools.tools.map((tool) => tool.name)).not.toContain('mcp_fixture__echo');
       await expect(hostClient.callTool({ name: 'mcp_fixture__echo', arguments: { text: 'after stop' } })).rejects.toBeDefined();

@@ -93,7 +93,7 @@ The implemented Tunnel Client subcommands are `rcommander tunnel install`, `rcom
 - Manage only processes whose executable path, command identity where available, parent/child relationship and creation-time identity match the RCommander installation record.
 - Use bounded waits, graceful shutdown first, and fail closed on ambiguous identity. No blind PID termination.
 - Serialize `start`/`stop`/`restart` with a per-user named mutex. Graceful stop uses a targeted Ctrl+Break to the verified process group; force fallback is bounded and occurs only after revalidating the same PID, creation time and executable path.
-- Do not create Windows services, scheduled tasks, startup persistence or auto-start behavior.
+- Do not create Windows services, scheduled tasks, OS startup persistence or OS-login auto-start behavior. This is separate from ZM-025: once RCommander Host is launched, it auto-starts only MCP upstream entries explicitly marked enabled in mcp.json.
 - Do not bypass Windows ACL/UAC, elevate, change account permissions or alter unrelated environment variables.
 - Keep the Tunnel Client API key in Windows Credential Manager. Pass it to the Tunnel Client through the documented environment-variable reference and clear the launcher process environment immediately after process creation. The MCP Host entrypoints scrub `CONTROL_PLANE_API_KEY` before registering tools so child processes launched by MCP tools cannot inherit it. Do not claim immutable .NET strings are securely zeroed.
 - Never log credential values or raw configuration secrets.
@@ -115,7 +115,7 @@ The implemented Tunnel Client subcommands are `rcommander tunnel install`, `rcom
 5. The production stdio Host is reached through the managed Tunnel Client; health/readiness and a real ChatGPT tunnel call pass.
 6. npm package update/reinstall preserves all user data and does not replace modified user launcher content silently.
 7. npm uninstall is proven separate from product-data deletion.
-8. No service, scheduled task, registry startup entry, elevation or background auto-start is created.
+8. No service, scheduled task, registry startup entry, elevation or OS-login background auto-start is created. Enabled upstream MCP entries are managed by the already-running RCommander Host under ZM-025.
 9. Typecheck, full regression suite, build, SDK smoke and live tunnel acceptance pass.
 
 ## Explicit non-goals

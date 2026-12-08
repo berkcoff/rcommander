@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { parseCliArguments } from '../src/cli-parser.js';
 import { collectDiagnostics } from '../src/diagnostics.js';
 import { CLI_HELP } from '../src/cli-render.js';
-import { runCli } from '../src/cli.js';
+import { isCliEntrypoint, runCli } from '../src/cli.js';
 import { CLI_EXIT_CODES, CliError } from '../src/cli-contracts.js';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeUserStorageAt } from '../src/storage/journal.js';
 import { resolveUserDataLocation } from '../src/storage/windows.js';
@@ -13,6 +14,23 @@ import { CONFIG_FILE_NAME, createProtectedJsonAt } from '../src/storage/secure-j
 import { createDefaultRCommanderConfig } from '../src/setup/defaults.js';
 import type { UserDataLocation } from '../src/storage/contracts.js';
 import type { HostSupervisorPort } from '../src/host/supervisor.js';
+import { RCOMMANDER_VERSION } from '../src/version.js';
+
+describe('CLI entrypoint resolution', () => {
+  it('recognizes invocation through an npm junction or directory symlink', async () => {
+    const base = await mkdtemp(path.join(tmpdir(), 'rcommander-cli-link-'));
+    const linkedDirectory = path.join(base, 'linked-src');
+    const modulePath = fileURLToPath(new URL('../src/cli.ts', import.meta.url));
+    try {
+      await symlink(path.dirname(modulePath), linkedDirectory, process.platform === 'win32' ? 'junction' : 'dir');
+      const linkedEntry = path.join(linkedDirectory, path.basename(modulePath));
+      expect(isCliEntrypoint(linkedEntry, modulePath)).toBe(true);
+      expect(isCliEntrypoint(undefined, modulePath)).toBe(false);
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('CLI argument contract', () => {
   it('defaults to help without initializing diagnostics', () => {
@@ -147,7 +165,7 @@ describe('CLI execution', () => {
     const stderr = vi.fn();
     const result = await runCli(['--version'], { stdout, stderr });
     expect(result).toBe(CLI_EXIT_CODES.success);
-    expect(stdout).toHaveBeenCalledWith('rcommander 0.2.0');
+    expect(stdout).toHaveBeenCalledWith('rcommander ' + RCOMMANDER_VERSION);
     expect(stderr).not.toHaveBeenCalled();
   });
   it('requires an interactive terminal for setup when no prompt adapter is supplied', async () => {

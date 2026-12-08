@@ -1,6 +1,6 @@
 # RCommander Operations Runbook
 
-## Current RCommander runtime - 2026-12-07
+## Current RCommander runtime snapshot - 2026-12-08
 
 - Product/service identity: RCommander / rcommander@0.2.0; global CLI: rcommander.
 - GitHub repository: berkcoff/rcommander; local checkout: C:\Users\evgeny\rcommander.
@@ -11,7 +11,8 @@
 - Windows Credential Manager target ZoneMCP-OpenAI-Tunnel-RuntimeKey is retained as a compatibility identifier. Never read or expose its secret value in diagnostics or documentation.
 - The former %LOCALAPPDATA%\ZoneMCP root remains untouched as a rollback backup after verified copy migration. Do not delete it until the owner explicitly authorizes cleanup.
 - The live ChatGPT connection returns service=rcommander, version=0.2.0. The user confirmed that the ChatGPT App is displayed as RCommander.
-- Existing MCP server entries were preserved in the migrated configuration; current registry contains context7, playwright, sequential-thinking and serena.
+- The seven enabled MCP servers observed after Host restart were context7, playwright, sequential-thinking, chrome-devtools, memory, serena and serena-zone-stalker (the two Serena entries use separate project contexts); mcp_server_list is the source of truth for the complete live inventory. Host startup automatically starts every enabled entry from mcp.json; disabled entries are skipped. A failed upstream does not block healthy entries. Host shutdown closes managed upstreams; ordinary RCommander restart starts enabled entries again. Enabling a server while Host is already running requires mcp_server_start for immediate launch.
+- This runtime snapshot is not, by itself, evidence that the separate ZM-022 storage-migration release gate (source/destination SHA-256 and ACL read-back plus post-migration Tunnel Client restart) has been completed.
 
 
 ## Historical state - 2026-12-06 (superseded by the managed RCommander runtime)

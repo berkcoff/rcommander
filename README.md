@@ -2,7 +2,7 @@
 
 RCommander is a local AI platform for Windows. Its current user-facing integration is a ChatGPT app connected through MCP; MCP is the integration protocol, not the product identity. RCommander exposes local tools, manages explicitly configured third-party MCP servers, and provides protected local context, Prompts and Skills under the Windows account that launches it. ChatGPT capability settings remain authoritative, with local policy and Windows security boundaries enforced.
 
-> **Development status:** public GitHub repository; private, unpublished npm package. Version 0.2.0. Windows 10/11 and Node.js 20+ are the intended runtime baseline. Stage 6 implementation is in progress; the current live validation was performed on the project owner's Windows environment.
+> **Development status:** public GitHub repository; private, unpublished npm package. Version 0.2.0. Windows 10/11 and Node.js 20+ are the intended runtime baseline. Stage 6 Windows Launcher and Stage 7 Desktop Adapter are accepted; MCP Bridge/Host integration is implemented; real ChatGPT invocation of a local upstream tool is verified. The ZM-022 release gate for version 0.3.0 remains open.
 
 ## Install model
 
@@ -127,7 +127,7 @@ Uninstall/reset first perform a dry-run inventory. Without `--confirm`, no produ
 
 ## MCP tool surface
 
-The live native RCommander registry currently exposes **83 native tools**. The inventory below is generated from the registered tool descriptions; exact argument types, limits and validation schemas are exposed by the MCP connection and maintained in the detailed specifications.
+The live native RCommander registry currently exposes **84 native tools**. The inventory below is generated from the registered tool descriptions; exact argument types, limits and validation schemas are exposed by the MCP connection and maintained in the detailed specifications.
 
 ### System and filesystem
 
@@ -232,6 +232,7 @@ The live native RCommander registry currently exposes **83 native tools**. The i
 | `mcp_server_status` | Return connection state and stdio process identity for one configured MCP server. |
 | `mcp_server_refresh` | Refresh the upstream tool catalog and replace its namespaced proxy tools without restarting the server. |
 | `mcp_server_tools_list` | List tools exposed by one running MCP server, including namespaced proxy names and upstream JSON Schemas. |
+| `mcp_server_tool_call` | Direct static gateway for MCP clients that expose this native tool. Frozen ChatGPT catalogs use the existing powershell_execute tool with the RCOMMANDER-MCP-CALL envelope instead. |
 
 ### Global Prompts, Skills and AI context adapters
 
@@ -254,7 +255,7 @@ The live native RCommander registry currently exposes **83 native tools**. The i
 
 ### Dynamically discovered upstream tools
 
-When an external MCP server is explicitly configured, enabled and started through MCP Server Manager, its discovered tools are exposed under the namespaced form `mcp_<serverId>__<toolName>`. These are upstream tools proxied by RCommander, not part of the 83 native tools. Their schemas are discovered from the upstream server and can be inspected with `mcp_server_tools_list`. Upstream servers are not installed or started automatically.
+When an external MCP server is configured and running, its discovered tools are exposed under the namespaced form `mcp_<serverId>__<toolName>`. These are upstream tools proxied by RCommander, not part of the native tool catalog. Their schemas are discovered from the upstream server and can be inspected with `mcp_server_tools_list`. For ChatGPT connections with a frozen tool catalog, mcp_server_tools_list returns live schemas and a stable invocation template. Submit that template through the already-published `powershell_execute` tool using the `# RCOMMANDER-MCP-CALL` envelope; Host routes it directly through the active Bridge and does not execute the envelope as PowerShell. This avoids requiring ChatGPT app refresh or republication when local servers or tools change. The separate `mcp_server_tool_call` tool is available to MCP clients whose published catalog includes it. New entries default to disabled; at Host startup, every entry with enabled=true is started automatically and disabled entries are skipped. Enabling an entry during an existing Host session does not start it immediately; use `mcp_server_start` or restart RCommander. Upstream packages are never installed automatically.
 
 ### Common execution and safety boundaries
 
@@ -320,4 +321,4 @@ The repository runs Windows CI checks Node.js 20 runtime compatibility (typechec
 
 ## MCP Server Manager and Global Prompts & Skills
 
-See docs/specifications/MCP_SERVER_MANAGER.md and docs/specifications/GLOBAL_PROMPTS_SKILLS.md for the full contracts. External MCP servers are explicit opt-in processes; packages are not installed or started automatically. Global prompts and Skills are stored under the protected user data root and are disabled by default. AI-client adapters render provider-specific instruction fragments; they do not call provider APIs or edit client configuration files. Cursor configuration import/export is excluded.
+See docs/specifications/MCP_SERVER_MANAGER.md and docs/specifications/GLOBAL_PROMPTS_SKILLS.md for the full contracts. External MCP servers are explicit opt-in processes: new entries default to disabled, enabled entries auto-start with the RCommander Host, and disabled entries remain stopped. Packages are not installed or updated automatically. Global prompts and Skills are stored under the protected user data root and are disabled by default. AI-client adapters render provider-specific instruction fragments; they do not call provider APIs or edit client configuration files. Cursor configuration import/export is excluded.

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
+import { realpathSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { resolve } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { RCOMMANDER_VERSION } from './health.js';
 import { CLI_EXIT_CODES, CliError, type CliExitCode } from './cli-contracts.js';
 import { parseCliArguments } from './cli-parser.js';
@@ -258,6 +258,18 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
     return CLI_EXIT_CODES.internalError;
   }
 }
-if (process.argv[1] !== undefined && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+export function isCliEntrypoint(entryPath: string | undefined, modulePath: string): boolean {
+  if (entryPath === undefined) return false;
+  try {
+    const entryRealPath = realpathSync(entryPath);
+    const moduleRealPath = realpathSync(modulePath);
+    return process.platform === 'win32'
+      ? entryRealPath.toLowerCase() === moduleRealPath.toLowerCase()
+      : entryRealPath === moduleRealPath;
+  } catch {
+    return false;
+  }
+}
+if (isCliEntrypoint(process.argv[1], fileURLToPath(import.meta.url))) {
   void runCli(process.argv.slice(2)).then((exitCode) => { process.exitCode = exitCode; });
 }

@@ -123,7 +123,7 @@ Local typecheck/build and desktop validation unit tests are the first acceptance
 |---|---|---|
 | mcp_server_list | Implemented locally | List configured servers, enabled state, transport and live connection state; secret values never returned. |
 | mcp_server_configure | Implemented locally | Atomic versioned mcp.json update; strict stdio/Streamable HTTP schema; new servers disabled. |
-| mcp_server_enable | Implemented locally | Enable one stopped configured server; does not launch it. |
+| mcp_server_enable | Implemented locally | Enable one stopped configured server for the next Host startup; does not launch it immediately in an already-running Host. |
 | mcp_server_disable | Implemented locally | Disable one stopped server; running server must be stopped first. |
 | mcp_server_remove | Implemented locally | Remove one stopped server configuration entry. |
 | mcp_server_start | Implemented locally | Explicitly launch one enabled upstream and discover its tools. |
@@ -132,7 +132,10 @@ Local typecheck/build and desktop validation unit tests are the first acceptance
 | mcp_server_status | Implemented locally | Transport health and process identity. |
 | mcp_server_refresh | Implemented locally | Refresh upstream tool discovery and proxy registrations. |
 | mcp_server_tools_list | Implemented locally | List upstream tools, schemas and namespaced proxy names. |
+| mcp_server_tool_call | Implemented locally | Stable static gateway to invoke a running upstream tool by server ID, original tool name and JSON arguments. |
 | mcp_<serverId>__<toolName> | Dynamic / implementation present | Proxy a discovered upstream tool with per-instance active-state check. |
+
+**Host lifecycle:** new entries default to disabled. On Host startup, all entries with enabled=true are started independently; disabled entries are skipped and one failure does not block other servers. Enabling an entry while Host is already running only persists the flag; use mcp_server_start for immediate launch. Host shutdown closes managed upstreams, and a normal RCommander restart starts enabled entries again from mcp.json. This does not install/update packages or create an OS service, scheduled task or OS startup entry.
 
 ## Global Prompts & Skills tools
 

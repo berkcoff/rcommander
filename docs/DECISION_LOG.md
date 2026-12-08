@@ -815,3 +815,50 @@ Binding architecture:
 The implementation contract, component boundaries, data models, sequencing, failure semantics, test matrix and open source-verification gates are recorded in docs/architecture/ADR_MCP_BRIDGE_AND_GO_TUNNEL_CLIENT_2026-12-07.md.
 
 This decision authorizes architecture and documentation only. It does not authorize production source/test/dependency changes, runtime configuration changes, process restarts, deployment or publication. The exact downstream tunnel catalog-publication mechanism remains a mandatory source/integration verification gate; no claim of remote live catalog refresh is made until proven.
+
+
+## ZM-024 - ChatGPT access to local MCP servers through RCommander - 2026-12-08
+
+**STATUS: OWNER_APPROVED PRODUCT ARCHITECTURE AND SCOPE CORRECTION.**
+
+The primary product objective is to let ChatGPT discover and invoke tools supplied by MCP servers running on the user's local PC through the RCommander MCP endpoint and the configured MCP connection / Secure Tunnel, and receive their results.
+
+Binding architecture:
+- End-to-end product path: ChatGPT -> MCP connection / Secure Tunnel -> RCommander Host -> MCP Manager / MCP Bridge -> configured local MCP server -> result back to ChatGPT.
+- Host remains the authoritative MCP Server endpoint connected to the external tunnel.
+- Manager owns upstream configuration, validation/persistence, credentials, transport construction, process identity and lifecycle.
+- Bridge is an internal Node.js / TypeScript subsystem. It owns upstream MCP sessions, catalog discovery/aggregation, refresh and routing. It is not a separate product objective.
+- Host projects Bridge's aggregate catalog into its own MCP tool registry and routes calls through Bridge to the correct upstream server.
+- Filesystem, Git and other MCP servers are examples only, not an exhaustive list or hard-coded product boundary.
+- The existing external Secure Tunnel / tunnel-client is a transport dependency. **No new Go development is in project scope.** Do not create a Go workstream, locate a Go source checkout as the next phase, or modify Go source as part of this project.
+- If external transport behavior is limited, first assess whether the limitation blocks basic ChatGPT discovery/invocation/results; assess Node.js/TypeScript Host/Bridge alternatives; otherwise document the limitation and its impact. Do not silently expand scope.
+- Dynamic catalog notification propagation is a distinct advanced behavior. It must not displace or become confused with the primary acceptance criterion: ChatGPT can invoke a tool from a configured local MCP server and receive its result.
+- A separate Bridge process is deferred and requires concrete evidence; the current implementation is in-process.
+
+Implementation/status correction:
+- B0 protocol/SDK verification: COMPLETE.
+- B1 Node.js/TypeScript Bridge Core: COMPLETE in the working tree.
+- B2 Host integration and atomic catalog projection: COMPLETE in the working tree.
+- P1 real product end-to-end test (ChatGPT discovers and invokes a real configured local upstream MCP tool through the actual connection and receives its result): COMPLETE / LIVE VERIFIED 2026-12-08.
+- P2 dynamic catalog notifications, long-lived subscriptions, cancellation and reconnect across the external transport: OPEN / assess existing dependency capability; no Go implementation phase.
+- P3 separate-process extraction: DEFERRED.
+
+The canonical integrated architecture and current implementation description is docs/architecture/CHATGPT_LOCAL_MCP_ACCESS_ARCHITECTURE.md. Detailed B1/B2 contracts and test evidence remain in their existing stage documents.
+
+This decision supersedes the Go-development requirement and B3/B4 sequence in the earlier ZM-023 wording. It does not erase the historical technical investigation or claim that external tunnel behavior has been verified. B1/B2 local test success is not a substitute for P1 live product acceptance.
+
+P1 acceptance update (2026-12-08): COMPLETE / LIVE VERIFIED. Through the actual ChatGPT MCP connection and Secure MCP Tunnel, ChatGPT queried the configured Playwright upstream catalog and invoked browser_tabs through the stable powershell_execute gateway; the upstream result returned to ChatGPT. Exact evidence is recorded in docs/specifications/CHATGPT_FROZEN_CATALOG_GATEWAY.md. P2 external notification/subscription/cancellation/reconnect behavior remains OPEN.
+
+## ZM-025 - RCommander-managed MCP server startup and shutdown lifecycle - 2026-12-08
+
+**OWNER APPROVED AND IMPLEMENTED.**
+
+%USERPROFILE%\.RCommander\config\mcp.json is the authoritative configuration for RCommander-managed MCP servers.
+
+- On RCommander Host startup, every configured entry with enabled=true is started automatically. Entries with enabled=false are skipped.
+- Startup attempts are independent: one unavailable upstream is logged with its server ID and safe error code and does not prevent other enabled servers from starting.
+- On Host shutdown, in-flight startup is cancelled and settled before registered cleanup closes managed upstream transports and verifies owned stdio process identities.
+- Restart is an ordinary RCommander Host/Tunnel Client process restart. No separate per-server restart workflow or mcp.json rewrite is required; the new Host instance reads the same configuration and starts enabled entries.
+- No external Tunnel Client profile, configuration, binary or source was changed. No package installation, Windows service, scheduled task or OS startup persistence was added.
+
+Live acceptance on 2026-12-08: after restart, all 7 enabled entries were running with healthy Host projection. After stop, all 7 previously observed upstream PIDs were absent. After start, all 7 entries were running again. Typecheck, build and 18 focused lifecycle/manager tests passed. Subsequent full repository regression passed: 35/36 test files, 231 tests passed, 4 intentionally skipped, 0 failed.

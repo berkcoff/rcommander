@@ -1,9 +1,9 @@
 # ADR-ZM-023 — MCP Bridge and Go tunnel-client catalog synchronization
 
 **Date:** 2026-12-07
-**Architecture status:** OWNER_APPROVED (direction)
-**Technical contract status:** PROPOSED — implementation decomposition
-**Implementation status:** NOT AUTHORIZED
+**Architecture status:** HISTORICAL - superseded in scope by owner decision ZM-024; active product architecture is CHATGPT_LOCAL_MCP_ACCESS_ARCHITECTURE.md
+**Technical contract status:** REVIEWED — B1/B2 contract-level technical questions closed
+**Implementation status:** HISTORICAL B0/B1/B2 record; former Go B3/B4 sequence is superseded by ZM-024; current P1 is verified and P2 remains open
 **Canonical decision record:** ZM-023 in docs/DECISION_LOG.md
 
 > Identifier note: the earlier conversational draft used ADR-ZM-019. That identifier collides with the existing ZM-019 decision on recursive conversation compaction. This repository document uses the next available decision identifier, ZM-023. The approved architectural direction is unchanged.
@@ -749,7 +749,7 @@ The technical work is accepted only when:
 - existing Manager, Host and tunnel lifecycle behavior remains intact;
 - all relevant tests and full regression gates pass.
 
-**Final status:** ADR-ZM-023 is OWNER_APPROVED as an architectural direction. The technical contracts and decomposition in this document are the proposed implementation baseline. Production implementation remains NOT AUTHORIZED until separately approved.
+**Final status:** ADR-ZM-023 is OWNER_APPROVED as an architectural direction. B1 Bridge Core was separately owner-authorized and is now complete within its isolated boundary. B2 Host integration remains NOT AUTHORIZED.
 
 ## 17. B0 protocol verification record — 2026-12-08
 
@@ -782,7 +782,7 @@ Important SDK behavior:
 - The default TypeScript ClientOptions.versionNegotiation mode is legacy, even though SDK 2.4.0 contains the modern protocol implementation.
 - The Bridge must explicitly opt into versionNegotiation: { mode: "auto" } to negotiate 2026-07-28 when supported.
 - On the base StdioClientTransport, auto-negotiation uses a short-lived sibling process for server/discover, then starts the actual caller transport. This adds one probe spawn per stdio connection attempt. A legacy peer is detected and falls back to the legacy handshake.
-- ClientOptions.listChanged.tools.onChanged receives the refreshed tools array. The modern subscription is exposed as client.autoOpenedSubscription; its presence and honoredFilter should be used for runtime capability/health reporting.
+- ClientOptions.listChanged.tools.onChanged receives the refreshed tools array. The modern subscription is exposed as client.autoOpenedSubscription; runtime capability must check honoredFilter.toolsListChanged (not honoredFilter.tools) and observe its closed promise for subscription loss.
 - listTools() auto-aggregates pages, with the SDK's default listMaxPages bound of 64. Explicit pagination/error/race tests remain required.
 - The installed Host SDK's McpServer advertises the tools list-changed capability by default when tools are registered. The disposable fixture confirmed this without explicit constructor capabilities.
 - RegisteredTool.update() and registerTool() triggered a client catalog callback without a manual sendToolListChanged() call. The existing Host instrumentToolRegistration() wrapper preserves the original update call; no additional notification shim should be added without a test demonstrating a gap.
@@ -908,3 +908,182 @@ B2 must therefore include a notification-batching contract around Host proxy cat
 5. do not suppress independent native Host tool changes outside the transaction.
 
 A disposable fixture verified a synchronous wrapper around the public McpServer.sendToolListChanged() method: three tool mutations inside one batch produced one onChanged callback containing the final three-tool catalog; a later independent update outside the batch produced its own callback. Batching is therefore technically feasible without changing SDK internals. The fixture wrapper was temporary and removed; production was not changed. B2 must still test failure rollback, native Host tool changes outside a batch, asynchronous notification errors and preservation of the original method return semantics. Keep the batch synchronous; do not await inside it.
+
+
+## 18. Node.js / TypeScript implementation contract - 2026-12-08
+
+Detailed Bridge B1 and Host integration B2 contracts are specified in docs/architecture/MCP_BRIDGE_TYPESCRIPT_IMPLEMENTATION_CONTRACT_2026-12-08.md. This supplement refines the proposed TypeScript interfaces, upstream subscription and refresh lifecycle, generation-safe routing, Host catalog transaction, notification batching, security invariants, decomposition and acceptance tests. It preserves ZM-023; the separate B1 authorization is recorded in Section 20.
+
+SDK-derived refinement: SDK 2.4.0 opens the modern auto-subscription during Client connection. Verify actual subscription capability after connect, complete initial tools/list discovery before publishing the first snapshot, and repeat discovery if a notification arrived during that initial pass. This closes the discovery/subscription race and refines Section 6.1.
+
+**Status:** REVIEWED. B1 Bridge Core implementation is owner-authorized as of 2026-12-08; B2 Host integration remains NOT AUTHORIZED.
+
+## 19. B1/B2 technical contract review - 2026-12-08
+
+The detailed Node.js / TypeScript contract has been reviewed against the checked-out Host manager, package lock and installed MCP TypeScript SDK 2.4.0 through RCommander MCP Tunnel. The review disposition is recorded in Section 13 of MCP_BRIDGE_TYPESCRIPT_IMPLEMENTATION_CONTRACT_2026-12-08.md.
+
+Contract-level technical decisions are closed for:
+- SDK list-change callback signature and explicit auto-refresh policy;
+- modern subscription verification and legacy-unverified behavior;
+- Bridge-owned immutable catalog snapshots;
+- synchronous Host proxy-slot transaction semantics and distinction between local rollback and post-commit notification delivery failure;
+- no additional public Bridge status tool;
+- explicit listMaxPages bound separate from the 64-tools/server limit;
+- retention of the existing reserved proxy-slot model for B2.
+
+Two implementation evidence gates remain: B1 disposable protocol/concurrency tests, and B2 transactional projection/rollback plus asynchronous notification-delivery failure tests. These are acceptance obligations, not unresolved architecture choices.
+
+**Status:** technical contract reviewed. ZM-023 architecture remains OWNER_APPROVED. B1 Bridge Core implementation is separately owner-authorized; B2 remains NOT AUTHORIZED.
+
+
+## 20. Owner authorization — B1 Bridge Core — 2026-12-08
+
+The owner approved the recommendation to proceed with **B1 Bridge Core on Node.js / TypeScript**, implemented in isolation with its own tests and without changing Host proxy registration. B2 remains a separate subsequent stage.
+
+Authorization boundary:
+- authorized: isolated Bridge Core source modules, internal contracts, session/catalog/refresh/router logic and dedicated disposable/unit tests;
+- not authorized by this decision: Host proxy registration, Host manager refactor/wiring, public `mcp_server_*` behavior changes, config/persistence changes, package/dependency changes, production tunnel-client changes, live process/configuration changes, deployment or publication;
+- existing Host manager remains unchanged and authoritative until B2 is separately reviewed and authorized;
+- no commit or push is implied by this approval.
+
+Initial B1 implementation files and verification are recorded in Section 15 of `MCP_BRIDGE_TYPESCRIPT_IMPLEMENTATION_CONTRACT_2026-12-08.md`.
+
+**Status:** B1 AUTHORIZED / IN PROGRESS. B2 NOT AUTHORIZED.
+
+
+## 21. B1 acceptance-gate follow-up — 2026-12-08
+
+Following the separate owner authorization in Section 20, the isolated B1 Bridge Core was extended and its acceptance suite now passes 19/19. No Host proxy registration, manager wiring, B2 slot transaction or production tunnel-client work was included.
+
+Verified B1 evidence now includes:
+- real modern protocol negotiation and `tools/list_changed` delivery through the MCP SDK's `serveStdio` serving entry;
+- modern peers without list-change support correctly remain manual-refresh-only;
+- subscription termination downgrades synchronization to degraded/manual-refresh-only, and reconnect creates a newer generation;
+- real legacy notification changes capability from legacy-unverified to legacy-notification;
+- 64 pagination pages are accepted; the 65th page raises `LIST_PAGINATION_EXCEEDED` without publishing a partial catalog;
+- calls during refresh, notification coalescing, stale generation/in-flight refresh protection, bounded close cleanup and independent upstream failure isolation.
+
+The SDK's exact acknowledged filter field is `honoredFilter.toolsListChanged`; the SDK subscription's `closed` promise is now observed. Typecheck and build pass. All repository test files have been executed in grouped runs; the only failure is the unrelated CLI expected-version mismatch documented below.
+
+**Status:** B1 COMPLETE — isolated acceptance suite PASS (19/19); typecheck and build PASS. All 35 repository test files were executed in groups: 31 passed, 1 failed, 3 skipped; 210 tests passed, 1 failed, 6 skipped. The sole failure is the unrelated CLI expected-version mismatch (test expects 0.2.0 while unchanged package.json declares 0.3.0). B1 is ready for separate B2 review; B2 NOT AUTHORIZED.
+
+
+## 22. B1 closeout and B2 Host integration review — 2026-12-08
+
+B1 Bridge Core is confirmed **COMPLETE as an isolated stage**. Its implementation and 19/19 focused acceptance tests, typecheck and build are recorded in MCP_BRIDGE_B1_IMPLEMENTATION_PROGRESS_2026-12-08.md and the implementation contract §16. Host proxy registration and manager wiring were not part of B1.
+
+A separate read-only B2 technical review was completed and recorded in MCP_BRIDGE_B2_HOST_INTEGRATION_REVIEW_2026-12-08.md. It covers Host integration, atomic proxy-slot projection, notification batching, rollback, Bridge/Host revision reconciliation, preservation of stdio process identity, operation cancellation and the required disposable test matrix.
+
+Principal review findings:
+- the current manager refresh path unregisters old slots before awaiting new registration, and rollback errors are swallowed;
+- SDK slot updates can emit multiple tools/list_changed notifications, so B2 needs a synchronous scoped batch;
+- B1 Bridge listener exceptions are swallowed, so Host projection failure requires explicit health/reconciliation state;
+- Bridge must become the sole upstream MCP session/catalog owner while Host retains config, secure transport and PID + creation-time ownership;
+- aggregate proxy-name collision/limit validation must finish before any slot mutation;
+- asynchronous notification-delivery failure observation remains an implementation evidence gate.
+
+**Status:** B1 COMPLETE. B2 REVIEW COMPLETE / IMPLEMENTATION NOT AUTHORIZED. No production code, configuration, dependencies, running processes or tunnel-client were changed; no staging, commit or push.
+
+
+## 23. B2 Host integration implementation — 2026-12-08
+
+Owner separately authorized full B2 implementation after the read-only review. B2 is now implemented in the isolated repository working tree.
+
+- Added `src/mcp-bridge/host-projection.ts` with full-snapshot validation, deterministic 512 + 512 slot planning, synchronous atomic projection, rollback, fail-closed behavior and bounded reconciliation.
+- Refactored `src/mcp-manager.ts` so McpBridge is the sole upstream Client/session/catalog/router owner. Host retains configuration, secure transport construction, credentials, stdio PID + creation-time identity and lifecycle.
+- Added scoped notification batching: one list-changed event per successful projection transaction; successful rollback emits none; native Host changes outside a batch still notify. Asynchronous delivery failure is recorded separately and does not roll back a committed catalog.
+- Added additive projection health/revision/error fields to existing management status/list surfaces.
+- Operation cancellation/deadlines reach Bridge start, refresh, ping and tool calls. Stop is cleanup-oriented and non-cancellable once initiated, with bounded Bridge close and operation-bound process wait.
+- B2 projection tests: 9/9 PASS. Five-file Host/Bridge integration suite: 39/39 PASS. `npm run typecheck` and `npm run build`: PASS.
+- Full repository suite: 32 files passed, 1 failed, 3 skipped; 221 passed, 1 failed, 6 skipped. Sole failure remains the unrelated CLI assertion expecting 0.2.0 while unchanged package.json declares 0.3.0.
+- No live Host or production tunnel-client was started or modified. No dependencies/package metadata/config changed. No files staged, committed or pushed.
+
+Detailed evidence and exact boundaries: `MCP_BRIDGE_B2_IMPLEMENTATION_PROGRESS_2026-12-08.md`.
+
+**Status:** B1 COMPLETE; B2 IMPLEMENTATION COMPLETE. B3 Go working-session subscription is the next required phase per Section 11; B4 follows B3; B5 extraction decision follows B1-B4.
+
+
+## Version gate correction and B3 sequence clarification — 2026-12-08
+
+### Product version
+
+The earlier B1/B2 test records reported the CLI version assertion as an unrelated stale test. That diagnosis was incomplete. Owner-approved ZM-022 in docs/DECISION_LOG.md explicitly requires focused/full tests, build, smoke test, real migration, hash/ACL verification, Tunnel Client restart and live ChatGPT App verification to pass **before** raising the package version to 0.3.0. Those release conditions have not all been completed. Therefore the correct current product version remains **0.2.0**.
+
+The premature 0.3.0 bump was reverted consistently in package.json, the two root package version entries in package-lock.json, and src/version.ts. CLI tests now compare against the canonical RCOMMANDER_VERSION constant. The Bridge upstream Client and smoke client also use that same constant instead of hard-coded 0.3.0. The focused CLI test passes 16/16; typecheck and build pass after the correction. Earlier statements calling the mismatch unrelated are superseded.
+
+### Required implementation order
+
+Section 11 defines B0 → B1 → B2 → **B3 → B4 → B5**. B3 is not an optional parallel workstream: it is the next required implementation phase after B2. It corrects the Go tunnel-client's actual working stdio path with one-reader raw JSON-RPC multiplexing, remote-initiated subscriptions/listen forwarding, concurrent ordinary requests, cancellation, reconnect/resubscribe and generation fencing. Go remains a transparent transport proxy; it must not own a tool catalog or independently initiate the Host subscription.
+
+B4 then proves the complete Bridge → Host → Go tunnel → control plane → remote MCP client catalog-refresh path. B5 evaluates separate-process Bridge extraction only after B1–B4.
+
+B3 has not yet been implemented. The Go tunnel-client source is external to this RCommander repository; no Go source checkout was present in the inspected RCommander tree. The next action is to locate the exact source repository and revalidate the actual working stdio session owner before modifying it. A probe-only change is not an acceptable substitute.
+
+**Current sequence status:** B0 COMPLETE; B1 COMPLETE; B2 IMPLEMENTATION COMPLETE; B3 NEXT / NOT IMPLEMENTED; B4 NOT STARTED; B5 DEFERRED until B1–B4 evidence.
+
+
+## Final version-consistency and regression verification — 2026-12-08
+
+The ZM-022 release gate was applied: current product version remains 0.2.0 until the full release gate (including real migration, ACL/hash verification, Tunnel Client restart and live ChatGPT App verification) is satisfied. The stale 0.3.0 bump was corrected in package.json, package-lock.json root metadata and src/version.ts. Runtime MCP Client identities and smoke validation use RCOMMANDER_VERSION; tests/cli.test.ts asserts against the same canonical constant.
+
+Verification after correction:
+- npm run typecheck: PASS.
+- npm run build: PASS.
+- tests/cli.test.ts: 16/16 PASS.
+- Five-file Bridge/Host integration set: 39/39 PASS.
+- All repository test files were executed in bounded groups: 36 files total, 33 passed and 3 skipped; 223 tests passed, 6 skipped, 0 failed. The three skipped files/cases are the external MCP acceptance suite (3 tests) and two audit child-process fixture files (1 test each), intentionally skipped by their fixture guards.
+- CI/read-only smoke run: PASS. Desktop interaction, live process/resource inventory, protected-storage CRUD/adapter rendering and process-environment mutation were explicitly skipped by the smoke client's CI/read-only gates. Host stdio startup/shutdown completed; shutdown was 489 ms and stdout remained clean.
+- Product version references in production source, package metadata and runtime CLI now resolve to 0.2.0. Remaining 0.3.0 mentions are release-gate targets or historical records describing the premature bump and its correction.
+- git diff --check: PASS.
+
+This supersedes the earlier full-suite record that listed the CLI version assertion as the sole failure. No release version bump, package publication, live Tunnel Client restart, live ChatGPT App validation, commit or push was performed.
+
+
+## 24. Superseding owner scope correction — ZM-024 — 2026-12-08
+
+**This section supersedes conflicting implementation-scope and sequencing statements earlier in this ADR.** The historical Go transport investigation is retained as background evidence, not as authorization or a current implementation requirement.
+
+The owner-approved product objective is ChatGPT access to tools exposed by configured MCP servers running on the user's local PC through RCommander and the configured MCP connection / Secure Tunnel. The complete topology, component responsibilities and current implementation are now described canonically in docs/architecture/CHATGPT_LOCAL_MCP_ACCESS_ARCHITECTURE.md.
+
+Binding corrections:
+- The primary acceptance outcome is real ChatGPT discovery and invocation of a tool from a configured local upstream MCP server, with the result returned through RCommander.
+- B1 Node.js / TypeScript Bridge Core and B2 Host integration are COMPLETE in the current working tree.
+- **There is no Go B3 implementation phase. No new Go development is in scope.** The external tunnel-client is treated as an existing transport dependency. Do not search for its source repository or modify Go code as an assumed next step.
+- Former B4 is replaced by P1: real end-to-end product validation of ChatGPT -> configured MCP connection / Secure Tunnel -> Host -> Bridge -> local upstream server -> result. P1 remains OPEN / NOT VERIFIED.
+- Dynamic catalog notification propagation, long-lived subscriptions, cancellation and reconnect across the existing external transport are a separate P2 capability assessment. Check Node.js / TypeScript Host/Bridge options first; if the external dependency prevents a behavior, document the limitation rather than expanding into Go development.
+- Former B5 is replaced by P3: separate-process Bridge extraction remains DEFERRED unless concrete isolation, lifecycle or reuse evidence requires it.
+- Filesystem, Git and other MCP servers are illustrative examples, not an exhaustive or hard-coded list.
+
+The old Sections 4.3, 9, 11, 12, 14, 16, 17 and 23 contain historical Go-related analysis, proposed contracts or sequence statements. Read them as historical records only where they conflict with ZM-024. In particular, statements that Go B3 is mandatory, that B4 depends on Go B3, or that the next action is to locate and modify the Go source repository are superseded.
+
+This correction does not erase the historical Go source findings and does not claim that the live external tunnel path, remote catalog notifications or P1 product acceptance have been verified. B1/B2 automated tests prove local Bridge/Host behavior only. No live Host/tunnel-client modification, restart, deployment, commit or push is authorized by this documentation correction.
+
+**Current sequence:** B0 COMPLETE; B1 COMPLETE; B2 COMPLETE; P1 OPEN / NOT VERIFIED; P2 OPEN / capability assessment; P3 DEFERRED.
+
+## 25. Upstream catalog polling fallback - implementation update 2026-12-08
+
+This implementation update applies to the Node.js / TypeScript Bridge and does not modify the external Go tunnel-client, its configuration, profile or source.
+
+- Upstreams with a confirmed `tools/list_changed` subscription remain event-driven.
+- Upstreams that do not advertise or establish the subscription, including Context7, now use generation-scoped automatic catalog polling with a 30-second default interval.
+- Poll refreshes are serialized through the existing RefreshCoordinator. A successful complete catalog refresh commits atomically and keeps synchronization `running`; a failed refresh preserves the last known-good catalog, reports `degraded` with an error code, and retries on the next interval.
+- A lost notification subscription downgrades to polling fallback. A dead or non-responsive upstream remains degraded/disconnected; polling does not mask process or protocol failure.
+- Runtime status now exposes capability, synchronization mode, polling interval when applicable, last successful refresh time and last error.
+- Poll timers are cancelled on upstream stop and Host shutdown.
+
+Verification on 2026-12-08: typecheck/build passed; the focused Bridge/Host Manager suite passed 36/36; a disposable stdio peer without `tools/list_changed` was dynamically changed and its new tool was discovered by automatic polling; a polling failure/recovery test passed. The deployed Context7 server returned successful `resolve-library-id` and `query-docs` calls, and live status showed multiple advancing `lastSuccessfulRefreshAt` values at the 30-second interval with Host projection healthy.
+
+This is bounded-staleness automatic synchronization, not push-notification equivalence. The full repository regression suite has not been rerun after this implementation update.
+
+## 26. RCommander-managed MCP server lifecycle - implementation update 2026-12-08
+
+This section records the later owner-approved lifecycle requirement in ZM-025 and supersedes the earlier no-deployment restriction in Section 24 only for this bounded Host lifecycle change.
+
+- %USERPROFILE%\.RCommander\config\mcp.json is the source of truth for configured MCP servers.
+- When the RCommander stdio Host initializes, it starts every entry with enabled=true. Disabled entries are skipped. Starts run independently; a single failed upstream is logged with its ID and safe error code and does not block other entries.
+- Host shutdown aborts startup work, waits for startup settlement, then runs the existing McpServerManager cleanup hook to close transports and verify owned stdio process identities.
+- The Host handles SIGINT, SIGTERM, SIGBREAK and stdin EOF as graceful shutdown paths.
+- Restart remains an ordinary RCommander Host/Tunnel Client restart. The new Host reads the same mcp.json and starts enabled entries; no per-server restart orchestration or config mutation is needed.
+- No Tunnel Client binary, profile, configuration or source was changed. No package installation, service, scheduled task or OS startup persistence was added.
+
+Live acceptance 2026-12-08: all 7 enabled servers were running after restart; after stop, all 7 previously observed upstream PIDs were absent; after start, all 7 servers were running again with healthy projection. Typecheck/build and 18 focused lifecycle/manager tests passed. Full repository regression was not rerun.

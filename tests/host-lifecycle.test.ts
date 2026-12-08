@@ -2,6 +2,35 @@ import { describe, expect, it, vi } from 'vitest';
 import { HostLifecycle, HostShuttingDownError } from '../src/operations/host-lifecycle.js';
 
 describe('D6-C Host lifecycle', () => {
+  it('runs startup hooks once and before shutdown cleanup', async () => {
+    const lifecycle = new HostLifecycle();
+    const order: string[] = [];
+    const startup = vi.fn(async () => { order.push('startup'); });
+    lifecycle.registerStartupHook(startup);
+    await Promise.all([lifecycle.startup(), lifecycle.startup()]);
+    expect(startup).toHaveBeenCalledOnce();
+    await lifecycle.shutdown(async () => { order.push('transport'); }, 100);
+    expect(order).toEqual(['startup', 'transport']);
+  });
+
+  it('waits for an in-flight startup hook before running shutdown cleanup', async () => {
+    const lifecycle = new HostLifecycle();
+    const order: string[] = [];
+    let releaseStartup!: () => void;
+    lifecycle.registerStartupHook(async () => {
+      order.push('startup-begin');
+      await new Promise<void>((resolve) => { releaseStartup = resolve; });
+      order.push('startup-end');
+    });
+    const startup = lifecycle.startup();
+    await Promise.resolve();
+    const shutdown = lifecycle.shutdown(async () => { order.push('transport'); }, 500);
+    releaseStartup();
+    await startup;
+    await expect(shutdown).resolves.toEqual({ forced: false });
+    expect(order).toEqual(['startup-begin', 'startup-end', 'transport']);
+  });
+
   it('rejects new operations after shutdown begins and closes after active work drains', async () => {
     const lifecycle = new HostLifecycle();
     const release = lifecycle.beginOperation();

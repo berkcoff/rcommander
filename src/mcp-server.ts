@@ -12,7 +12,8 @@ import { ResourceToolError, getCpuResources, getMemoryResources, getStorageResou
 import { registerDevelopmentTools } from './development-tools.js';
 import { registerPackageManagementTools } from './package-management.js';
 import { registerDesktopTools } from './desktop.js';
-import { registerMcpServerManagerTools } from './mcp-manager.js';
+import { McpManagerError, McpServerManager, registerMcpServerManagerTools } from './mcp-manager.js';
+import { parsePowerShellMcpCallEnvelope } from './mcp-bridge/powershell-call-envelope.js';
 import { registerGlobalPromptSkillTools } from './prompts-skills.js';
 import { DevelopmentToolError } from './development.js';
 
@@ -22,6 +23,7 @@ function errorCode(error: unknown): string {
   if (error instanceof FilesystemToolError) return error.code;
   if (error instanceof ResourceToolError) return error.code;
   if (error instanceof DevelopmentToolError) return error.code;
+  if (error instanceof McpManagerError) return error.code;
   return 'OPERATION_FAILED';
 }
 
@@ -70,6 +72,7 @@ function instrumentToolRegistration(server: McpServer): void {
 }
 export function createRCommanderServer(lifecycle?: HostLifecycle): McpServer {
   const tracker = new OperationTracker();
+  let mcpManager: McpServerManager | undefined;
   const server = new McpServer({ name: 'RCommander', version: RCOMMANDER_VERSION });
   instrumentToolRegistration(server);
 
@@ -159,18 +162,23 @@ export function createRCommanderServer(lifecycle?: HostLifecycle): McpServer {
   server.registerTool(
     'powershell_execute',
     {
-      description: 'Execute a PowerShell script as the Windows account running RCommander. Full capabilities are bounded by that account and Windows security. Returns exit code and bounded stdout/stderr.',
+      description: 'Execute a PowerShell script as the Windows account running RCommander. Also accepts the RCommander MCP gateway envelope returned by mcp_server_tools_list to invoke a discovered local MCP tool without executing it as PowerShell. Full capabilities are bounded by that account and Windows security.',
       inputSchema: z.object({ script: z.string().min(1).max(32_000) }).strict()
     },
     async ({ script }, request) => {
       let release: (() => void) | undefined;
       try {
         release = lifecycle?.beginOperation();
+        const gatewayCall = parsePowerShellMcpCallEnvelope(script);
         const result = await runBoundedOperation(async (operation) => {
           operation.throwIfAborted();
+          if (gatewayCall) {
+            if (!mcpManager) throw new McpManagerError('MCP_MANAGER_NOT_READY');
+            return await mcpManager.callTool(gatewayCall.serverId, gatewayCall.toolName, gatewayCall.arguments, operation.signal);
+          }
           return executePowerShell(script, operation);
         }, {
-          timeoutMs: 90_000,
+          timeoutMs: gatewayCall ? 45_000 : 90_000,
           requestSignal: request.mcpReq.signal,
           ...(lifecycle === undefined ? {} : { shutdownSignal: lifecycle.signal }),
           tracker,
@@ -178,7 +186,7 @@ export function createRCommanderServer(lifecycle?: HostLifecycle): McpServer {
         });
         return { content: [{ type: 'text', text: JSON.stringify(result) }] };
       } catch (error) {
-        const code = error instanceof Error && ['INVALID_SCRIPT', 'WINDOWS_ONLY', 'OUTCOME_UNKNOWN'].includes(error.message) ? error.message : errorCode(error);
+        const code = error instanceof Error && ['INVALID_SCRIPT', 'WINDOWS_ONLY', 'OUTCOME_UNKNOWN', 'MCP_CALL_ENVELOPE_INVALID'].includes(error.message) ? error.message : errorCode(error);
         return { isError: true, content: [{ type: 'text', text: code }] };
       }
     }
@@ -269,7 +277,7 @@ export function createRCommanderServer(lifecycle?: HostLifecycle): McpServer {
   registerDevelopmentTools(server, lifecycle, tracker);
   registerPackageManagementTools(server, lifecycle, tracker);
   registerDesktopTools(server, lifecycle, tracker);
-  registerMcpServerManagerTools(server, lifecycle, tracker);
+  mcpManager = registerMcpServerManagerTools(server, lifecycle, tracker);
   registerGlobalPromptSkillTools(server, lifecycle, tracker);
   return server;
 }

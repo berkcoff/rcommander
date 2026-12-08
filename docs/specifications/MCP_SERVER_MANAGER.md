@@ -1,6 +1,6 @@
 # MCP Server Manager
 
-**Status:** LOCAL IMPLEMENTATION AND FULL REGRESSION ACCEPTED. Sequential Thinking, Context7 and Serena passed actual local MCP proxy discovery/invocation/stop checks. stdio and Streamable HTTP fixture tests pass; HTTP connections pin the validated DNS address set to prevent DNS-rebinding between validation and connection. Protected storage uses a read-only missing-root fast path, one-process known-folder/parent-ACL validation, batched ACL application and verification, and bounded atomic writes. The full local check passed (183 tests passed / 6 skipped), and the 83-tool MCP SDK smoke passed. Refreshed Secure MCP Tunnel registry acceptance remains pending. Third-party packages are not installed automatically.
+**Status:** IMPLEMENTED AND LIVE ACCEPTED. 2026-12-08 lifecycle update: enabled mcp.json entries auto-start independently with Host startup; Host shutdown cancels/settles startup and closes managed upstreams; normal RCommander restart recreates enabled servers. Live stop/start/restart acceptance confirmed all 7 enabled entries running after each start and all prior upstream PIDs absent after stop. Full repository regression: 35/36 test files passed, 1 intentionally skipped; 231 tests passed, 4 skipped, 0 failed (executed in bounded groups). Typecheck and production build pass. Read-only stdio smoke passed with 84 native tools and 128 dynamic upstream tools; protected-storage CRUD and adapter rendering were intentionally skipped in read-only smoke and are covered by the test suite. P1 real ChatGPT-to-upstream invocation is verified through the existing frozen catalog gateway; P2 remote catalog notification/reconnect behavior remains open. Third-party packages are not installed automatically.
 
 ## Purpose and approved scope
 
@@ -26,7 +26,10 @@ RCommander manages independently configured MCP servers and aggregates their too
 | mcp_server_status | Check transport health and exact stdio process identity |
 | mcp_server_refresh | Re-discover and atomically replace proxy registrations |
 | mcp_server_tools_list | List upstream tool names, schemas and proxy names |
+| mcp_server_tool_call | Direct static gateway for MCP clients that expose this native tool; frozen ChatGPT catalogs use the existing powershell_execute envelope instead |
 | mcp_<serverId>__<toolName> | Dynamic namespaced proxy for each discovered upstream tool |
+
+For ChatGPT connectors that retain a frozen tool-definition snapshot, mcp_server_tools_list returns live upstream schemas and the invocation template. The caller submits the template through the already-published powershell_execute tool using the # RCOMMANDER-MCP-CALL envelope. Host recognizes the reserved prefix and dispatches directly through McpServerManager.callTool and the existing Bridge session; it does not execute the envelope as PowerShell. This keeps the ChatGPT-visible tool set stable across local server/tool additions and removals. Dynamically registered mcp_<serverId>__<toolName> tools remain available to MCP clients that support dynamic catalog discovery.
 
 Limits: 8 configured servers, 64 tools per server, 256 KiB configuration, 15-second upstream connection timeout, 30-second tool-call timeout. Configuration changes are atomic and stored under the protected RCommander user-data root.
 
@@ -37,7 +40,7 @@ mcp.json has a version 1 root with an mcpServers object. Each entry uses one of 
 - stdio: transport=stdio, enabled, absolute executable command, args array, optional absolute cwd, non-secret env overrides and server-scoped secretRefs.
 - Streamable HTTP: transport=streamable-http, enabled, URL, non-secret headers and server-scoped headerSecretRefs.
 
-New entries default to disabled. The implementation accepts only absolute .exe executables (or a bare command resolved with where.exe to an .exe), direct argument arrays and absolute working directories. It does not execute .cmd shims or concatenate shell commands.
+New entries default to disabled. At Host startup, every entry with enabled=true is started automatically; entries with enabled=false are skipped. An enabled entry can also be started or stopped explicitly while the Host is running. Host shutdown closes all upstreams started by that Host. Restarting RCommander is an ordinary Host/Tunnel Client restart: the new Host instance starts the enabled entries from mcp.json without a separate per-server restart workflow. The implementation accepts only absolute .exe executables (or a bare command resolved with where.exe to an .exe), direct argument arrays and absolute working directories. It does not execute .cmd shims or concatenate shell commands.
 
 For stdio:
 - env accepts bounded non-secret environment overrides only. Secret-like and host-reserved names are rejected.
@@ -58,14 +61,27 @@ For Streamable HTTP:
 - Each proxy re-checks that its owning upstream remains the active instance before forwarding.
 - Refresh restores the previous proxy set if a replacement fails.
 - Stopping unregisters proxies, closes the owned transport and waits for the exact stdio PID + creation-time identity. It does not force-kill an unverified process.
-- Host shutdown runs registered cleanup hooks before closing the MCP transport; active upstream stdio children are closed and their identities checked within the Host's bounded shutdown grace.
+- Host startup reads mcp.json and starts all enabled entries; startup attempts run independently so one unavailable upstream does not block the others. Startup failures are logged by server ID and safe error code; no secret values or arguments are logged.
+- Host shutdown aborts in-flight startup/operations, waits for startup settlement, runs registered cleanup hooks before closing the MCP transport, and closes active upstream stdio children with exact PID + creation-time identity checks within the Host's bounded shutdown grace.
 - A disconnected upstream does not block unrelated native RCommander tools. Calls are not automatically replayed.
+
+### Upstream catalog synchronization
+
+- Upstreams that establish MCP `tools/list_changed` subscriptions use event-driven catalog refresh.
+- If an upstream does not advertise or establish that subscription, Bridge uses an automatic polling fallback (30-second default) instead of treating successful initial discovery as permanently synchronized or requiring manual refresh.
+- Polls are serialized/coalesced through the generation-scoped refresh coordinator. Each successful poll validates and commits the complete catalog; changed definitions update the aggregate snapshot and Host proxy projection.
+- A polling refresh failure marks synchronization `degraded`, preserves the last known-good catalog, records the error and retries on the next polling interval. A later successful refresh returns synchronization to `running`.
+- A lost notification subscription downgrades that upstream to polling fallback. A process that has actually exited or cannot answer `tools/list` remains degraded/disconnected; polling does not disguise upstream failure.
+- `mcp_server_status` reports the actual synchronization state, capability, mode (`notifications` or `polling`), polling interval when applicable, last successful refresh time and last error code.
+- Poll timers are generation-scoped, do not overlap refreshes, and are cancelled on upstream stop or Host shutdown.
+
+This is automatic bounded-staleness synchronization, not push-notification equivalence: a tool catalog change on a polling-only upstream is detected on the next successful poll.
 
 ## Security and trust boundary
 
 Third-party MCP servers are executable code, not sandboxed plugins. They run under the Windows account and permissions of the RCommander Host. Process separation is operational isolation, not a security sandbox.
 
-- No implicit package install, update, auto-start, service, scheduled task or startup persistence.
+- No implicit package install/update, OS service, scheduled task or startup persistence. Auto-start applies only to entries explicitly marked enabled in mcp.json and only for the lifetime of the RCommander Host; disabled entries are never auto-started.
 - No local per-call Allow/Deny prompt; plugin capability settings remain in ChatGPT.
 - Exact process identity, bounded I/O/time, strict schemas, protected data storage, secret references and fail-closed behavior are required.
 - A missing read-only catalog returns empty without creating protected storage. The first write resolves the canonical Windows known folder, validates parent ACLs, batch-applies/verifies root and managed-directory ACLs, and atomically writes lock/temp files with ACL verification before and after commit.
@@ -89,13 +105,14 @@ Actual local integration acceptance (2026-12-06): all three installed servers we
 4. Aggregated tools are namespaced, discoverable and invokable through the MCP protocol.
 5. A broken or disabled upstream does not make native RCommander tools unavailable.
 6. Sequential Thinking, Serena and Context7 pass local live discovery and representative namespaced tool invocation; refreshed ChatGPT Secure MCP Tunnel calls remain pending.
-7. Typecheck, build, full regression (183 passed / 6 skipped), npm audit (0 vulnerabilities) and 83-tool MCP SDK smoke pass locally; refreshed live Secure MCP Tunnel acceptance remains pending.
+7. Typecheck, build, full repository regression (231 passed / 4 skipped / 0 failed across 36 files) and read-only MCP SDK smoke (84 native tools plus 128 dynamic upstream tools) pass locally. P1 live ChatGPT-to-upstream invocation is verified; P2 remote catalog notification/reconnect behavior remains open.
+8. Host startup auto-starts every enabled mcp.json entry, isolates per-server startup failures, and Host shutdown closes each owned upstream; a Host restart recreates enabled upstreams from configuration.
 
 ## Explicit non-goals
 
 - Cursor configuration import/export.
 - Running third-party servers in a Windows security sandbox.
 - Arbitrary shell command execution from configuration.
-- Automatic package installation or silent server activation.
+- Automatic package installation or activation of disabled server entries.
 - Automatic replay of upstream tool calls.
 - Cloud-hosted aggregation infrastructure.

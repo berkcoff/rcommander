@@ -4,6 +4,7 @@ import { request as httpRequest } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createRCommanderHttpHost } from '../src/http.js';
+import { RCOMMANDER_VERSION } from '../src/version.js';
 
 describe('loopback Streamable HTTP host', () => {
   let host: ReturnType<typeof createRCommanderHttpHost> | undefined;
@@ -50,7 +51,7 @@ describe('loopback Streamable HTTP host', () => {
     const endpoint = await startHost();
     const client = new Client({
       name: 'rcommander-http-test-client',
-      version: '0.2.0'
+      version: RCOMMANDER_VERSION
     });
     const transport = new StreamableHTTPClientTransport(endpoint);
 
@@ -58,7 +59,7 @@ describe('loopback Streamable HTTP host', () => {
       await client.connect(transport);
 
       const listed = await client.listTools();
-      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard', 'mcp_server_list', 'mcp_server_configure', 'mcp_server_enable', 'mcp_server_disable', 'mcp_server_remove', 'mcp_server_start', 'mcp_server_stop', 'mcp_server_restart', 'mcp_server_status', 'mcp_server_refresh', 'mcp_server_tools_list', 'prompt_list', 'prompt_get', 'prompt_create', 'prompt_update', 'prompt_set_enabled', 'prompt_delete', 'skill_list', 'skill_get', 'skill_create', 'skill_update', 'skill_set_enabled', 'skill_delete', 'ai_context_adapter_list', 'ai_context_render']);
+      expect(listed.tools.map((tool) => tool.name)).toEqual(['system_info', 'fs_list', 'fs_search', 'powershell_execute', 'fs_read', 'fs_write', 'fs_stat', 'fs_move', 'fs_delete', 'fs_hash', 'process_list', 'process_details', 'process_start', 'process_wait', 'process_terminate', 'resource_cpu', 'resource_memory', 'resource_storage', 'resource_network_interfaces', 'resource_network_connections', 'service_list', 'service_details', 'environment_list', 'environment_get', 'service_control', 'environment_set', 'environment_delete', 'system_config', 'git_status', 'git_diff', 'git_log', 'git_branch_list', 'git_branch_create', 'git_branch_switch', 'git_branch_delete', 'git_stage', 'git_unstage', 'git_commit', 'dev_environment', 'dev_project_scripts', 'dev_run_script', 'package_manager_discover', 'npm_package_list', 'npm_package_install', 'npm_package_remove', 'npm_package_update', 'npm_package_outdated', 'choco_package_list', 'choco_package_install', 'choco_package_upgrade', 'choco_package_uninstall', 'desktop_monitors', 'desktop_windows', 'desktop_screenshot', 'desktop_window_focus', 'desktop_window_control', 'desktop_mouse', 'desktop_keyboard', 'mcp_server_list', 'mcp_server_configure', 'mcp_server_enable', 'mcp_server_disable', 'mcp_server_remove', 'mcp_server_start', 'mcp_server_stop', 'mcp_server_restart', 'mcp_server_status', 'mcp_server_refresh', 'mcp_server_tools_list', 'mcp_server_tool_call', 'prompt_list', 'prompt_get', 'prompt_create', 'prompt_update', 'prompt_set_enabled', 'prompt_delete', 'skill_list', 'skill_get', 'skill_create', 'skill_update', 'skill_set_enabled', 'skill_delete', 'ai_context_adapter_list', 'ai_context_render']);
 
       const result = await client.callTool({
         name: 'system_info',
