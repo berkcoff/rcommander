@@ -84,7 +84,7 @@ The Stage 5 Installed Tools Discovery extension remains an approved backlog item
 - Bridge owns upstream MCP sessions, catalog discovery/aggregation, refresh and routing.
 - Local MCP servers are independently configured. New entries default to disabled and configuration never installs packages. At Host startup, every entry with enabled=true auto-starts; disabled entries are skipped. Enabling an entry while Host is already running does not launch it immediately: call mcp_server_start or restart RCommander. Host shutdown closes managed upstreams; the next Host instance reads the same mcp.json and starts enabled entries.
 - Preserve existing user modifications, untracked experiments and references. No blanket staging, destructive Git operation, commit or push is implied by this roadmap update.
-- Release/version changes remain governed by the separate release gates; current product version remains 0.2.0 until those gates are satisfied.
+- Current product version: 0.3.1 (GitHub Release). Owner Decision ZM-026 explicitly authorizes publication despite still-unverified historical migration SHA-256/ACL evidence; do not represent that evidence as verified.
 
 ## Local Windows launch and visibility (current behavior)
 

@@ -2,17 +2,17 @@
 
 ## Current RCommander runtime snapshot - 2026-12-08
 
-- Product/service identity: RCommander / rcommander@0.2.0; global CLI: rcommander.
+- Product/service identity: RCommander / rcommander@0.3.1; global CLI: rcommander.
 - GitHub repository: berkcoff/rcommander; local checkout: C:\Users\evgeny\rcommander.
 - Managed user-data root: %USERPROFILE%\.RCommander; MCP configuration: %USERPROFILE%\.RCommander\config\mcp.json.
 - Managed Tunnel Client profile: %USERPROFILE%\.RCommander\config\tunnel-client\zone-mcp-local.yaml. The profile filename is a retained compatibility identifier, not the product brand.
 - User launcher: %USERPROFILE%\RCommander\Start-RCommander.ps1.
 - Official Tunnel Client 0.0.22 is installed under the managed RCommander components directory. rcommander tunnel doctor passed and rcommander tunnel status reported RUNNING; local health listener: 127.0.0.1:8080.
 - Windows Credential Manager target ZoneMCP-OpenAI-Tunnel-RuntimeKey is retained as a compatibility identifier. Never read or expose its secret value in diagnostics or documentation.
-- The former %LOCALAPPDATA%\ZoneMCP root remains untouched as a rollback backup after verified copy migration. Do not delete it until the owner explicitly authorizes cleanup.
-- The live ChatGPT connection returns service=rcommander, version=0.2.0. The user confirmed that the ChatGPT App is displayed as RCommander.
+- The former %LOCALAPPDATA%\ZoneMCP root remains untouched as a rollback backup from the original copy migration (historical full SHA-256 manifest and per-entry ACL read-back remain NOT VERIFIED). Do not delete it until the owner explicitly authorizes cleanup.
+- The live ChatGPT connection returns service=rcommander, version=0.3.1. The user confirmed that the ChatGPT App is displayed as RCommander.
 - The seven enabled MCP servers observed after Host restart were context7, playwright, sequential-thinking, chrome-devtools, memory, serena and serena-zone-stalker (the two Serena entries use separate project contexts); mcp_server_list is the source of truth for the complete live inventory. Host startup automatically starts every enabled entry from mcp.json; disabled entries are skipped. A failed upstream does not block healthy entries. Host shutdown closes managed upstreams; ordinary RCommander restart starts enabled entries again. Enabling a server while Host is already running requires mcp_server_start for immediate launch.
-- This runtime snapshot is not, by itself, evidence that the separate ZM-022 storage-migration release gate (source/destination SHA-256 and ACL read-back plus post-migration Tunnel Client restart) has been completed.
+- Release note: owner authorized publication as 0.3.1 under ZM-026. Historical source/destination SHA-256 and per-entry ACL read-back evidence for the original storage migration remains NOT VERIFIED; current storage health and later Tunnel Client restart do not retroactively prove that migration evidence.
 
 
 ## Historical state - 2026-12-06 (superseded by the managed RCommander runtime)

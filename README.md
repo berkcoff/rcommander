@@ -2,7 +2,7 @@
 
 RCommander is a local AI platform for Windows. Its current user-facing integration is a ChatGPT app connected through MCP; MCP is the integration protocol, not the product identity. RCommander exposes local tools, manages explicitly configured third-party MCP servers, and provides protected local context, Prompts and Skills under the Windows account that launches it. ChatGPT capability settings remain authoritative, with local policy and Windows security boundaries enforced.
 
-> **Development status:** public GitHub repository; private, unpublished npm package. Version 0.2.0. Windows 10/11 and Node.js 20+ are the intended runtime baseline. Stage 6 Windows Launcher and Stage 7 Desktop Adapter are accepted; MCP Bridge/Host integration is implemented; real ChatGPT invocation of a local upstream tool is verified. The ZM-022 release gate for version 0.3.0 remains open.
+> **Development status:** public GitHub repository; private, unpublished npm package. Version 0.3.1. Windows 10/11 and Node.js 20+ are the intended runtime baseline. Stage 6 Windows Launcher and Stage 7 Desktop Adapter are accepted; MCP Bridge/Host integration is implemented; real ChatGPT invocation of a local upstream tool is verified. Version 0.3.1 is published through GitHub Releases. Historical storage-migration SHA-256/ACL evidence remains unverified; publication was explicitly authorized by Owner Decision ZM-026.
 
 ## Install model
 
@@ -14,7 +14,7 @@ From a local checkout:
 npm install
 npm run build
 npm pack --pack-destination $env:TEMP
-$package = Join-Path $env:TEMP 'rcommander-0.2.0.tgz'
+$package = Join-Path $env:TEMP 'rcommander-0.3.1.tgz'
 npm install --global --allow-scripts=file:$package $package
 rcommander.cmd --help
 rcommander.cmd tunnel doctor

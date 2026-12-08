@@ -796,6 +796,16 @@ Release gate: focused/full tests, build, smoke test, real migration, hash/ACL ve
 Binding record: docs/architecture/OWNER_DECISION_RCOMMANDER_STORAGE_ROOT_2026-12-07.md.
 
 
+## ZM-026 - Owner-authorized RCommander 0.3.1 publication with migration evidence exception - 2026-12-08
+
+**OWNER APPROVED.** The owner explicitly authorizes publishing the current RCommander product state and raising its version without waiting for recovery of the original ZM-022 migration manifest. This decision supersedes only the ZM-022 publication/version hold; it does not change the canonical storage-root design or migration safety requirements.
+
+Release identity is **0.3.1** because the public GitHub tag v0.3.0 already exists and points to an earlier storage-migration commit. Do not move, delete or rewrite that tag. Publish the new release through GitHub commit/tag/release. The npm package remains private and must not be published to the public npm registry.
+
+Evidence boundary: original migration source/destination full SHA-256 manifest and per-entry ACL read-back remain **NOT VERIFIED**. The legacy %LOCALAPPDATA%\ZoneMCP backup remains untouched. Current managed-storage health, root ACL inspection and post-migration Tunnel Client restart are recorded separately and must not be described as proof of the missing historical migration evidence. No repeat migration, merge, overwrite or backup deletion is authorized by this release exception.
+
+All normal release engineering checks still apply: update canonical version metadata, update current documentation, repair stale version assertions/references, run typecheck, full tests, build and smoke, verify runtime health, create a new immutable v0.3.1 tag and publish the GitHub Release.
+
 ## ZM-023 - MCP Bridge and Go tunnel-client catalog synchronization - 2026-12-07
 
 **STATUS: OWNER_APPROVED ARCHITECTURAL DIRECTION; TECHNICAL CONTRACT DOCUMENTED; PRODUCTION IMPLEMENTATION NOT AUTHORIZED.**

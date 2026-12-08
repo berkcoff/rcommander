@@ -12,7 +12,7 @@ From the repository root:
 npm install
 npm run build
 npm pack --pack-destination $env:TEMP
-$package = Join-Path $env:TEMP 'rcommander-0.2.0.tgz'
+$package = Join-Path $env:TEMP 'rcommander-0.3.1.tgz'
 npm install --global --allow-scripts=file:$package $package
 rcommander --help
 ```
