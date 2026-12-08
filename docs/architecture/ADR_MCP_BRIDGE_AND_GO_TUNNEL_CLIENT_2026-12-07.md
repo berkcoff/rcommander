@@ -840,3 +840,36 @@ B0 limitation:
 | End-to-end add/remove/schema propagation | OPEN — must be proven at remote boundary |
 
 **B0 outcome:** TypeScript upstream subscription mechanics are technically proven on a disposable modern stdio fixture. The Host SDK already provides the required server-side capability and dynamic notifications. The Go side cannot be fixed by adding a callback to the probe client; it requires a persistent, multiplexed working-session design and a separately verified downstream publication path. No production source, dependency, configuration or running process was changed.
+
+
+### 17.5 Go SDK ClientSession suitability for transparent tunnel forwarding
+
+The Go SDK v1.7.0 ClientSession public surface was inspected at tag v1.7.0.
+
+Confirmed:
+- Client.Connect() negotiates the protocol and owns the MCP client session initialization/discovery lifecycle.
+- A non-nil ClientOptions.ToolListChangedHandler causes the modern Client.Connect() path to request tools-list notifications through subscriptions/listen.
+- ClientSession exposes typed operations such as ListTools, CallTool, GetPrompt, ReadResource, ListResources, ListPrompts, Subscribe and Unsubscribe.
+- The public ClientSession API does not expose a generic arbitrary JSON-RPC request/forward method.
+- The SDK transport Connection contract allows Read concurrently with Close and permits concurrent Write calls. The current RCommander tunnel wrapper deliberately imposes a stricter one-request lifecycle.
+
+Architecture consequence:
+- Replacing the current transparent JSON-RPC forwarding path with a Go SDK ClientSession is not a drop-in change. It would require translating the tunnel's incoming JSON-RPC methods into the SDK's typed method surface and would risk narrowing support for protocol extensions or methods not represented by the public ClientSession API.
+- The existing tunnel-client forwards raw JSON-RPC requests. Preserving that behavior is the default compatibility requirement unless a separate owner-approved scope reduction is made.
+- The preferred design candidate is therefore a raw JSON-RPC session multiplexer over one physical stdio child connection, with the protocol semantics of subscriptions/listen implemented according to the MCP wire specification. The Go SDK remains useful as a reference and may continue to serve probe or typed-client use cases, but it must not be assumed to be a transparent generic proxy.
+- The multiplexer must preserve the existing child-generation fencing, response-ID alias/tombstone protections, per-command deadlines, response delivery semantics and safe shutdown. It must add a single physical reader, serialized physical writes, a pending-response map keyed by wire request ID, and explicit subscription lifecycle/event routing.
+- The control-plane response model already supports forwarding intermediate notifications for an active request through forwardNotification(). This can carry subscription events while the listen command remains active, but does not prove that the remote registry refreshes its tool catalog.
+- The raw multiplexer is a design candidate, not an implementation authorization. Its interaction with per-request headers, request IDs, command TTL, subscription cancellation and concurrent dispatcher workers must be prototyped and tested before production code is changed.
+
+**Recommended Go direction after B0:** preserve transparent raw JSON-RPC forwarding and introduce a generation-scoped multiplexed session owner. Do not simply attach ToolListChangedHandler to the probe client or replace the proxy with typed ClientSession calls.
+
+
+### 17.6 Follow-on Go session design
+
+The source-level findings have been translated into a separate proposed contract:
+
+docs/architecture/GO_STDIO_SESSION_MULTIPLEXER_CONTRACT_2026-12-08.md
+
+That document specifies the generation-scoped raw JSON-RPC multiplexer over the existing shared stdio connection, logical request routing, one-reader rule, subscription registry, cancellation, backpressure, child-generation fencing, compatibility constraints and G0-G4 test sequence.
+
+The multiplexer design is a technical recommendation only. It does not change the owner-approved architecture direction and does not authorize production implementation.
