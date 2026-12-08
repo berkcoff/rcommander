@@ -1,6 +1,6 @@
 # MCP Server Manager
 
-**Status:** IMPLEMENTED AND LIVE ACCEPTED. 2026-12-08 lifecycle update: enabled mcp.json entries auto-start independently with Host startup; Host shutdown cancels/settles startup and closes managed upstreams; normal RCommander restart recreates enabled servers. Live stop/start/restart acceptance confirmed all 7 enabled entries running after each start and all prior upstream PIDs absent after stop. Full repository regression: 35/36 test files passed, 1 intentionally skipped; 231 tests passed, 4 skipped, 0 failed (executed in bounded groups). Typecheck and production build pass. Read-only stdio smoke passed with 84 native tools and 128 dynamic upstream tools; protected-storage CRUD and adapter rendering were intentionally skipped in read-only smoke and are covered by the test suite. P1 real ChatGPT-to-upstream invocation is verified through the existing frozen catalog gateway; P2 remote catalog notification/reconnect behavior remains open. Third-party packages are not installed automatically.
+**Status:** IMPLEMENTED AND LIVE ACCEPTED. 2026-12-08 lifecycle update: enabled mcp.json entries auto-start independently with Host startup; Host shutdown cancels/settles startup and closes managed upstreams; normal RCommander restart recreates enabled servers. Live stop/start/restart acceptance confirmed all 7 enabled entries running after each start and all prior upstream PIDs absent after stop. Full repository regression: all 36 test files executed successfully; 231 tests passed, 4 skipped, 0 failed (executed in bounded groups). Typecheck and production build pass. Read-only stdio smoke passed with 84 native tools and 128 dynamic upstream tools; protected-storage CRUD and adapter rendering were intentionally skipped in read-only smoke and are covered by the test suite. P1 real ChatGPT-to-upstream invocation is verified through the existing frozen catalog gateway; P2 remote catalog notification/reconnect behavior remains open. Third-party packages are not installed automatically.
 
 ## Purpose and approved scope
 
@@ -105,7 +105,7 @@ Actual local integration acceptance (2026-12-06): all three installed servers we
 4. Aggregated tools are namespaced, discoverable and invokable through the MCP protocol.
 5. A broken or disabled upstream does not make native RCommander tools unavailable.
 6. Sequential Thinking, Serena and Context7 pass local live discovery and representative namespaced tool invocation; refreshed ChatGPT Secure MCP Tunnel calls remain pending.
-7. Typecheck, build, full repository regression (231 passed / 4 skipped / 0 failed across 36 files) and read-only MCP SDK smoke (84 native tools plus 128 dynamic upstream tools) pass locally. P1 live ChatGPT-to-upstream invocation is verified; P2 remote catalog notification/reconnect behavior remains open.
+7. Typecheck, build, full repository regression (all 36 test files executed; 231 passed / 4 skipped / 0 failed) and read-only MCP SDK smoke (84 native tools plus 128 dynamic upstream tools) pass locally. P1 live ChatGPT-to-upstream invocation is verified; P2 remote catalog notification/reconnect behavior remains open.
 8. Host startup auto-starts every enabled mcp.json entry, isolates per-server startup failures, and Host shutdown closes each owned upstream; a Host restart recreates enabled upstreams from configuration.
 
 ## Explicit non-goals
