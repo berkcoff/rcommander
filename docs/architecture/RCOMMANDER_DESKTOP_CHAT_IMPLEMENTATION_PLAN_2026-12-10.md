@@ -17,7 +17,7 @@ The Desktop Chat owns its own conversations and calls the Responses API. It reus
 1. Preserve current Host CLI, MCP protocol behavior, MCP Manager and Tunnel contract.
 2. Do not migrate the existing Host to Go, Rust, C# or another language.
 3. TypeScript remains the platform language. Electron + React 19 is the proposed desktop shell.
-4. Do not copy, vendor, install or redistribute OpenAI DevKit code until the noncommercial-license restriction is resolved in writing or an independently implemented route is legally reviewed.
+4. Use OpenAI DevKit code only within the selected strictly noncommercial personal/community scope and only after confirming eligibility and all license, dependency, notice and redistribution conditions; commercial use remains blocked absent separate written permission.
 5. Keep original conversation messages immutable; derived summaries/compactions are separate records.
 6. Tokens stay in trusted main/backend and OS-backed storage; never in renderer, plaintext DB, config or logs.
 7. Desktop Chat local tool calls go directly through the local RCommander interface, not via Secure MCP Tunnel.
@@ -201,7 +201,7 @@ Release criteria:
 
 | ID | Area | Acceptance evidence | Gate |
 |---|---|---|---|
-| AC-01 | License | Written permission or reviewed clean-room clearance | G0 |
+| AC-01 | License | Verified noncommercial eligibility and license-compliance evidence; written permission or reviewed clean-room route if commercial scope is proposed | G0 |
 | AC-02 | Architecture | Approved diagrams, IPC schema and threat model | G1 |
 | AC-03 | TypeScript | No Host language rewrite; type-safe workspace boundaries | G1/G2 |
 | AC-04 | Desktop security | Renderer isolation and IPC validation tests | G2 |
