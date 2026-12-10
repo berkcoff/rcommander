@@ -1,7 +1,7 @@
 # ADR: RCommander Desktop Chat and Sign in with ChatGPT
 
 - ADR ID: RCD-ADR-001
-- Status: ACCEPTED (architecture); LICENSING GATE OPEN
+- Status: ACCEPTED; G0 PARTIALLY CLOSED FOR NONCOMMERCIAL SCOPE ONLY
 - Decision date: 2026-12-10
 - Owner approval: Approved by the project owner in the conversation dated 2026-12-10.
 - Scope: Architectural extension to ZM-018 and the existing RCommander platform. This ADR does not authorize implementation until the gates below are met.
@@ -33,7 +33,7 @@ Adopt a shared TypeScript platform with two independent clients. Preserve the ex
 
 ### 2.2 Sign in with ChatGPT
 
-Use the official Sign in with ChatGPT flow only after the licensing gate is resolved. Distinguish OpenID Connect identity sign-in from the separately consented chatgpt.tokens.use.direct plan-usage capability and from any alternative provider/API-key billing path.
+Use the official Sign in with ChatGPT flow within the noncommercial scope selected in RCD-G0-001 and only while every condition of the DevKit Noncommercial License 1.0 is met. This is not permission for business, employer, client, revenue-generating or other commercial use. Distinguish OpenID Connect identity sign-in from the separately consented chatgpt.tokens.use.direct plan-usage capability and from any alternative provider/API-key billing path.
 
 The app must explain separate consent, entitlement and usage limits. Identity sign-in alone does not grant model inference. Never represent a Free or otherwise ineligible account as entitled to ChatGPT-plan inference.
 
@@ -101,18 +101,21 @@ The two clients are separate entry points. They may share local domain services 
 
 ### 4.2 Gate and approved distribution posture
 
-GATE STATUS: OPEN / BLOCKING. This ADR records the legal finding; it does not claim that OpenAI permission has been obtained.
+GATE STATUS: PARTIALLY CLOSED for the owner-selected noncommercial scope only. No individual written exception from OpenAI has been obtained or is claimed. The published DevKit license itself grants limited noncommercial rights, subject to strict conditions. Any commercial purpose or use by/for a business, employer or client is outside this decision and remains blocked pending a separate written agreement with OpenAI.
 
-Before adopting or distributing DevKit code, obtain written confirmation from the rights holder explicitly covering intended RCommander use, including commercial/noncommercial status, modifications, package dependency/bundling, source and binary distribution, and product distribution channels.
+For the selected noncommercial scope, use of the unmodified DevKit may proceed only after a compliance review confirms that the actual activity is personal learning, experimentation or development without intended or reasonably anticipated commercial application, and that all redistribution conditions are satisfied. If RCommander is developed, tested, distributed or operated by or for a business, employer or client in connection with its operations or commercial advantage, this noncommercial grant does not apply, even if RCommander is free. Any such use requires a separate written agreement with OpenAI.
 
-Until then:
-- no DevKit source copy or vendor subtree;
-- no @siwc/local or @siwc/react dependency in RCommander;
-- no distribution claim that SIWC integration is cleared;
-- architecture/prototype work may use independently authored interfaces and mock providers, without copying restricted code;
-- a clean-room SIWC implementation is a separate option requiring legal review and conformance testing.
+Noncommercial operating conditions:
+- RCommander Desktop Chat and the DevKit integration are maintained and distributed only for personal/community noncommercial purposes, with no intended or reasonably anticipated commercial application;
+- no development, testing, distribution or operation by or for a business, employer or client for its operations or commercial advantage;
+- no fees, paid support, commercial sponsorship, monetized distribution or other commercial exploitation of the DevKit Work or Modified Work;
+- when distributing the Work or a Modified Work, provide the exact DevKit license, mark changed files with prominent notices, preserve required notices, and license modifications owned/controlled by the distributor under the same DevKit license without additional restrictions;
+- separately audit all third-party dependencies and branded assets; the DevKit license grants no OpenAI trademark rights or access to OpenAI services;
+- keep a copy of the exact license text and record the DevKit revision used;
+- stop distribution/use under this route if the project purpose or circumstances become commercial, and obtain a separate written agreement first.
+The selected route permits only the scope described above. A clean-room implementation remains an alternative if these conditions cannot be maintained.
 
-RCommander itself remains governed by its own project license/distribution policy; this ADR does not change it.
+RCommander itself remains governed by its own project license/distribution policy; this ADR does not change it. The repository currently has no root LICENSE file, so the project own copyright/license terms and redistribution policy remain a separate unresolved release requirement. Selecting a noncommercial product model does not itself create or grant a license to RCommander contributors code.
 
 ## 5. Alternatives considered
 

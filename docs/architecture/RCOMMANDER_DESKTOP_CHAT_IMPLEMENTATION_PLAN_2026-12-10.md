@@ -2,7 +2,7 @@
 
 - Plan ID: RCD-PLAN-001
 - Parent ADR: RCD-ADR-001
-- Status: OWNER-APPROVED PLAN; execution gated by G0 licensing
+- Status: OWNER-APPROVED PLAN; G0 PARTIALLY CLOSED FOR NONCOMMERCIAL SCOPE ONLY
 - Approval date: 2026-12-10
 - Implementation status: NOT STARTED by this document
 
@@ -27,25 +27,31 @@ The Desktop Chat owns its own conversations and calls the Responses API. It reus
 
 ## 3. Workstreams and stages
 
-### G0 — License, distribution and dependency clearance
+### G0 - License, distribution and dependency clearance (noncommercial route selected)
 
+Owner decision (2026-12-10): select a strictly noncommercial personal/community product model for RCommander Desktop Chat and the intended DevKit use. This closes the distribution-model choice, but G0 is only partially closed: the scope is eligible only while the facts satisfy the exact DevKit license definition and all redistribution obligations.
+Verified license boundary:
+
+- DevKit License 1.0 permits use, modification and distribution solely for a Noncommercial Purpose.
+- That term is limited to personal learning, experimentation or development without intended or reasonably anticipated commercial application.
+- It expressly excludes development, testing, distribution or operation of a product/service by or for a business, employer or client in connection with operations or commercial advantage, even if no fee is charged.
+- Nonprofit status alone is not enough.
+- Redistribution of the Work or Modified Work requires providing the license, prominent notices on changed files, preservation of applicable notices, and licensing owned/authorized modifications under the same license without additional restrictions.
+- The license grants no OpenAI trademark rights and no access to ChatGPT/OpenAI services; service terms and entitlement remain separate.
 Tasks:
-- Confirm intended RCommander distribution: personal/noncommercial, community open source, commercial, dual licensing or future commercial possibility.
-- Request written clarification/permission from OpenAI for the exact planned DevKit use.
-- Review whether the grant covers SDK dependency, modifications, source distribution, binary bundling, CI artifacts and redistribution.
-- Review DevKit third-party notices and separate trademark/brand requirements.
-- Decide one of:
-  - A: written permission/license amendment covering intended distribution;
-  - B: clean-room SIWC implementation based only on public protocol docs, with legal review;
-  - C: restrict product and distribution to a clearly noncommercial use case only if that is genuinely the owner's intended product model.
-- Record decision, evidence, scope, limitations and reviewer.
-
+- Maintain the selected personal/community noncommercial purpose; no business/employer/client use or commercial advantage.
+- Before first SDK dependency or distribution, record the exact DevKit commit/revision and perform a dependency/license and notice audit.
+- Use only DevKit components and materials covered by the license; do not assume third-party dependencies or branding are covered.
+- If distributing any DevKit Work/Modified Work, include the exact license and required notices and comply with the same-license requirement for modifications.
+- Define RCommander's own project license separately. The repository currently has no root LICENSE file; this is not supplied by the DevKit license and remains a release/legal task.
+- Reassess immediately if monetization, paid support, sponsorship, commercial partnership, business use, or a business/client contribution enters the project.
+- If any commercial purpose appears, stop relying on the noncommercial route and obtain a separate written agreement from OpenAI or switch to an independently implemented route after legal review.
 Exit criteria:
-- Written rights-holder permission or documented legal clearance for selected route.
-- License inventory and distribution model approved.
-- No unresolved assumption that public GitHub availability means permissive licensing.
-
-Blocking: all direct DevKit integration and distribution.
+- Owner's noncommercial scope is recorded and maintained.
+- Exact DevKit license and revision are included in the project compliance record before SDK integration/distribution.
+- Third-party notices and same-license redistribution obligations are implemented and reviewed.
+- RCommander's own license/distribution terms are separately resolved before public release.
+Status: PARTIALLY CLOSED - noncommercial route selected; direct use/distribution remains conditional on compliance checks. Commercial use remains BLOCKED.
 
 ### G1 — Detailed architecture and interface contract
 
@@ -211,7 +217,7 @@ Release criteria:
 ## 5. Explicitly deferred decisions
 
 Do not guess during implementation:
-- final license/distribution model and OpenAI written permission;
+- continued compliance with the selected noncommercial scope; any future commercial permission or model change;
 - direct DevKit SDK vs clean-room implementation;
 - Windows minimum supported version and packaging format;
 - Electron version and update/signing provider;
