@@ -2,7 +2,7 @@
 
 - Plan ID: RCD-PLAN-001
 - Parent ADR: RCD-ADR-001
-- Status: OWNER-APPROVED PLAN; G0 PARTIALLY CLOSED FOR NONCOMMERCIAL SCOPE ONLY
+- Status: OWNER-APPROVED PLAN; G0 PARTIALLY CLOSED FOR NONCOMMERCIAL SCOPE ONLY; G1 PARTIALLY COMPLETE / NOT CLOSED
 - Approval date: 2026-12-10
 - Implementation status: NOT STARTED by this document
 
@@ -63,6 +63,8 @@ Tasks:
 - Define logging/redaction and diagnostic policy.
 
 Deliverables: component and sequence diagrams; IPC contract and JSON schemas; threat model and security test cases; package/workspace dependency graph; migration/rollback plan.
+
+Initial source audit and proposed contract: `docs/architecture/RCD-G1-001_HOST_BOUNDARY_AND_LOCAL_IPC_CONTRACT.md`; proposed machine-readable envelope schema: `docs/architecture/DESKTOP_HOST_IPC_V1.schema.json`. The audit maps current Host/Manager/Bridge ownership and identifies two blocking implementation facts: production Host stdio is currently Tunnel Client-owned, while the separate diagnostic HTTP Host is unauthenticated, registers the full Host tool set despite a stale `system_info`-only comment, and is not a Desktop endpoint; and the Desktop tool trust model is not defined by ZM-017. Named pipe is a preferred IPC candidate only, not an approved or verified transport. G1 remains open pending shared-Host lifecycle and Windows peer-authentication prototypes plus the owner decisions recorded in the G1 contract.
 
 Exit criteria:
 - No circular dependency between Desktop UI, AI Core, Host and MCP Manager.
@@ -261,3 +263,4 @@ Track each gate in the repository ROADMAP and DECISION_LOG only when implementat
 ## 9. Change log
 
 2026-12-10 — Initial owner-approved plan. No implementation is implied by this document.
+2026-12-10 — G1 source audit and proposed Host/IPC contract added; G1 remains NOT MET pending lifecycle/IPC prototypes and owner decisions.

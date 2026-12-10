@@ -1,0 +1,335 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:rcommander:schema:desktop-host-ipc-v1",
+  "title": "RCommander Desktop Host IPC v1",
+  "description": "Proposed versioned message envelopes. Transport framing and peer authentication are specified separately in RCD-G1-001.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/request"
+    },
+    {
+      "$ref": "#/$defs/successResponse"
+    },
+    {
+      "$ref": "#/$defs/errorResponse"
+    },
+    {
+      "$ref": "#/$defs/event"
+    }
+  ],
+  "$defs": {
+    "base": {
+      "type": "object",
+      "properties": {
+        "protocol": {
+          "const": "rcommander.desktop-host"
+        },
+        "protocolVersion": {
+          "const": 1
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "protocol",
+        "protocolVersion",
+        "sessionId",
+        "sequence"
+      ]
+    },
+    "request": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "requestId": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "method": {
+              "enum": [
+                "host.getStatus",
+                "mcp.listServers",
+                "mcp.getServerStatus",
+                "mcp.listTools",
+                "mcp.callTool",
+                "request.cancel"
+              ]
+            },
+            "params": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "requestId",
+            "method",
+            "params"
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "properties": {
+                "method": {
+                  "const": "host.getStatus"
+                },
+                "params": {
+                  "type": "object",
+                  "maxProperties": 0
+                }
+              }
+            },
+            {
+              "properties": {
+                "method": {
+                  "const": "mcp.listServers"
+                },
+                "params": {
+                  "type": "object",
+                  "maxProperties": 0
+                }
+              }
+            },
+            {
+              "properties": {
+                "method": {
+                  "const": "mcp.getServerStatus"
+                },
+                "params": {
+                  "$ref": "#/$defs/serverIdParams"
+                }
+              }
+            },
+            {
+              "properties": {
+                "method": {
+                  "const": "mcp.listTools"
+                },
+                "params": {
+                  "$ref": "#/$defs/serverIdParams"
+                }
+              }
+            },
+            {
+              "properties": {
+                "method": {
+                  "const": "mcp.callTool"
+                },
+                "params": {
+                  "$ref": "#/$defs/callToolParams"
+                }
+              }
+            },
+            {
+              "properties": {
+                "method": {
+                  "const": "request.cancel"
+                },
+                "params": {
+                  "$ref": "#/$defs/cancelParams"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "serverIdParams": {
+      "type": "object",
+      "properties": {
+        "serverId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+        }
+      },
+      "required": [
+        "serverId"
+      ],
+      "additionalProperties": false
+    },
+    "callToolParams": {
+      "type": "object",
+      "properties": {
+        "serverId": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"
+        },
+        "toolName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "arguments": {
+          "type": "object"
+        },
+        "timeoutMs": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 120000
+        }
+      },
+      "required": [
+        "serverId",
+        "toolName",
+        "arguments"
+      ],
+      "additionalProperties": false
+    },
+    "cancelParams": {
+      "type": "object",
+      "properties": {
+        "targetRequestId": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        }
+      },
+      "required": [
+        "targetRequestId"
+      ],
+      "additionalProperties": false
+    },
+    "successResponse": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "requestId": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "ok": {
+              "const": true
+            },
+            "result": {}
+          },
+          "required": [
+            "requestId",
+            "ok",
+            "result"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "errorResponse": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "requestId": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "ok": {
+              "const": false
+            },
+            "error": {
+              "$ref": "#/$defs/error"
+            }
+          },
+          "required": [
+            "requestId",
+            "ok",
+            "error"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "error": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "INVALID_REQUEST",
+            "UNSUPPORTED_VERSION",
+            "UNAUTHORIZED_PEER",
+            "SESSION_EXPIRED",
+            "REPLAY_DETECTED",
+            "STALE_HOST_GENERATION",
+            "STALE_TOOL_CATALOG",
+            "UPSTREAM_UNAVAILABLE",
+            "UPSTREAM_TIMEOUT",
+            "CANCELLED",
+            "OUTCOME_UNKNOWN",
+            "RATE_LIMITED",
+            "INTERNAL_ERROR"
+          ]
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/base"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "eventId": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "event": {
+              "enum": [
+                "host.statusChanged",
+                "mcp.serverStatusChanged",
+                "mcp.catalogChanged"
+              ]
+            },
+            "data": {
+              "type": "object"
+            }
+          },
+          "required": [
+            "eventId",
+            "event",
+            "data"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    }
+  }
+}
