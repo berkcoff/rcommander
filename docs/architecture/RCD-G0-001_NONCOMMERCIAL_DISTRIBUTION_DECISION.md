@@ -46,9 +46,9 @@ Official source: https://github.com/openai/sign-in-with-chatgpt-devkit/blob/main
 
 ## 4. RCommander project license is a separate matter
 
-At the time of this decision, the repository root has no LICENSE file. The DevKit license does not grant rights to RCommander's own code and does not select a license for RCommander.
+The repository root now contains LICENSE, the RCommander Noncommercial Community License 1.0. The DevKit license does not grant rights to RCommander's own code and does not select a license for RCommander.
 
-Before a public RCommander release, the owner must separately decide and document the project's own license and contribution/redistribution terms. Do not infer that the entire RCommander repository becomes licensed under the DevKit license merely because it uses the SDK. Conversely, if a distributed combined/modified work includes DevKit Work, comply with the DevKit license for that Work/Modified Work and obtain legal review of the combined distribution.
+The project license and contribution terms are now recorded in the root LICENSE, CONTRIBUTING.md, CLA.md, and THIRD_PARTY_NOTICES.md. The project is maintained by one developer; the CLA is intended only for future external contributors, and the maintainer does not sign it for their own work. Do not infer that the entire RCommander repository becomes licensed under the DevKit license merely because it uses the SDK. Conversely, if a distributed combined/modified work includes DevKit Work, comply with the DevKit license for that Work/Modified Work and obtain legal review of the combined distribution.
 
 ## 5. Gate outcome
 
@@ -57,7 +57,7 @@ Before a public RCommander release, the owner must separately decide and documen
 - Eligibility of actual use: CONDITIONAL on the real-world facts continuing to meet the license definition.
 - SDK integration/distribution: NOT YET AUTHORIZED operationally until revision, dependency, notice and packaging compliance checks are completed.
 - Commercial use: BLOCKED absent a separate written agreement with OpenAI.
-- RCommander root project license: OPEN; separate release requirement.
+- RCommander root project license: DOCUMENTED in LICENSE 1.0; the owner has confirmed the copyright identifier berkcoff; legal review remains recommended before external distribution.
 
 G0 is therefore PARTIALLY CLOSED, not fully closed. This decision does not claim that OpenAI has granted an exception or endorsed RCommander.
 

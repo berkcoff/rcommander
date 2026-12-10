@@ -1,0 +1,156 @@
+RCOMMANDER NONCOMMERCIAL COMMUNITY LICENSE
+Version 1.0 — December 10, 2026
+
+Copyright (c) 2026 berkcoff (RCommander project maintainer)
+
+IMPORTANT: This is a source-available, noncommercial license. It is not an
+OSI-approved Open Source license and does not permit commercial use.
+
+1. DEFINITIONS
+
+"Licensor" means the RCommander project copyright holder identified above
+and any person authorized by that holder to grant this License.
+
+"Software" means the RCommander source code and files in this repository
+that are owned or controlled by the Licensor and are expressly made
+available under this License.
+
+"Contribution" means a work of authorship, including source code,
+documentation, tests, or other material, intentionally submitted to the
+Licensor for inclusion in or documentation of the Software.
+
+"Noncommercial Purpose" means personal learning, private experimentation,
+research, accessibility, or community development by an individual, where
+the activity is not intended to produce revenue, commercial advantage, or
+operational benefit for a business, employer, or client.
+
+2. LICENSE GRANT
+
+Subject to this License, the Licensor grants you a non-exclusive,
+worldwide, royalty-free, non-transferable license to use, reproduce,
+inspect, modify, and create derivative works of the Software solely for
+Noncommercial Purposes.
+
+You may share unmodified copies and modified versions with other persons
+solely for Noncommercial Purposes, provided that you:
+(a) include a complete copy of this License with each copy;
+(b) retain all copyright, attribution, and license notices;
+(c) clearly identify files you have changed and describe the changes;
+(d) make the source code of any distributed modification available to
+    recipients; and
+(e) distribute the Software and your modifications under this same
+    License, without adding restrictions that conflict with it.
+
+You may not charge a fee for the Software, a modified version, access to
+its functionality, support, hosting, or distribution. You may recover
+only the reasonable, documented cost of physical media or direct
+distribution expenses, without markup or profit.
+
+3. COMMERCIAL USE IS NOT PERMITTED
+
+You may not use, reproduce, modify, distribute, host, operate, support,
+or make the Software available:
+(a) as part of a business, commercial product, or commercial service;
+(b) by or for an employer, business, or client in connection with its
+    operations or commercial advantage;
+(c) to obtain revenue, paid subscriptions, donations tied to access,
+    sponsorship, advertising income, or other commercial benefit; or
+(d) in a manner that is reasonably expected to lead to any of the above.
+
+The absence of a fee does not by itself make an activity noncommercial.
+A nonprofit or community organization is not automatically eligible if
+the use provides operational or commercial advantage to a business,
+employer, or client.
+
+If your intended use does not clearly qualify as a Noncommercial Purpose,
+you must not exercise the rights granted by this License for that use.
+Contact the Licensor to request separate written permission. No commercial
+license is granted unless the Licensor expressly agrees in writing.
+
+4. CONTRIBUTIONS
+
+Contributions remain the property of their respective authors. An
+external contribution is accepted only after its author has accepted
+the RCommander Individual Contributor License Agreement (CLA.md).
+Upon that acceptance, the author grants the Licensor the copyright
+and, where applicable, patent licenses stated in the CLA. The Licensor
+may use those rights only to maintain, modify, reproduce, and distribute
+RCommander and the Contribution as part of RCommander under this License
+and through other noncommercial channels permitted by this License.
+
+The CLA does not transfer ownership of a Contribution to the Licensor.
+The project maintainer does not need to sign a CLA for their own work.
+
+5. THIRD-PARTY MATERIALS
+
+This License applies only to material owned or controlled by the
+RCommander Licensor and expressly distributed under this License.
+Third-party software, libraries, tools, fonts, assets, documentation,
+and other materials are governed by their own licenses and notices.
+See THIRD_PARTY_NOTICES.md.
+
+In particular, this License does not replace, amend, or sublicense the
+Sign-in with ChatGPT DevKit Noncommercial License or any other OpenAI
+license or terms. If DevKit material is included in a distribution,
+the applicable DevKit license and all of its conditions govern that
+material and any work treated as a Modified Work under that license.
+Do not assume that this License satisfies those separate obligations.
+If a future distribution combines RCommander-owned code with DevKit Work
+or Modified Work, do not distribute the combined artifact until a separate
+compliance review determines the applicable licensing of each part.
+This License must not be applied as an additional restriction to DevKit
+Work or Modified Work where the DevKit license prohibits additional
+restrictions. This License does not itself grant a dual-license permission
+for RCommander code or approve any combined DevKit distribution.
+
+6. TRADEMARKS AND SERVICES
+
+This License does not grant rights to use the RCommander name or logo
+as a trademark, or any OpenAI, ChatGPT, or other third-party name, logo,
+trade dress, or mark, except for truthful nominative identification
+permitted by applicable law and the relevant trademark owner's rules.
+This License does not grant access to, or permission to use, any hosted
+service, API, account entitlement, or online platform.
+
+RCommander is an independent project. Nothing in this License implies
+sponsorship, endorsement, certification, or affiliation by OpenAI or
+another third party.
+
+7. TERMINATION
+
+The rights granted under this License terminate automatically if you
+materially violate its terms. Where the violation is capable of remedy,
+the rights may be reinstated if you fully remedy it within 30 days after
+receiving written notice from the Licensor. Termination does not affect
+the rights of recipients who received copies in compliance with this
+License before termination, provided they continue to comply with it.
+
+8. DISCLAIMER OF WARRANTY
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS
+OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NON-INFRINGEMENT. YOU
+ASSUME ALL RISK AS TO THE QUALITY AND PERFORMANCE OF THE SOFTWARE.
+
+9. LIMITATION OF LIABILITY
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL THE
+LICENSOR OR CONTRIBUTORS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING
+FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE. NOTHING IN THIS LICENSE EXCLUDES LIABILITY
+THAT CANNOT LAWFULLY BE EXCLUDED.
+
+10. GENERAL
+
+This License is the complete statement of permission granted for the
+Software, except for separate written agreements signed by the Licensor.
+If any provision is unenforceable, it shall be modified only to the
+minimum extent necessary; the remaining provisions remain in effect.
+No failure to enforce a provision is a waiver of that provision.
+
+No governing law or exclusive forum is selected by this License. Any
+mandatory consumer or other non-waivable rights under applicable law
+remain unaffected.
+
+END OF LICENSE

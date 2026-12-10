@@ -43,14 +43,14 @@ Tasks:
 - Before first SDK dependency or distribution, record the exact DevKit commit/revision and perform a dependency/license and notice audit.
 - Use only DevKit components and materials covered by the license; do not assume third-party dependencies or branding are covered.
 - If distributing any DevKit Work/Modified Work, include the exact license and required notices and comply with the same-license requirement for modifications.
-- Define RCommander's own project license separately. The repository currently has no root LICENSE file; this is not supplied by the DevKit license and remains a release/legal task.
+- RCommander's own project license and contribution terms are recorded in the root LICENSE, CONTRIBUTING.md, CLA.md, and THIRD_PARTY_NOTICES.md. These project terms remain separate from the DevKit license.
 - Reassess immediately if monetization, paid support, sponsorship, commercial partnership, business use, or a business/client contribution enters the project.
 - If any commercial purpose appears, stop relying on the noncommercial route and obtain a separate written agreement from OpenAI or switch to an independently implemented route after legal review.
 Exit criteria:
 - Owner's noncommercial scope is recorded and maintained.
 - Exact DevKit license and revision are included in the project compliance record before SDK integration/distribution.
 - Third-party notices and same-license redistribution obligations are implemented and reviewed.
-- RCommander's own license/distribution terms are separately resolved before public release.
+- The project's own license/distribution terms are documented in the root LICENSE, CONTRIBUTING.md, CLA.md, and THIRD_PARTY_NOTICES.md; legal review and release-artifact license verification remain required.
 Status: PARTIALLY CLOSED - noncommercial route selected; direct use/distribution remains conditional on compliance checks. Commercial use remains BLOCKED.
 
 ### G1 — Detailed architecture and interface contract

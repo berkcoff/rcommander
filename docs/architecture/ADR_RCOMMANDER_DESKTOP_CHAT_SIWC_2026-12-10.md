@@ -115,7 +115,7 @@ Noncommercial operating conditions:
 - stop distribution/use under this route if the project purpose or circumstances become commercial, and obtain a separate written agreement first.
 The selected route permits only the scope described above. A clean-room implementation remains an alternative if these conditions cannot be maintained.
 
-RCommander itself remains governed by its own project license/distribution policy; this ADR does not change it. The repository currently has no root LICENSE file, so the project own copyright/license terms and redistribution policy remain a separate unresolved release requirement. Selecting a noncommercial product model does not itself create or grant a license to RCommander contributors code.
+RCommander itself is governed by the root RCommander Noncommercial Community License 1.0 for RCommander-owned material, with external contribution terms in CONTRIBUTING.md and CLA.md and third-party inventory in THIRD_PARTY_NOTICES.md. Those project terms do not replace or modify the separate DevKit license. Selecting a noncommercial product model does not itself create or grant rights to third-party material.
 
 ## 5. Alternatives considered
 

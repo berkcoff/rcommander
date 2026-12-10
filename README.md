@@ -313,7 +313,12 @@ npm run check
 
 ## License and publication
 
-The GitHub repository is public. The npm package remains `private: true` and unpublished. Repository visibility does not itself grant a software license; no npm publication or registry distribution is authorized by this change.
+RCommander-owned material is governed by the [RCommander Noncommercial Community License](LICENSE), Version 1.0. This is a source-available, noncommercial license; it is not an OSI-approved Open Source license and does not permit commercial use. The project is currently maintained by one developer. External contributions are subject to [CONTRIBUTING.md](CONTRIBUTING.md) and [CLA.md](CLA.md); the maintainer does not sign a CLA for their own work.
+
+Third-party components are not relicensed by the RCommander license. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). In particular, any future Sign-in with ChatGPT DevKit use remains subject to its separate Noncommercial License and its own redistribution conditions. No DevKit package is declared in the current npm dependency graph.
+
+The GitHub repository is public. The npm package remains private and unpublished; its package metadata deliberately retains `private: true`. No npm registry publication is authorized by the presence of this license. Repository visibility does not imply a commercial-use grant.
+
 ## CI and security checks
 
 The repository runs Windows CI checks Node.js 20 runtime compatibility (typecheck/build/smoke/audit) and runs the full test suite on Node.js 22, 24 and 26; Vitest 5 requires Node.js 22.12 or newer. CodeQL scans TypeScript/JavaScript, Dependency Review checks pull requests, and Dependabot updates npm and GitHub Actions dependencies. GitHub Secret Scanning and push protection are enabled. See [SECURITY.md](SECURITY.md) and [the automation specification](docs/SECURITY_AUTOMATION.md).
