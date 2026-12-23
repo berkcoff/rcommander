@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { CliError, type CliInvocation } from './cli-contracts.js';
 
-const COMMANDS = new Set(['help', 'version', 'doctor', 'status', 'start', 'stop', 'restart', 'setup', 'uninstall', 'reset']);
+const COMMANDS = new Set(['help', 'guide', 'version', 'doctor', 'status', 'start', 'stop', 'restart', 'setup', 'uninstall', 'reset']);
 const STORAGE_COMMANDS = new Set(['init', 'status']);
 const HOST_COMMANDS = new Set(['start', 'status', 'stop']);
 const TUNNEL_COMMANDS = new Set(['doctor', 'status', 'install', 'rollback']);

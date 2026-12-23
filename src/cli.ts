@@ -11,6 +11,7 @@ import { CLI_HELP, renderDiagnostics } from './cli-render.js';
 import { initializeUserStorage, inspectUserStorage, StorageError, resolveUserDataLocation, inspectUninstall, uninstallProductData, RUNTIME_CREDENTIAL_TARGET } from './storage/index.js';
 import { SetupError, runSetupWizardAt, type SetupPromptPort } from './setup/index.js';
 import { createTerminalSetupPrompts } from './setup/terminal.js';
+import { openFirstRunGuide, openUserGuide, type GuideOpener } from './setup/guide.js';
 import type { UserDataLocation } from './storage/contracts.js';
 import { inspectUserStorageAt, loadSetupJournalAt } from './storage/journal.js';
 import { CONFIG_FILE_NAME, readProtectedJsonAt } from './storage/secure-json.js';
@@ -69,6 +70,8 @@ export interface CliDependencies {
   tunnelScript?: (mode: TunnelScriptMode) => Promise<TunnelScriptResult>;
   setupPrompts?: SetupPromptPort;
   setupLocation?: UserDataLocation;
+  guideLocation?: UserDataLocation;
+  guideOpener?: GuideOpener;
   hostLocation?: UserDataLocation;
   hostSupervisor?: HostSupervisorPort;
 }
@@ -92,8 +95,24 @@ async function invokeTunnelScript(mode: TunnelScriptMode): Promise<TunnelScriptR
 }
 
 async function runTunnelCommand(mode: TunnelScriptMode, io: CliIO, dependencies: CliDependencies): Promise<CliExitCode> {
+  let verifiedStorage: Awaited<ReturnType<typeof inspectUserStorage>> | undefined;
+  if (mode === 'start' && dependencies.tunnelScript === undefined) {
+    try {
+      verifiedStorage = await inspectUserStorage();
+      if (verifiedStorage.state === 'READY') {
+        const location = dependencies.guideLocation ?? await resolveUserDataLocation();
+        const guide = await openFirstRunGuide(location, dependencies.guideOpener);
+        if (guide.opened) io.stdout('Opened the local RCommander first-run guide: ' + guide.guidePath);
+      } else {
+        const guidePath = await openUserGuide(dependencies.guideOpener);
+        io.stdout('Opened the local RCommander first-run guide: ' + guidePath);
+      }
+    } catch {
+      io.stderr('FIRST_RUN_GUIDE_UNAVAILABLE: The local setup guide could not be opened; production startup will continue. Run rcommander guide to retry.');
+    }
+  }
   if (dependencies.tunnelScript === undefined) {
-    const storage = await inspectUserStorage();
+    const storage = verifiedStorage ?? await inspectUserStorage();
     if (storage.state !== 'READY') throw new StorageError('TUNNEL_STORAGE_NOT_READY', storage.detail);
   }
   const result = dependencies.tunnelScript === undefined
@@ -111,6 +130,11 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
       case 'help':
         io.stdout(CLI_HELP);
         return CLI_EXIT_CODES.success;
+      case 'guide': {
+        const guidePath = await openUserGuide(dependencies.guideOpener);
+        io.stdout('Opened local RCommander setup guide: ' + guidePath);
+        return CLI_EXIT_CODES.success;
+      }
       case 'version':
         io.stdout('rcommander ' + RCOMMANDER_VERSION);
         return CLI_EXIT_CODES.success;

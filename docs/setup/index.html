@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>RCommander — первоначальная настройка</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">RCOMMANDER · РУКОВОДСТВО</p>
+    <h1>Первоначальная настройка</h1>
+    <p class="lead">Подробная инструкция по настройке OpenAI Secure MCP Tunnel, Windows Credential Manager и локальных MCP-серверов.</p>
+    <p class="notice"><b>Важно:</b> это локальная справочная страница, а не форма входа. Никогда не вводите API-ключ или пароль Windows в эту страницу, чат, файлы проекта или журналы.</p>
+  </header>
+
+  <nav aria-label="Разделы руководства">
+    <a href="#overview">Обзор</a><a href="#api">API и ключ</a><a href="#credentials">Хранение ключа</a>
+    <a href="#windows">Windows</a><a href="#mcp">MCP</a><a href="#commands">Команды</a>
+    <a href="#diagnostics">Диагностика</a><a href="#linux">Linux</a><a href="#security">Безопасность</a>
+  </nav>
+
+  <section id="overview">
+    <h2>1. Как устроен RCommander</h2>
+    <p>RCommander запускает локальный MCP Host от имени текущей учётной записи Windows. OpenAI Secure MCP Tunnel устанавливает защищённое соединение между локальным Host и ChatGPT. Дополнительные MCP-серверы запускаются Host согласно файлу конфигурации.</p>
+    <ol>
+      <li>Установите Node.js версии, поддерживаемой вашей сборкой RCommander.</li>
+      <li>Установите RCommander способом, предусмотренным для вашей поставки.</li>
+      <li>Создайте Restricted API key с разрешениями <code>Tunnels Read</code> и <code>Tunnels Use</code>.</li>
+      <li>Сохраните ключ в Windows Credential Manager по инструкции ниже.</li>
+      <li>Проверьте профиль Tunnel Client и выполните диагностику.</li>
+      <li>Запустите RCommander и подключите его в ChatGPT согласно инструкции вашей поставки.</li>
+    </ol>
+    <p class="callout">Отдельная учётная запись RCommander не нужна. Программа использует Windows-учётную запись, от имени которой запущен RCommander Host.</p>
+  </section>
+
+  <section id="api">
+    <h2>2. Создание API-ключа на OpenAI Platform</h2>
+    <p><a href="https://platform.openai.com/" target="_blank" rel="noopener noreferrer">Открыть OpenAI Platform ↗</a></p>
+    <ol>
+      <li>Откройте OpenAI Platform по ссылке выше и войдите в свою учётную запись OpenAI.</li>
+      <li>Перейдите в раздел управления API keys / ключами и откройте управление ключами для нужной организации или проекта. Если интерфейс показывает отдельный раздел Tunnels, используйте его для создания ключа, предназначенного для Secure MCP Tunnel.</li>
+      <li>Создайте новый ключ и выберите тип доступа <b>Restricted</b>, а не All permissions.</li>
+      <li>В разрешениях включите только <code>Tunnels Read</code> и <code>Tunnels Use</code>. Не включайте Write и другие разрешения, если они не требуются отдельной функцией.</li>
+      <li>Создайте ключ. Скопируйте его сразу в буфер обмена: полный секрет обычно показывается только при создании.</li>
+      <li>Не вставляйте ключ в это руководство, в ChatGPT, PowerShell-команду, YAML-файл, <code>mcp.json</code> или Git.</li>
+      <li>Сразу сохраните его в Windows Credential Manager по следующему разделу.</li>
+    </ol>
+    <p class="notice">Этот ключ — Runtime API key для аутентификации Tunnel Client в OpenAI Control Plane. Это не пароль Windows и не пароль от вашей учётной записи ChatGPT.</p>
+  </section>
+
+  <section id="credentials">
+    <h2>3. Как сохранить API-ключ в Windows Credential Manager</h2>
+    <p>RCommander ожидает обычные (Generic) учётные данные Windows с точным именем записи <code>ZoneMCP-OpenAI-Tunnel-RuntimeKey</code>. Tunnel launcher читает значение поля «Пароль» из этой записи и временно передаёт его Tunnel Client через переменную окружения <code>CONTROL_PLANE_API_KEY</code>. Сам секрет не должен находиться в YAML-профиле.</p>
+
+    <h3>Шаг 1. Откройте Диспетчер учётных данных</h3>
+    <ol>
+      <li>Войдите в Windows под той же учётной записью, от имени которой запускается RCommander.</li>
+      <li>Нажмите клавиши <kbd>Win</kbd> + <kbd>R</kbd>.</li>
+      <li>В поле «Открыть» введите <code>control /name Microsoft.CredentialManager</code> и нажмите Enter. Либо откройте Панель управления → Учётные записи пользователей → Диспетчер учётных данных.</li>
+      <li>Откройте раздел <b>Учётные данные Windows</b>. Не используйте раздел «Веб-учётные данные».</li>
+      <li>Нажмите <b>Добавить обычные учётные данные</b> (Add a generic credential).</li>
+    </ol>
+
+    <h3>Шаг 2. Заполните три поля</h3>
+    <table>
+      <thead><tr><th>Поле Windows</th><th>Что указать</th><th>Пояснение</th></tr></thead>
+      <tbody>
+        <tr><td><b>Адрес в Интернете или сети</b><br>(Internet or network address)</td><td><code>ZoneMCP-OpenAI-Tunnel-RuntimeKey</code></td><td>Вставьте точно это имя, без пробелов и кавычек. Это обязательный идентификатор записи.</td></tr>
+        <tr><td><b>Имя пользователя</b><br>(User name)</td><td><code>RCommander</code></td><td>Это только подпись записи в интерфейсе Windows. RCommander не использует это поле для чтения ключа; можно указать RCommander.</td></tr>
+        <tr><td><b>Пароль</b><br>(Password)</td><td><code>ваш полный Restricted API key</code></td><td>Вставьте сюда именно секретный ключ, скопированный при создании на OpenAI Platform. Не пароль Windows и не пароль ChatGPT.</td></tr>
+      </tbody>
+    </table>
+    <p class="callout"><b>Важно для поля «Пароль»:</b> текст <code>ваш полный Restricted API key</code> — это пояснение, а не буквальное значение. Вместо него вставьте фактический ключ из OpenAI Platform. Сам ключ не показывайте помощнику и никому не отправляйте.</p>
+
+    <h3>Шаг 3. Сохраните запись</h3>
+    <ol>
+      <li>Проверьте, что адрес указан без опечаток: <code>ZoneMCP-OpenAI-Tunnel-RuntimeKey</code>.</li>
+      <li>Убедитесь, что в поле «Пароль» вставлен именно API key.</li>
+      <li>Нажмите <b>ОК</b> или <b>Сохранить</b>.</li>
+      <li>Закройте Диспетчер учётных данных. Не нужно копировать или присылать сохранённый пароль.</li>
+    </ol>
+
+    <h3>Шаг 4. Что происходит после сохранения</h3>
+    <p>При запуске Tunnel Client RCommander находит Generic Credential с указанным выше адресом, получает секрет внутри локального процесса и передаёт его дочернему Tunnel Client как <code>CONTROL_PLANE_API_KEY</code>. После запуска переменная удаляется из окружения процесса-оболочки. В YAML-профиле должна быть только ссылка <code>api_key: "env:CONTROL_PLANE_API_KEY"</code>, а не буквальный ключ.</p>
+    <p>Проверить наличие записи можно диагностикой RCommander: она проверяет только факт наличия точной записи и не выводит пароль. Не удаляйте запись, если Tunnel Client уже использует её.</p>
+  </section>
+
+  <section id="windows">
+    <h2>4. Windows: имя пользователя, пароль и права</h2>
+    <ul>
+      <li><b>Имя пользователя Windows:</b> вводить в RCommander не нужно. Программа работает от имени текущего Windows-пользователя.</li>
+      <li><b>Пароль Windows:</b> никуда в RCommander вводить не нужно. Не помещайте его в поле пароля Generic Credential — там должен быть API key.</li>
+      <li><b>Учётная запись Credential Manager:</b> сохраните запись в профиле того же Windows-пользователя, который запускает RCommander. Запись другого пользователя Windows недоступна текущему процессу.</li>
+      <li><b>Права:</b> доступ ограничен правами текущей учётной записи, Windows ACL и UAC. Не запускайте программу от администратора как универсальное решение.</li>
+      <li><b>Каталог данных:</b> <code>%USERPROFILE%\.RCommander</code>.</li>
+      <li><b>MCP-конфигурация:</b> <code>%USERPROFILE%\.RCommander\config\mcp.json</code>.</li>
+      <li><b>Tunnel Client profile:</b> <code>%USERPROFILE%\.RCommander\config\tunnel-client\zone-mcp-local.yaml</code>.</li>
+    </ul>
+  </section>
+
+  <section id="mcp">
+    <h2>5. Подключение MCP-серверов</h2>
+    <p>Серверы настраиваются в <code>config\mcp.json</code>. Они запускаются с правами текущего Windows-пользователя и не изолированы песочницей.</p>
+    <ul>
+      <li>Проверьте команду запуска, пакет, аргументы и рабочий каталог.</li>
+      <li>Не помещайте секреты в JSON. Используйте поддерживаемые ссылки на Credential Manager.</li>
+      <li>Оставляйте новые записи выключенными до проверки.</li>
+      <li>После изменения конфигурации проверьте состояние сервера и список его инструментов.</li>
+    </ul>
+    <p>Включение сервера во время работы Host не обязательно запускает его немедленно: используйте штатную команду запуска или перезапустите RCommander.</p>
+  </section>
+
+  <section id="commands">
+    <h2>6. Основные команды</h2>
+    <table><thead><tr><th>Команда</th><th>Назначение</th></tr></thead><tbody>
+      <tr><td><code>rcommander guide</code></td><td>Повторно открыть руководство.</td></tr>
+      <tr><td><code>rcommander storage init</code></td><td>Первично создать защищённое пользовательское хранилище.</td></tr>
+      <tr><td><code>rcommander storage status</code></td><td>Проверить хранилище и ACL.</td></tr>
+      <tr><td><code>rcommander tunnel doctor</code></td><td>Проверить Tunnel Client, профиль и ссылку на credential.</td></tr>
+      <tr><td><code>rcommander tunnel status</code></td><td>Проверить процесс Tunnel Client.</td></tr>
+      <tr><td><code>rcommander doctor</code></td><td>Полная диагностика.</td></tr>
+      <tr><td><code>rcommander status</code></td><td>Краткий статус.</td></tr>
+      <tr><td><code>rcommander start</code></td><td>Запустить production Secure MCP Tunnel и MCP Host.</td></tr>
+      <tr><td><code>rcommander stop</code></td><td>Штатно остановить Tunnel Client и Host.</td></tr>
+      <tr><td><code>rcommander restart</code></td><td>Перезапустить production tunnel.</td></tr>
+    </tbody></table>
+    <p class="callout"><code>rcommander setup</code> в текущей версии настраивает отдельный диагностический loopback HTTP Host. Эта команда не создаёт API-ключ и не нужна для production stdio tunnel.</p>
+  </section>
+
+  <section id="diagnostics">
+    <h2>7. Диагностика</h2>
+    <ol>
+      <li>Выполните <code>rcommander storage status</code>.</li>
+      <li>Проверьте <code>rcommander tunnel doctor</code>.</li>
+      <li>Убедитесь, что Restricted API key имеет <code>Tunnels Read</code> и <code>Tunnels Use</code>.</li>
+      <li>Убедитесь, что в Windows Credential Manager есть Generic Credential с точным адресом <code>ZoneMCP-OpenAI-Tunnel-RuntimeKey</code>.</li>
+      <li>Убедитесь, что профиль содержит ссылку <code>env:CONTROL_PLANE_API_KEY</code>, а не буквальный ключ.</li>
+      <li>Проверьте правильность tunnel ID и отсутствие второго Tunnel Client с тем же ID.</li>
+      <li>Изучайте логи в <code>%USERPROFILE%\.RCommander\logs</code>, не раскрывая секреты.</li>
+    </ol>
+    <p>Не удаляйте каталог данных, не сбрасывайте Credential Manager и не запускайте reset/uninstall для обычной диагностики.</p>
+  </section>
+
+  <section id="linux">
+    <h2>8. Linux</h2>
+    <p><b>Статус ветки main:</b> текущая реализация содержит Windows-специфичные механизмы хранения, ACL и Credential Manager. Linux пока не является поддерживаемой платформой этой версии.</p>
+    <p>Для Linux потребуются платформенный адаптер защищённого хранилища (например, Secret Service/libsecret), управление правами пользователя, отдельная установка Tunnel Client и полноценная Linux-регрессия. Не переносите Windows-пути и команды буквально.</p>
+  </section>
+
+  <section id="security">
+    <h2>9. Безопасность</h2>
+    <ul>
+      <li>Не отправляйте API-ключи, пароли и токены в чат, issue, commit или скриншоты.</li>
+      <li>Не храните секреты в <code>mcp.json</code>, YAML, скриптах, HTML и командной строке.</li>
+      <li>Не выдавайте MCP-серверам лишних полномочий.</li>
+      <li>Не открывайте диагностический HTTP Host наружу.</li>
+      <li>Не отключайте антивирус, UAC или Windows ACL для обхода ошибок.</li>
+      <li>Перед обновлением или миграцией сохраняйте резервную копию пользовательских данных.</li>
+    </ul>
+  </section>
+  <footer>RCommander · Локальное руководство. Повторное открытие: <code>rcommander guide</code>.</footer>
+</main>
+</body>
+</html>

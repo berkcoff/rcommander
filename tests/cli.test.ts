@@ -36,6 +36,7 @@ describe('CLI argument contract', () => {
   it('defaults to help without initializing diagnostics', () => {
     expect(parseCliArguments([])).toEqual({ command: 'help', json: false });
     expect(parseCliArguments(['--help'])).toEqual({ command: 'help', json: false });
+    expect(parseCliArguments(['guide'])).toEqual({ command: 'guide', json: false });
   });
   it('accepts version and read-only diagnostic commands', () => {
     expect(parseCliArguments(['--version'])).toEqual({ command: 'version', json: false });
@@ -159,6 +160,16 @@ describe('CLI execution', () => {
     const result = await runCli(['secret-looking-value'], { stdout, stderr });
     expect(result).toBe(CLI_EXIT_CODES.usageError);
     expect(stderr.mock.calls[0]?.[0]).not.toContain('secret-looking-value');
+  });
+  it('opens the bundled local guide without starting diagnostics', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const guideOpener = vi.fn(async () => undefined);
+    const result = await runCli(['guide'], { stdout, stderr }, { guideOpener });
+    expect(result).toBe(CLI_EXIT_CODES.success);
+    expect(guideOpener).toHaveBeenCalledOnce();
+    expect(stdout.mock.calls[0]?.[0]).toContain('docs');
+    expect(stderr).not.toHaveBeenCalled();
   });
   it('prints the version without running diagnostics', async () => {
     const stdout = vi.fn();
