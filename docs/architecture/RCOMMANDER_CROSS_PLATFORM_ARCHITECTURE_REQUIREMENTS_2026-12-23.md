@@ -19,12 +19,12 @@ This does **not** require one identical binary for every OS. Native packages, la
 
 | Platform | Current scope | Test environment |
 |---|---|---|
-| Windows | In scope | Existing Windows development/test PC; exact supported Windows versions must be verified and documented |
+| Windows | In scope | Windows 10 version 22H2 (build 19045) and Windows 11; Windows-native regression remains mandatory |
 | Ubuntu Linux | In scope | Ubuntu 26.04.1 LTS, x86_64, current local test environment |
 | Other Linux distributions | Not yet committed | To be evaluated after Windows + Ubuntu baseline |
 | macOS | Excluded / deferred | No test environment; no implementation or support commitment |
 
-Ubuntu 26.04.1 LTS is the currently available Linux reference environment. This decision does not imply that every Ubuntu release, derivative, desktop environment, CPU architecture or Linux distribution is supported.
+Ubuntu 26.04.1 LTS x86_64 is the initial Linux reference environment. This decision does not imply that every Ubuntu release, derivative, desktop environment, CPU architecture or Linux distribution is supported. Windows support starts at Windows 10 version 22H2 and includes later Windows releases (including Windows 11); older Windows 10 releases are not in the tested support baseline. Windows 10 itself reached end of ordinary Microsoft support on 2025-10-14, so users remain responsible for applicable ESU/LTSC/security servicing.
 
 ## 3. Architectural shape
 
@@ -122,7 +122,7 @@ Cross-platform work must preserve product security properties rather than merely
 - Unsupported security primitives must block the protected operation rather than silently downgrade protection.
 - Third-party MCP servers continue to run with the Host account's OS permissions; process separation is not a sandbox.
 
-Windows ACL/DPAPI/Credential Manager guarantees cannot be copied literally to Linux. Linux equivalents and their assumptions must be researched and explicitly approved before implementation. Candidate mechanisms are not yet selected by this decision.
+Windows ACL/DPAPI/Credential Manager guarantees cannot be copied literally to Linux. The initial Linux equivalents (XDG layout, owner/mode/link protections and Secret Service) are approved in the Platform Foundation Contracts; implementation must preserve their stated assumptions and fail-closed behavior. The initial Linux mechanisms are selected in RCD-CP-03 and the Platform Foundation Contracts; future platform-specific services remain subject to separate review.
 
 ## 5. Linux reference environment and test expectations
 

@@ -929,7 +929,7 @@ Binding owner decision: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-1
 
 ## Cross-platform RCommander — Windows + Ubuntu (NEW ARCHITECTURAL REQUIREMENT)
 
-**OWNER APPROVED / AUDIT COMPLETE / IMPLEMENTATION NOT STARTED.**
+**HISTORICAL STATUS: OWNER APPROVED / AUDIT COMPLETE / IMPLEMENTATION NOT STARTED AT THE TIME OF THIS ENTRY. Superseded by RCD-CP-03 and the implementation progress below.**
 
 - RCommander must automatically detect OS and architecture and select the correct platform implementation. The user-facing CLI/product workflow remains unified.
 - Current target scope is Windows and Ubuntu 26.04.1 LTS x86_64. Other Linux distributions are not yet committed. macOS is explicitly excluded/deferred until a test environment is available.
@@ -939,13 +939,43 @@ Binding owner decision: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-1
 - No source implementation, dependency change, release or macOS work is authorized by this roadmap entry.
 
 
-## Ubuntu cross-platform branch — foundation contract design
+## Ubuntu cross-platform branch — foundation contract design (superseded by approved baseline below)
 
-**DESIGN PROPOSAL PREPARED / OWNER REVIEW REQUIRED / SOURCE IMPLEMENTATION NOT STARTED.**
+**HISTORICAL STATUS: DESIGN PROPOSAL PREPARED; superseded by RCD-CP-03 and the implementation record below.**
 
 - Dedicated branch: feature/ubuntu-cross-platform.
 - Contract design: docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_CONTRACTS_2026-12-23.md.
 - First contracts: Platform Detection; Storage & Security; Secret Provider.
-- Linux Secret Service backend is not selected. Linux data-root, headless policy and detailed security threat model remain open.
+- At the time of this entry, Linux Secret Service backend, XDG roots and headless policy were unresolved. These were subsequently decided by RCD-CP-03.
 - Existing Windows ACL and Credential Manager implementations must be preserved behind adapters and covered by Windows regression.
-- No source/dependency changes or credential migration before owner acceptance of the contracts.
+- This entry is historical; see the approved platform baseline and implementation progress appended below.
+
+
+## Cross-platform foundation — approved decisions and implementation sequence (2026-12-23)
+
+**OWNER APPROVED / CONTRACT BASELINE CLOSED / IMPLEMENTATION IN PROGRESS ON feature/ubuntu-cross-platform.**
+
+- Supported: Windows 10 22H2 (build 19045) and newer, including Windows 11; Ubuntu 26.04.1 LTS x86_64 as initial Linux baseline. Other Linux distributions/architectures and macOS remain deferred.
+- Linux paths follow XDG: config ~/.config/rcommander, data ~/.local/share/rcommander, state/logs ~/.local/state/rcommander, cache ~/.cache/rcommander, runtime IPC under a verified XDG_RUNTIME_DIR/rcommander only.
+- Linux secrets use Freedesktop Secret Service through secret-tool/libsecret-tools and an available compatible provider. GNOME Keyring and KWallet are supported when their Secret Service interface is available. No plaintext or ad-hoc encrypted-file fallback.
+- Headless/SSH secret use requires the correct user D-Bus session and unlocked provider collection. Without it, secret-dependent operations block safely while unrelated features continue.
+- Linux protected storage baseline: directories 0700, files 0600, effective UID ownership verification, no-follow/link/race defenses and fail-closed behavior.
+- Existing Windows ACL, Known Folder/Local AppData and Credential Manager implementations remain the Windows adapter; preserve exact legacy target names and do not migrate data/credentials implicitly.
+- Platform contracts: docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_CONTRACTS_2026-12-23.md.
+- Static Windows compatibility review: docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_WINDOWS_COMPATIBILITY_REVIEW_2026-12-23.md.
+- Implementation slices: central detection/path resolution; Linux protected storage; Windows SecretProvider wrapper and parity; Linux Secret Service provider; refactor callers; Ubuntu-native and Windows regression/CI.
+- Work remains isolated on feature/ubuntu-cross-platform. No merge to main until Windows and Ubuntu validation both pass.
+
+
+## Platform Foundation implementation progress — 2026-12-23
+
+**SLICE 0 IMPLEMENTED LOCALLY / NOT YET INTEGRATED INTO PRODUCT STARTUP.**
+
+- Added typed platform identity/capability contracts in `src/platform/contracts.ts`.
+- Added side-effect-free runtime identity detection in `src/platform/detection.ts`. OS, architecture, Node version, kernel/runtime version, terminal interactivity and shell are normalized. Capabilities intentionally remain UNKNOWN until their owning adapters perform real bounded probes; environment variables alone do not prove a desktop or Secret Service is operational.
+- Added XDG path resolution in `src/platform/xdg-paths.ts`. It honors valid absolute XDG overrides, ignores invalid relative overrides, and does not create directories or claim filesystem security.
+- Added 8 focused tests in `tests/platform-detection.test.ts` and `tests/xdg-paths.test.ts`.
+- Ubuntu validation: TypeScript typecheck PASS; focused tests 8/8 PASS; production build PASS.
+- Full Ubuntu suite: 24 files passed, 10 failed, 6 skipped; 161 tests passed, 35 failed, 49 skipped. The 35 failures match the previously observed Windows-bound failure baseline; key blockers include Windows-only protected storage, Windows path expectations, `git.exe`, PowerShell tool assumptions, and Windows executable validation. The new platform/XDG tests pass. No Windows runtime test was possible from this Ubuntu host.
+- This slice only establishes runtime identity and path calculation. It does NOT yet provide Linux ProtectedStorage, SecretProvider, MCP stdio execution, Host/Tunnel lifecycle, installer or full Ubuntu product operation.
+- Next: implement and test the Linux storage adapter (owner/mode/no-follow/atomic-write), then SecretProvider adapters (Windows Credential Manager parity and Linux Secret Service), before refactoring current storage/MCP Manager consumers.

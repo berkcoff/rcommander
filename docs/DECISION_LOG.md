@@ -911,3 +911,32 @@ Design document: docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_CONTRACTS_2026
 The design is not source implementation. Linux secret storage, final XDG data-root location, headless behavior, exact Linux threat model and migration policy remain open for owner review. No plaintext fallback is permitted by the proposal. Existing Windows behavior must be retained and regression-tested.
 
 Next gate: owner reviews the proposed contracts and resolves the explicit acceptance questions in section 7 of the design document. No code, dependency or credential migration work starts before that gate.
+
+
+## RCD-CP-03 — Approved platform foundation baseline — 2026-12-23
+
+**OWNER APPROVED / CONTRACT BASELINE CLOSED / IMPLEMENTATION AUTHORIZED IN ISOLATED SLICES.**
+
+RCommander remains one product with a shared TypeScript/Node.js Core and automatically selected platform adapters.
+
+**Supported platform baseline:**
+- Windows 10 version 22H2 (build 19045) and newer, including Windows 11.
+- Ubuntu 26.04.1 LTS x86_64 as the initial Linux reference.
+- Other Linux distributions/architectures remain deferred.
+- macOS remains excluded/deferred.
+
+**Linux data layout:** XDG Base Directory Specification. Configuration uses XDG_CONFIG_HOME (default ~/.config), durable application data uses XDG_DATA_HOME (default ~/.local/share), mutable state/logs use XDG_STATE_HOME (default ~/.local/state), cache uses XDG_CACHE_HOME (default ~/.cache), and ephemeral IPC may use XDG_RUNTIME_DIR only after ownership and mode verification. Windows retains its existing Known Folder/Local AppData layout.
+
+**Linux secrets:** Freedesktop Secret Service API via secret-tool/libsecret-tools, with a compatible provider such as GNOME Keyring or KWallet when its Secret Service interface is enabled. No provider installation or wallet reconfiguration without user authorization. No plaintext, environment-file, shell-profile or embedded-key encrypted-file fallback.
+
+**Headless/SSH:** supported when the process has access to the correct user D-Bus session, a Secret Service provider is available, and the required collection is unlocked (or an approved prompt can be completed). Otherwise secret-dependent operations fail closed; non-secret-dependent features remain available.
+
+**Security baseline:** private Linux directories 0700 and files 0600, effective-UID ownership verification, path-component/link/race defenses and fail-closed behavior. These are not a claim of protection against root, same-UID malicious processes or a compromised user session.
+
+**Windows compatibility:** existing SID-aware ACL, reparse-point, Local AppData, Credential Manager and legacy credential-target behavior must be retained behind the Windows adapter. No implicit data/credential migration or rename is authorized.
+
+Binding contract and compatibility records:
+- docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_CONTRACTS_2026-12-23.md
+- docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_WINDOWS_COMPATIBILITY_REVIEW_2026-12-23.md
+
+The compatibility review is static source inspection only. Native Windows regression is still required. Implementation order: Platform Detection/path resolution; Linux ProtectedStorage; SecretProvider with Windows parity then Linux Secret Service; caller migration; full Ubuntu + Windows CI. Do not merge to main until both platform test suites pass.
