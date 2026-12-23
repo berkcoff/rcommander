@@ -4,7 +4,7 @@
 
 - Preserved PATHEXT in the explicitly allowlisted environment passed to the detached Watchdog daemon. Windows PowerShell can now resolve executable extensions while running the managed Tunnel Client status script.
 - Added regression coverage proving PATHEXT is inherited while API-key-like environment variables remain excluded.
-- Production Watchdog activation remains pending a live HEALTHY confirmation after installing this release.
+- Production Watchdog is enabled on the primary Windows PC; the daemon remained HEALTHY across two consecutive monitoring checks after release 0.3.3 installation. Tunnel Client health and listener ownership doctor checks passed. No forced failure or restart was injected; the automatic recovery action itself remains untested.
 
 ## Release 0.3.2 - 2026-12-23
 
