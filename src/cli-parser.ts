@@ -5,6 +5,7 @@ const COMMANDS = new Set(['help', 'guide', 'version', 'doctor', 'status', 'start
 const STORAGE_COMMANDS = new Set(['init', 'status']);
 const HOST_COMMANDS = new Set(['start', 'status', 'stop']);
 const TUNNEL_COMMANDS = new Set(['doctor', 'status', 'install', 'rollback']);
+const WATCHDOG_COMMANDS = new Set(['status', 'enable', 'disable', 'logs']);
 
 export function parseCliArguments(argv: string[]): CliInvocation {
   const parsed = (() => {
@@ -52,6 +53,11 @@ export function parseCliArguments(argv: string[]): CliInvocation {
       throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander tunnel install", "rcommander tunnel doctor", "rcommander tunnel status" or "rcommander tunnel rollback".');
     }
     command = ('tunnel-' + second) as CliInvocation['command'];
+  } else if (first === 'watchdog') {
+    if (second === undefined || !WATCHDOG_COMMANDS.has(second)) {
+      throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander watchdog status|enable|disable|logs".');
+    }
+    command = ('watchdog-' + second) as CliInvocation['command'];
   } else {
     if (second !== undefined || (first !== undefined && !COMMANDS.has(first))) {
       throw new CliError('CLI_UNKNOWN_COMMAND', 'Unknown command. Run "rcommander --help" to see supported commands.');

@@ -131,6 +131,16 @@
   </section>
 
   <section id="diagnostics">
+    <h2>6a. Tunnel Watchdog (Windows)</h2>
+    <p>Optional automatic recovery for the managed Secure MCP Tunnel. It is disabled by default and does not install a Windows service, scheduled task or login startup entry.</p>
+    <p>Enable it only after <code>rcommander tunnel doctor</code> and <code>rcommander start</code> work correctly:</p>
+    <pre><code>rcommander watchdog status
+rcommander watchdog enable
+rcommander watchdog logs
+rcommander watchdog disable</code></pre>
+    <p>The Watchdog checks outbound network access, the verified Tunnel Client process, ownership of the local health listener and the remote control-plane health signal. It waits while network access is unavailable and restarts only after repeated confirmed failures. Restart attempts are rate-limited.</p>
+    <p><code>rcommander stop</code> stops the Watchdog before stopping Tunnel Client. The enabled preference remains saved; the next <code>rcommander start</code> starts it again. The Watchdog cannot verify whether a particular ChatGPT conversation has refreshed its plugin tool list.</p>
+
     <h2>7. Диагностика</h2>
     <ol>
       <li>Выполните <code>rcommander storage status</code>.</li>
