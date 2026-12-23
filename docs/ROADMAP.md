@@ -925,3 +925,27 @@ Do not begin a later stage before the preceding stage's acceptance gates pass. P
 The existing protected user-data root and configured third-party MCP servers must be preserved. The migration is fail-closed and does not merge unknown data or delete user files. Persistent Tunnel Client profile/manifest and Credential Manager identifiers remain legacy compatibility keys pending a dedicated safe migration. No npm publication, new capability activation, Cursor import/export, Windows service, scheduled task or startup persistence is included.
 
 Binding owner decision: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-12-07.md. Acceptance requires full tests/build/smoke, storage migration verification, Tunnel Client doctor/status and live MCP checks.
+
+
+## Cross-platform RCommander — Windows + Ubuntu (NEW ARCHITECTURAL REQUIREMENT)
+
+**OWNER APPROVED / AUDIT COMPLETE / IMPLEMENTATION NOT STARTED.**
+
+- RCommander must automatically detect OS and architecture and select the correct platform implementation. The user-facing CLI/product workflow remains unified.
+- Current target scope is Windows and Ubuntu 26.04.1 LTS x86_64. Other Linux distributions are not yet committed. macOS is explicitly excluded/deferred until a test environment is available.
+- The initial source audit is recorded in docs/architecture/RCOMMANDER_WINDOWS_UBUNTU_CROSS_PLATFORM_AUDIT_2026-12-23.md. The binding architecture requirement is docs/architecture/RCOMMANDER_CROSS_PLATFORM_ARCHITECTURE_REQUIREMENTS_2026-12-23.md.
+- Confirmed blockers include Windows-only protected storage/security, CLI and Host supervisor, MCP stdio executable validation and Credential Manager, PowerShell launcher postinstall, and Windows-only process/resource/desktop/package-management tools. Secure MCP Tunnel Client Linux support remains unverified.
+- Next implementation gate: agree platform interfaces and Linux security equivalents before source changes. Do not start a broad mechanical replacement of Windows paths or APIs.
+- No source implementation, dependency change, release or macOS work is authorized by this roadmap entry.
+
+
+## Ubuntu cross-platform branch — foundation contract design
+
+**DESIGN PROPOSAL PREPARED / OWNER REVIEW REQUIRED / SOURCE IMPLEMENTATION NOT STARTED.**
+
+- Dedicated branch: feature/ubuntu-cross-platform.
+- Contract design: docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_CONTRACTS_2026-12-23.md.
+- First contracts: Platform Detection; Storage & Security; Secret Provider.
+- Linux Secret Service backend is not selected. Linux data-root, headless policy and detailed security threat model remain open.
+- Existing Windows ACL and Credential Manager implementations must be preserved behind adapters and covered by Windows regression.
+- No source/dependency changes or credential migration before owner acceptance of the contracts.

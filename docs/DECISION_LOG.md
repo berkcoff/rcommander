@@ -872,3 +872,42 @@ P1 acceptance update (2026-12-08): COMPLETE / LIVE VERIFIED. Through the actual 
 - No external Tunnel Client profile, configuration, binary or source was changed. No package installation, Windows service, scheduled task or OS startup persistence was added.
 
 Live acceptance on 2026-12-08: after restart, all 7 enabled entries were running with healthy Host projection. After stop, all 7 previously observed upstream PIDs were absent. After start, all 7 entries were running again. Typecheck, build and 18 focused lifecycle/manager tests passed. Subsequent full repository regression passed: all 36 test files executed; 231 tests passed, 4 skipped, 0 failed.
+
+
+## RCD-CP-01 - Windows + Ubuntu cross-platform product requirement - 2026-12-23
+
+**OWNER APPROVED — ARCHITECTURAL REQUIREMENT; SOURCE IMPLEMENTATION NOT AUTHORIZED BY THIS RECORD.**
+
+RCommander is one cross-platform product. During installation, startup and diagnostics it must automatically detect the current OS and CPU architecture and select the appropriate platform implementation. The user must not choose an OS-specific product mode or launcher for routine use. The common TypeScript/Node.js Core and product-level CLI contract are shared; native launchers, packages and platform adapters may differ internally.
+
+**Current scope:**
+- Windows: in scope; retain native Windows acceptance.
+- Ubuntu Linux: in scope; current reference environment Ubuntu 26.04.1 LTS x86_64.
+- Other Linux distributions: not committed until the Windows + Ubuntu baseline is established.
+- macOS: explicitly excluded/deferred because no test environment is available. No macOS code, package, tests or support promise is included.
+
+Platform-specific services must be isolated behind explicit interfaces/adapters. OS detection alone is insufficient: capability detection is required for Linux differences such as secret storage, desktop session, service manager, permissions and installed utilities. Security guarantees must not be weakened to achieve nominal portability. Windows ACL/DPAPI/Credential Manager behavior requires a separately designed and tested Linux equivalent.
+
+The source-level audit identified blockers in protected storage, path/security validation, CLI and Host supervision, MCP stdio executable resolution and credential lookup, postinstall launcher generation, process/resource/desktop/package-management tools, and Secure MCP Tunnel Client lifecycle. Linux support for the official Secure MCP Tunnel Client is not established by this decision or by a successful Node.js build.
+
+Binding documents:
+- docs/architecture/RCOMMANDER_CROSS_PLATFORM_ARCHITECTURE_REQUIREMENTS_2026-12-23.md
+- docs/architecture/RCOMMANDER_WINDOWS_UBUNTU_CROSS_PLATFORM_AUDIT_2026-12-23.md
+
+The audit is source-level and does not constitute Linux acceptance, a complete security audit or Windows re-certification. No source, test, dependency, runtime configuration or release changes are authorized by this decision alone.
+
+
+## RCD-CP-02 - Platform foundation contracts - 2026-12-23
+
+**DESIGN PROPOSAL PREPARED — OWNER REVIEW REQUIRED BEFORE IMPLEMENTATION.**
+
+The Ubuntu cross-platform workstream is isolated on branch feature/ubuntu-cross-platform. The first contract design covers:
+1. Platform Detection: centralized OS/architecture identity and side-effect-free capability detection.
+2. Storage & Security: neutral per-user storage contract with retained Windows SID/ACL implementation and a Linux ownership/permissions/symlink/TOCTOU security contract.
+3. Secret Provider: neutral versioned secret-reference contract with the existing Windows Credential Manager behavior behind an adapter; Linux backend deliberately not selected.
+
+Design document: docs/architecture/RCOMMANDER_PLATFORM_FOUNDATION_CONTRACTS_2026-12-23.md.
+
+The design is not source implementation. Linux secret storage, final XDG data-root location, headless behavior, exact Linux threat model and migration policy remain open for owner review. No plaintext fallback is permitted by the proposal. Existing Windows behavior must be retained and regression-tested.
+
+Next gate: owner reviews the proposed contracts and resolves the explicit acceptance questions in section 7 of the design document. No code, dependency or credential migration work starts before that gate.
