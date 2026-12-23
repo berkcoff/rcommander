@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { getBootstrapStatus, RCOMMANDER_VERSION } from './health.js';
 import type { DiagnosticCheck, DiagnosticReport, ReadinessState } from './cli-contracts.js';
 import { inspectUserStorage, isRuntimeCredentialPresent } from './storage/index.js';
+import { getWatchdogManagerStatus } from './watchdog/manager.js';
 
 interface PackageMetadata { name?: unknown; version?: unknown; private?: unknown; bin?: unknown; engines?: unknown; }
 interface TunnelPointer { schemaVersion?: unknown; version?: unknown; platform?: unknown; executable?: unknown; }
@@ -190,6 +191,26 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
     tunnelTransportState === 'NOT_VERIFIED' ? 'Managed stdio tunnel configuration is ready; live tunnel connectivity has not been verified by this read-only diagnostic.' : tunnelTransportState === 'BLOCKED' ? 'Tunnel forwarding is blocked by an invalid binary or unsafe profile.' : 'Managed stdio tunnel is not fully configured.',
     'Transport=stdio; no HTTP endpoint, OAuth Resource Server or separate local activation broker is used.',
     tunnelTransportState === 'NOT_CONFIGURED' ? 'Complete the missing Tunnel Client installation, profile or Credential Manager setup.' : tunnelTransportState === 'NOT_VERIFIED' ? 'Run "rcommander tunnel doctor" and then "rcommander start" when lifecycle commands are available.' : undefined));
+
+  let watchdogState: ReadinessState = 'NOT_VERIFIED';
+  let watchdogSummary = 'Watchdog state could not be verified by read-only diagnostics.';
+  let watchdogEvidence = 'No daemon process or recovery action was started by doctor.';
+  if (platform === 'win32' && storage.state === 'READY') {
+    try {
+      const watchdog = await getWatchdogManagerStatus();
+      watchdogState = watchdog.daemon === 'STALE' || watchdog.daemon === 'UNKNOWN' ? 'NOT_VERIFIED' : 'READY';
+      watchdogSummary = watchdog.enabled
+        ? watchdog.daemon === 'RUNNING' ? 'Tunnel Watchdog is enabled and its managed daemon is running.' : 'Tunnel Watchdog is enabled but its daemon is not running.'
+        : 'Tunnel Watchdog is disabled; automatic recovery is not armed.';
+      watchdogEvidence = 'enabled=' + watchdog.enabled + '; daemon=' + watchdog.daemon + (watchdog.pid === undefined ? '' : '; pid=' + watchdog.pid);
+    } catch {
+      watchdogState = 'NOT_VERIFIED';
+      watchdogSummary = 'Tunnel Watchdog configuration or daemon state could not be verified.';
+      watchdogEvidence = 'No configuration or process changes were made.';
+    }
+  }
+  checks.push(check('watchdog.state', watchdogState, watchdogSummary, watchdogEvidence,
+    watchdogState === 'NOT_VERIFIED' ? 'Run rcommander watchdog status and inspect the Watchdog lock/configuration before enabling recovery.' : undefined));
 
   const byState: Record<ReadinessState, number> = {
     READY: 0, NOT_CONFIGURED: 0, NEEDS_USER_ACTION: 0, BLOCKED: 0,

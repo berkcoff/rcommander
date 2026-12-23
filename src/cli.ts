@@ -17,6 +17,7 @@ import { inspectUserStorageAt, loadSetupJournalAt } from './storage/journal.js';
 import { CONFIG_FILE_NAME, readProtectedJsonAt } from './storage/secure-json.js';
 import { parseRCommanderConfig } from './security/config.js';
 import { HostSupervisorError, LocalHostSupervisor, type HostSupervisorContext, type HostSupervisorPort } from './host/supervisor.js';
+import { getWatchdogManagerStatus, readWatchdogLogs, startWatchdogDaemon, stopWatchdogDaemon, writeWatchdogEnabled, ensureWatchdogDaemonIfEnabled } from './watchdog/manager.js';
 
 export interface CliIO { stdout(message: string): void; stderr(message: string): void; }
 export type TunnelScriptMode = 'start' | 'stop' | 'restart' | 'status' | 'doctor' | 'install' | 'rollback';
@@ -115,12 +116,54 @@ async function runTunnelCommand(mode: TunnelScriptMode, io: CliIO, dependencies:
     const storage = verifiedStorage ?? await inspectUserStorage();
     if (storage.state !== 'READY') throw new StorageError('TUNNEL_STORAGE_NOT_READY', storage.detail);
   }
-  const result = dependencies.tunnelScript === undefined
-    ? await invokeTunnelScript(mode)
-    : await dependencies.tunnelScript(mode);
+  const productionAdapter = dependencies.tunnelScript === undefined;
+  if (productionAdapter && (mode === 'stop' || mode === 'restart')) await stopWatchdogDaemon();
+  const result = productionAdapter ? await invokeTunnelScript(mode) : await dependencies.tunnelScript!(mode);
   if (result.stdout.trim().length > 0) io.stdout(result.stdout.trimEnd());
   if (result.stderr.trim().length > 0) io.stderr(result.stderr.trimEnd());
+  if (productionAdapter && ((mode === 'start' && result.exitCode === 0) || mode === 'restart')) {
+    try { await ensureWatchdogDaemonIfEnabled(); }
+    catch { io.stderr('WATCHDOG_START_FAILED: Tunnel Client lifecycle completed, but the optional Watchdog daemon did not start. Run rcommander watchdog status.'); }
+  }
   return result.exitCode === 0 ? CLI_EXIT_CODES.success : result.exitCode === CLI_EXIT_CODES.diagnosticsIncomplete ? CLI_EXIT_CODES.diagnosticsIncomplete : CLI_EXIT_CODES.blocked;
+}
+
+async function runWatchdogCommand(command: 'watchdog-status' | 'watchdog-enable' | 'watchdog-disable' | 'watchdog-logs', io: CliIO): Promise<CliExitCode> {
+  try {
+    if (command === 'watchdog-status') {
+      const status = await getWatchdogManagerStatus();
+      io.stdout('Tunnel Watchdog: ' + (status.enabled ? 'ENABLED' : 'DISABLED') + '.');
+      io.stdout('Daemon: ' + status.daemon + (status.pid === undefined ? '' : '; PID=' + status.pid) + '.');
+      if (status.lastState !== undefined) io.stdout('Last health state: ' + status.lastState + '.');
+      if (status.lastCheckedAt !== undefined) io.stdout('Last check: ' + status.lastCheckedAt + '.');
+      return status.daemon === 'STALE' || status.daemon === 'UNKNOWN' ? CLI_EXIT_CODES.diagnosticsIncomplete : CLI_EXIT_CODES.success;
+    }
+    if (command === 'watchdog-enable') {
+      if (process.platform !== 'win32') throw new Error('This platform adapter is not available yet.');
+      const storage = await inspectUserStorage();
+      if (storage.state !== 'READY') throw new Error('Protected RCommander storage is not ready.');
+      await writeWatchdogEnabled(true);
+      try { await startWatchdogDaemon(); }
+      catch (error) {
+        await writeWatchdogEnabled(false).catch(() => undefined);
+        await stopWatchdogDaemon().catch(() => undefined);
+        throw error;
+      }
+      io.stdout('Tunnel Watchdog enabled. It will monitor the managed Tunnel Client and start recovery after confirmed failures.');
+      return CLI_EXIT_CODES.success;
+    }
+    if (command === 'watchdog-disable') {
+      await writeWatchdogEnabled(false);
+      await stopWatchdogDaemon();
+      io.stdout('Tunnel Watchdog disabled and its background process stopped.');
+      return CLI_EXIT_CODES.success;
+    }
+    io.stdout(await readWatchdogLogs());
+    return CLI_EXIT_CODES.success;
+  } catch {
+    io.stderr('WATCHDOG_OPERATION_FAILED: The operation could not be completed safely; inspect rcommander watchdog status and logs.');
+    return CLI_EXIT_CODES.blocked;
+  }
 }
 
 export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies: CliDependencies = {}): Promise<CliExitCode> {
@@ -168,6 +211,11 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
           : invocation.command;
         return await runTunnelCommand(mode, io, dependencies);
       }
+      case 'watchdog-status':
+      case 'watchdog-enable':
+      case 'watchdog-disable':
+      case 'watchdog-logs':
+        return await runWatchdogCommand(invocation.command, io);
       case 'setup': {
         let prompts = dependencies.setupPrompts;
         let closePrompts: (() => void) | undefined;
