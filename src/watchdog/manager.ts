@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_WATCHDOG_CONFIG, type WatchdogConfig } from './contracts.js';
+import { createWatchdogDaemonEnvironment } from './environment.js';
 
 const execFileAsync = promisify(execFile);
 export interface WatchdogManagerStatus {
@@ -138,11 +139,7 @@ export async function startWatchdogDaemon(): Promise<void> {
   }
 
   const runnerPath = fileURLToPath(new URL('./runner.js', import.meta.url));
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of ['PATH', 'SystemRoot', 'WINDIR', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'TEMP', 'TMP', 'HOME', 'ProgramFiles']) {
-    const value = process.env[key];
-    if (value !== undefined) env[key] = value;
-  }
+  const env = createWatchdogDaemonEnvironment();
   const child = spawn(process.execPath, [runnerPath], { detached: true, windowsHide: true, stdio: 'ignore', shell: false, env });
   await new Promise<void>((resolve, reject) => {
     child.once('spawn', resolve);

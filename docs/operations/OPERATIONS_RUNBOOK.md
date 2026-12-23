@@ -1,5 +1,11 @@
 # RCommander Operations Runbook
 
+## Release 0.3.3 - 2026-12-23
+
+- Preserved PATHEXT in the explicitly allowlisted environment passed to the detached Watchdog daemon. Windows PowerShell can now resolve executable extensions while running the managed Tunnel Client status script.
+- Added regression coverage proving PATHEXT is inherited while API-key-like environment variables remain excluded.
+- Production Watchdog activation remains pending a live HEALTHY confirmation after installing this release.
+
 ## Release 0.3.2 - 2026-12-23
 
 - Fixed Windows Watchdog parsing of rcommander-tunnel.ps1 status output; process state and PID now parse correctly, and non-zero PowerShell exit codes fail closed as UNKNOWN.
