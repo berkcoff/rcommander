@@ -45,7 +45,7 @@ afterEach(async () => {
   await Promise.all(owned.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
-describe('Linux ProtectedStorage adapter', () => {
+describe.runIf(process.platform === 'linux')('Linux ProtectedStorage adapter', () => {
   it('resolves the active XDG location using the effective UID', async () => {
     const location = await resolveLinuxUserDataLocation();
     expect(location.platform).toBe('linux');

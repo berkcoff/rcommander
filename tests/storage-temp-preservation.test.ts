@@ -14,7 +14,8 @@ vi.mock('../src/storage/platform.js', () => ({
   applyAndVerifyAcl: vi.fn(async (target: string) => {
     if (target.endsWith('.tmp')) throw new Error('simulated ACL application failure');
   }),
-  resolveUserDataLocation: vi.fn()
+  resolveUserDataLocation: vi.fn(),
+  ensurePlatformStorageParents: vi.fn(async () => undefined)
 }));
 
 import { initializeUserStorageAt } from '../src/storage/journal.js';

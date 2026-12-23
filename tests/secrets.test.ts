@@ -4,7 +4,7 @@ import { SecretProviderError } from '../src/secrets/contracts.js';
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe('Linux Secret Service provider', () => {
+describe.runIf(process.platform === 'linux')('Linux Secret Service provider', () => {
   it('fails closed when a user D-Bus session bus is absent', async () => {
     vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', '');
     const provider = new LinuxSecretServiceProvider();

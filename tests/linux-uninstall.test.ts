@@ -35,7 +35,7 @@ async function fixture(): Promise<{ base: string; location: UserDataLocation }> 
 }
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
 
-describe('Linux XDG uninstall adapter', () => {
+describe.runIf(process.platform === 'linux')('Linux XDG uninstall adapter', () => {
   it('inventories and removes only the protected data and config roots after explicit confirmation', async () => {
     const { location } = await fixture();
     await writeFile(path.join(location.root, 'setup-journal.json'), '{}', { mode: 0o600 });
