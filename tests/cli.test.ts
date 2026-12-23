@@ -54,6 +54,7 @@ describe('CLI argument contract', () => {
     expect(parseCliArguments(['tunnel', 'status'])).toEqual({ command: 'tunnel-status', json: false });
     expect(parseCliArguments(['tunnel', 'install'])).toEqual({ command: 'tunnel-install', json: false });
     expect(parseCliArguments(['tunnel', 'rollback'])).toEqual({ command: 'tunnel-rollback', json: false });
+    expect(parseCliArguments(['tunnel', 'credential', 'set'])).toEqual({ command: 'tunnel-credential-set', json: false });
   });
   it('supports guarded uninstall/reset dry-run and explicit destructive options', () => {
     expect(parseCliArguments(['uninstall'])).toEqual({ command: 'uninstall', json: false, confirm: false, deleteRuntimeCredential: false });
@@ -66,7 +67,7 @@ describe('CLI argument contract', () => {
   it('rejects unknown commands, unknown options, duplicate flags and extra positionals', () => {
     for (const args of [
       ['not-a-command'], ['doctor', '--unknown'], ['doctor', '--json', '--json'],
-      ['doctor', 'status'], ['--version', 'doctor'], ['version', '--json'], ['storage'], ['storage', 'unknown'], ['storage', 'init', 'extra'], ['setup', '--json'], ['host'], ['host', 'restart'], ['host', 'start', 'extra'], ['host', 'status', '--json'], ['tunnel'], ['tunnel', 'doctor', 'extra'], ['tunnel', 'status', '--json']
+      ['doctor', 'status'], ['--version', 'doctor'], ['version', '--json'], ['storage'], ['storage', 'unknown'], ['storage', 'init', 'extra'], ['setup', '--json'], ['host'], ['host', 'restart'], ['host', 'start', 'extra'], ['host', 'status', '--json'], ['tunnel'], ['tunnel', 'doctor', 'extra'], ['tunnel', 'status', '--json'], ['tunnel', 'credential'], ['tunnel', 'credential', 'delete'], ['tunnel', 'credential', 'set', 'extra']
     ]) expect(() => parseCliArguments(args)).toThrow(CliError);
   });
   it('does not accept secret-bearing or arbitrary flags', () => {
@@ -183,6 +184,16 @@ describe('CLI execution', () => {
     const result = await runCli(['secret-looking-value'], { stdout, stderr });
     expect(result).toBe(CLI_EXIT_CODES.usageError);
     expect(stderr.mock.calls[0]?.[0]).not.toContain('secret-looking-value');
+  });
+  it('requires a local TTY for the hidden runtime credential prompt', async () => {
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const result = await runCli(['tunnel', 'credential', 'set'], { stdout, stderr });
+    if (process.platform === 'linux' && (!process.stdin.isTTY || !process.stdout.isTTY)) {
+      expect(result).toBe(CLI_EXIT_CODES.usageError);
+      expect(stderr.mock.calls[0]?.[0]).toContain('local Ubuntu terminal');
+      expect(stdout).not.toHaveBeenCalled();
+    }
   });
   it('prints the version without running diagnostics', async () => {
     const stdout = vi.fn();

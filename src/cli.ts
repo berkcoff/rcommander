@@ -16,6 +16,9 @@ import { inspectUserStorageAt, loadSetupJournalAt } from './storage/journal.js';
 import { CONFIG_FILE_NAME, readProtectedJsonAt } from './storage/secure-json.js';
 import { parseRCommanderConfig } from './security/config.js';
 import { HostSupervisorError, LocalHostSupervisor, type HostSupervisorContext, type HostSupervisorPort } from './host/supervisor.js';
+import { runLinuxTunnelCommand, storeLinuxRuntimeCredential } from './tunnel/linux.js';
+import { readHiddenSecret } from './secrets/terminal.js';
+import { timingSafeEqual } from 'node:crypto';
 
 export interface CliIO { stdout(message: string): void; stderr(message: string): void; }
 export type TunnelScriptMode = 'start' | 'stop' | 'restart' | 'status' | 'doctor' | 'install' | 'rollback';
@@ -96,9 +99,11 @@ async function runTunnelCommand(mode: TunnelScriptMode, io: CliIO, dependencies:
     const storage = await inspectUserStorage();
     if (storage.state !== 'READY') throw new StorageError('TUNNEL_STORAGE_NOT_READY', storage.detail);
   }
-  const result = dependencies.tunnelScript === undefined
-    ? await invokeTunnelScript(mode)
-    : await dependencies.tunnelScript(mode);
+  const result = dependencies.tunnelScript !== undefined
+    ? await dependencies.tunnelScript(mode)
+    : process.platform === 'linux'
+      ? await runLinuxTunnelCommand(mode)
+      : await invokeTunnelScript(mode);
   if (result.stdout.trim().length > 0) io.stdout(result.stdout.trimEnd());
   if (result.stderr.trim().length > 0) io.stderr(result.stderr.trimEnd());
   return result.exitCode === 0 ? CLI_EXIT_CODES.success : result.exitCode === CLI_EXIT_CODES.diagnosticsIncomplete ? CLI_EXIT_CODES.diagnosticsIncomplete : CLI_EXIT_CODES.blocked;
@@ -129,6 +134,24 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
         }
         io.stdout(result.detail);
         return result.state === 'BLOCKED' ? CLI_EXIT_CODES.blocked : CLI_EXIT_CODES.diagnosticsIncomplete;
+      }
+      case 'tunnel-credential-set': {
+        if (process.platform !== 'linux') throw new CliError('CLI_INVALID_ARGUMENTS', 'The tunnel credential setup command is currently available on Linux only.');
+        if (!process.stdin.isTTY || !process.stdout.isTTY) throw new CliError('CLI_INTERACTIVE_REQUIRED', 'Run "rcommander tunnel credential set" directly in a local Ubuntu terminal; no graphical input window is created.');
+        const first = await readHiddenSecret('Enter Tunnel Client runtime API key (input hidden): ');
+        let second: Buffer | undefined;
+        try {
+          second = await readHiddenSecret('Confirm runtime API key (input hidden): ');
+          if (first.length !== second.length || !timingSafeEqual(first, second)) {
+            throw new CliError('CLI_INVALID_ARGUMENTS', 'The two hidden entries did not match. No credential was stored.');
+          }
+          await storeLinuxRuntimeCredential(first);
+          io.stdout('RCommander runtime credential stored and read-back verified in GNOME Keyring. The key was not displayed.');
+          return CLI_EXIT_CODES.success;
+        } finally {
+          first.fill(0);
+          second?.fill(0);
+        }
       }
       case 'start':
       case 'stop':

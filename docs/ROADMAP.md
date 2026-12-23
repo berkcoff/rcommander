@@ -998,3 +998,17 @@ Implementation progress is recorded in [RCOMMANDER_LINUX_STORAGE_AND_SECRET_PROV
 - Full Linux smoke acceptance passes, including MCP Manager stdio child lifecycle and clean Host shutdown.
 - Platform capability reporting now marks Windows-only command/resource/desktop adapters unavailable on Linux; Linux package discovery and npm operations use native executables.
 - Live Secret Service CRUD and Tunnel Client installation/start remain OPEN pending system package and GitHub CLI prerequisite setup; see the implementation report for exact blockers.
+
+
+
+## 2026-12-23 — Linux Tunnel Client lifecycle adapter
+
+**IMPLEMENTED LOCALLY / FULL UBUNTU CHECK PASS / LIVE CONNECTION PENDING LOCAL SECRET ENTRY.**
+
+- Added the Linux TypeScript lifecycle adapter over native Tunnel Client `runtimes connect/status/stop`; Windows continues to use its existing PowerShell adapter.
+- Added hidden TTY runtime-key enrollment into GNOME Keyring via the existing Secret Provider. No popup, plaintext file or command-line secret is used.
+- Added validation for the actual Tunnel Client v0.0.23 JSON-compatible YAML profile schema and strict post-connect runtime health/readiness checks.
+- Latest Ubuntu `npm run check`: 39 test files passed, 7 skipped; 209 tests passed, 62 skipped; typecheck, production build and MCP smoke all passed.
+- Windows CI run 51246429354 passed Node 20/22/24/26 for parent commit 480b3ac; re-run Windows CI after this change.
+- User authorized reusing tunnel `tunnel_6b13f9ae3e6081919836cb8abe06efea` with alias `zonemcp` from Ubuntu while Home-PC is Offline. Duplicate Windows process remains a residual possibility until Home-PC is reachable.
+- Live connection is not yet started: the runtime key is absent in Ubuntu Secret Service. Use the local terminal command documented in [RCOMMANDER_LINUX_TUNNEL_RUNTIME_IMPLEMENTATION_2026-12-23.md](architecture/RCOMMANDER_LINUX_TUNNEL_RUNTIME_IMPLEMENTATION_2026-12-23.md).

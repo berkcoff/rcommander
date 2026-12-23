@@ -5,6 +5,7 @@ const COMMANDS = new Set(['help', 'version', 'doctor', 'status', 'start', 'stop'
 const STORAGE_COMMANDS = new Set(['init', 'status']);
 const HOST_COMMANDS = new Set(['start', 'status', 'stop']);
 const TUNNEL_COMMANDS = new Set(['doctor', 'status', 'install', 'rollback']);
+const TUNNEL_CREDENTIAL_COMMANDS = new Set(['set']);
 
 export function parseCliArguments(argv: string[]): CliInvocation {
   const parsed = (() => {
@@ -33,25 +34,32 @@ export function parseCliArguments(argv: string[]): CliInvocation {
     if (seen.has(token.name)) throw new CliError('CLI_INVALID_ARGUMENTS', 'An option may be specified only once.');
     seen.add(token.name);
   }
-  if (parsed.positionals.length > 2) throw new CliError('CLI_INVALID_ARGUMENTS', 'Only one command and one subcommand may be specified. Run "rcommander --help".');
+  if (parsed.positionals.length > 3) throw new CliError('CLI_INVALID_ARGUMENTS', 'Only one command and one subcommand may be specified. Run "rcommander --help".');
 
-  const [first, second] = parsed.positionals;
+  const [first, second, third] = parsed.positionals;
   let command: CliInvocation['command'] | undefined;
   if (first === 'storage') {
-    if (second === undefined || !STORAGE_COMMANDS.has(second)) {
+    if (third !== undefined || second === undefined || !STORAGE_COMMANDS.has(second)) {
       throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander storage init" or "rcommander storage status".');
     }
     command = second === 'init' ? 'storage-init' : 'storage-status';
   } else if (first === 'host') {
-    if (second === undefined || !HOST_COMMANDS.has(second)) {
+    if (third !== undefined || second === undefined || !HOST_COMMANDS.has(second)) {
       throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander host start", "rcommander host status" or "rcommander host stop".');
     }
     command = ('host-' + second) as CliInvocation['command'];
   } else if (first === 'tunnel') {
-    if (second === undefined || !TUNNEL_COMMANDS.has(second)) {
-      throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander tunnel install", "rcommander tunnel doctor", "rcommander tunnel status" or "rcommander tunnel rollback".');
+    if (second === 'credential') {
+      if (third === undefined || !TUNNEL_CREDENTIAL_COMMANDS.has(third)) {
+        throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander tunnel credential set" to store the runtime key in the platform secret store.');
+      }
+      command = 'tunnel-credential-set';
+    } else {
+      if (third !== undefined || second === undefined || !TUNNEL_COMMANDS.has(second)) {
+        throw new CliError('CLI_INVALID_ARGUMENTS', 'Use "rcommander tunnel install", "rcommander tunnel doctor", "rcommander tunnel status", "rcommander tunnel rollback" or "rcommander tunnel credential set".');
+      }
+      command = ('tunnel-' + second) as CliInvocation['command'];
     }
-    command = ('tunnel-' + second) as CliInvocation['command'];
   } else {
     if (second !== undefined || (first !== undefined && !COMMANDS.has(first))) {
       throw new CliError('CLI_UNKNOWN_COMMAND', 'Unknown command. Run "rcommander --help" to see supported commands.');

@@ -93,17 +93,50 @@ async function inspectManagedTunnelClient(root: string): Promise<LocalInspection
   }
 }
 
-async function inspectManagedTunnelProfile(root: string): Promise<LocalInspection> {
+export async function inspectManagedTunnelProfile(root: string): Promise<LocalInspection> {
   const profilePath = process.platform === 'linux'
     ? path.join(root, 'tunnel-client', 'zone-mcp-local.yaml')
     : path.join(root, 'config', 'tunnel-client', 'zone-mcp-local.yaml');
   if (!(await isRegularFile(profilePath))) return { state: 'NOT_CONFIGURED', evidence: 'config/tunnel-client/zone-mcp-local.yaml is absent.' };
   try {
+    const profileInfo = await lstat(profilePath);
+    if (process.platform === 'linux' && (profileInfo.uid !== process.getuid?.() || (profileInfo.mode & 0o777) !== 0o600)) {
+      return { state: 'BLOCKED', evidence: 'Linux Tunnel Client profile owner or private mode is unsafe.' };
+    }
     const contents = (await readFile(profilePath, 'utf8')).replace(/^\uFEFF/, '');
+    if (contents.length > 64 * 1024) return { state: 'BLOCKED', evidence: 'Tunnel Client profile exceeds its bounded size.' };
+    let parsed: unknown;
+    try { parsed = JSON.parse(contents) as unknown; } catch { parsed = undefined; }
+    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+      const profile = parsed as Record<string, unknown>;
+      const controlPlane = profile.control_plane;
+      const mcp = profile.mcp;
+      if (typeof controlPlane !== 'object' || controlPlane === null || Array.isArray(controlPlane) ||
+          typeof mcp !== 'object' || mcp === null || Array.isArray(mcp)) {
+        return { state: 'BLOCKED', evidence: 'Tunnel Client JSON/YAML profile is missing control-plane or MCP configuration.' };
+      }
+      const control = controlPlane as Record<string, unknown>;
+      const mcpConfig = mcp as Record<string, unknown>;
+      const commands = mcpConfig.commands;
+      const safeCredentialReference = control.api_key === 'env:CONTROL_PLANE_API_KEY';
+      const validTunnelId = typeof control.tunnel_id === 'string' && /^tunnel_[a-f0-9]{32}$/.test(control.tunnel_id);
+      const command = Array.isArray(commands) && typeof commands[0] === 'object' && commands[0] !== null
+        ? (commands[0] as Record<string, unknown>).command
+        : undefined;
+      const stdioCommand = Array.isArray(commands) && commands.length === 1 &&
+        typeof commands[0] === 'object' && commands[0] !== null &&
+        (commands[0] as Record<string, unknown>).channel === 'main' &&
+        typeof command === 'string' &&
+        /^node .+\/dist\/index\.js$/.test(command.replaceAll('\\', '/'));
+      if (!safeCredentialReference) return { state: 'BLOCKED', evidence: 'Tunnel profile must reference CONTROL_PLANE_API_KEY; literal or ambiguous credentials are rejected.' };
+      if (!validTunnelId) return { state: 'BLOCKED', evidence: 'Tunnel profile must contain one valid tunnel ID.' };
+      if (!stdioCommand) return { state: 'BLOCKED', evidence: 'Tunnel profile must launch the packaged RCommander stdio entrypoint.' };
+      return { state: 'READY', evidence: 'Managed stdio profile is present, references the protected platform secret and targets the packaged RCommander MCP entrypoint.' };
+    }
     const apiKeyLines = contents.split(/\r?\n/).filter((line) => /^\s*api_key\s*:/.test(line));
     const commandLines = contents.split(/\r?\n/).filter((line) => /^\s*command\s*:/.test(line));
     const safeCredentialReference = apiKeyLines.length === 1 && /^\s*api_key\s*:\s*["']?env:CONTROL_PLANE_API_KEY["']?\s*$/.test(apiKeyLines[0]!);
-    const stdioCommand = commandLines.length === 1 && /^\s*command\s*:\s*"node [^"]*dist\/index\.js"\s*$/.test(commandLines[0]!);
+    const stdioCommand = commandLines.length === 1 && /^\s*command\s*:\s*"node [^"]*dist[\\/]index\.js"\s*$/.test(commandLines[0]!);
     if (!safeCredentialReference) return { state: 'BLOCKED', evidence: 'Tunnel profile must reference CONTROL_PLANE_API_KEY; literal or ambiguous credentials are rejected.' };
     if (!stdioCommand) return { state: 'BLOCKED', evidence: 'Tunnel profile must launch the packaged RCommander stdio entrypoint.' };
     return { state: 'READY', evidence: 'Managed stdio profile is present and references the protected platform secret through CONTROL_PLANE_API_KEY.' };
