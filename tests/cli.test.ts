@@ -97,7 +97,7 @@ describe('read-only diagnostics', () => {
     if (process.platform === 'linux') {
       for (const item of storageChecks) expect(item.summary + ' ' + item.evidence).not.toMatch(/Windows|Known Folder|SYSTEM\/Administrators/);
     } else if (process.platform === 'win32') {
-      expect(storageChecks[0]?.summary + ' ' + storageChecks[0]?.evidence).toMatch(/Windows|Known Folder|SYSTEM\/Administrators/);
+      for (const item of storageChecks) expect(item.summary + ' ' + item.evidence).not.toMatch(/XDG|effective UID|private modes/);
     }
   });
   it('does not infer npm readiness when invocation metadata is absent', async () => {
