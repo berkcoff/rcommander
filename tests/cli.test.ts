@@ -90,6 +90,16 @@ describe('read-only diagnostics', () => {
     expect(report.checks.some((item) => ['host.endpoint', 'oauth.resource', 'chatgpt.identity', 'owner.activation'].includes(item.id))).toBe(false);
     expect(report.checks.find((item) => item.id === 'security.capabilities')?.state).toBe('READY');
   });
+  it('describes protected storage with platform-correct security evidence', async () => {
+    const report = await collectDiagnostics({ npm_config_user_agent: 'npm/12.2.3 node/v22.22.1 linux x64' });
+    const storageChecks = report.checks.filter((item) => item.id === 'storage.user_root' || item.id === 'storage.setup_journal');
+    expect(storageChecks).toHaveLength(2);
+    if (process.platform === 'linux') {
+      for (const item of storageChecks) expect(item.summary + ' ' + item.evidence).not.toMatch(/Windows|Known Folder|SYSTEM\/Administrators/);
+    } else if (process.platform === 'win32') {
+      expect(storageChecks[0]?.summary + ' ' + storageChecks[0]?.evidence).toMatch(/Windows|Known Folder|SYSTEM\/Administrators/);
+    }
+  });
   it('does not infer npm readiness when invocation metadata is absent', async () => {
     const report = await collectDiagnostics({});
     expect(report.checks.find((item) => item.id === 'runtime.npm')?.state).toBe('NOT_VERIFIED');
@@ -188,6 +198,8 @@ describe('CLI execution', () => {
     const result = await runCli(['setup'], { stdout, stderr });
     expect(result).toBe(CLI_EXIT_CODES.usageError);
     expect(stderr.mock.calls[0]?.[0]).toContain('CLI_INTERACTIVE_REQUIRED');
+    expect(stderr.mock.calls[0]?.[0]).toContain('local terminal');
+    expect(stderr.mock.calls[0]?.[0]).not.toContain('PowerShell');
   });
   it('emits versioned JSON diagnostics', async () => {
     const stdout = vi.fn();

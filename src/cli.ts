@@ -148,7 +148,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
         let prompts = dependencies.setupPrompts;
         let closePrompts: (() => void) | undefined;
         if (prompts === undefined) {
-          if (!process.stdin.isTTY || !process.stdout.isTTY) throw new CliError('CLI_INTERACTIVE_REQUIRED', 'The setup wizard requires an interactive terminal. Run it from a local PowerShell window.');
+          if (!process.stdin.isTTY || !process.stdout.isTTY) throw new CliError('CLI_INTERACTIVE_REQUIRED', 'The setup wizard requires an interactive terminal. Run it from a local terminal.');
           const terminal = createTerminalSetupPrompts();
           prompts = terminal.prompts;
           closePrompts = terminal.close;
@@ -162,7 +162,7 @@ export async function runCli(argv: string[], io: CliIO = defaultIO, dependencies
           }
           io.stdout(result.state === 'ALREADY_CONFIGURED' ? 'RCommander local setup is already configured.' : 'RCommander local setup completed.');
           io.stdout('Capability categories are controlled only in the connected ChatGPT plugin settings.');
-          io.stdout('Local access runs under the launching Windows account and is bounded by Windows ACL/UAC plus application-level validation and stability safeguards; no separate local consent broker or Security Engine authorization layer is used.');
+          io.stdout('Local access runs under the launching OS account and is bounded by native filesystem/process permissions plus application-level validation and stability safeguards; no separate local consent broker or Security Engine authorization layer is used.');
           io.stdout('The diagnostic HTTP Host can be started separately with "rcommander host start". Remote Device enrollment, relay authentication and protected capabilities remain disabled.');
           return CLI_EXIT_CODES.success;
         } finally { closePrompts?.(); }

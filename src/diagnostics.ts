@@ -153,12 +153,12 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
   const storage = await inspectUserStorage();
   const storageState: ReadinessState = storage.state === 'READY' ? 'READY' : storage.state === 'NOT_CONFIGURED' ? 'NOT_CONFIGURED' : 'BLOCKED';
   checks.push(check('storage.user_root', storageState,
-    storage.state === 'READY' ? 'Protected per-user data root and Windows ACL are verified.' : storage.state === 'NOT_CONFIGURED' ? 'Protected per-user data root has not been initialized.' : 'Protected per-user data root could not be verified.',
-    storage.state === 'READY' ? 'Windows Known Folder, local path components and exact user/SYSTEM/Administrators ACL were verified.' : storage.detail,
+    storage.state === 'READY' ? (platform === 'linux' ? 'Protected per-user data root and owner/mode protections are verified.' : 'Protected per-user data root and Windows ACL are verified.') : storage.state === 'NOT_CONFIGURED' ? 'Protected per-user data root has not been initialized.' : 'Protected per-user data root could not be verified.',
+    storage.state === 'READY' ? (platform === 'linux' ? 'XDG user data root, local path components, effective UID ownership and private modes were verified.' : 'Windows Known Folder, local path components and exact user/SYSTEM/Administrators ACL were verified.') : storage.detail,
     storage.state === 'NOT_CONFIGURED' ? 'Run "rcommander storage init" to create the protected data root and initial setup journal.' : undefined));
   checks.push(check('storage.setup_journal', storageState,
     storage.state === 'READY' ? 'Version 1 setup journal and managed directory protections are valid.' : storage.state === 'NOT_CONFIGURED' ? 'No initialized setup journal is available.' : 'Setup journal or managed directory state is blocked by storage verification.',
-    storage.state === 'READY' ? 'Strict schema, bounded size, managed directory tree, ownership and private permissions were verified.' : storage.detail,
+    storage.state === 'READY' ? (platform === 'linux' ? 'Strict schema, bounded size, managed directory tree, effective UID ownership and private modes were verified.' : 'Strict schema, bounded size, managed directory tree, ownership and private permissions were verified.') : storage.detail,
     storage.state === 'NOT_CONFIGURED' ? 'Run "rcommander storage init"; malformed or unknown entries are never overwritten.' : undefined));
 
   const stdioEntry = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './index.ts' : './index.js', import.meta.url));

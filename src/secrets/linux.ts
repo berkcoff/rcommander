@@ -32,6 +32,12 @@ function failure(r:Result): SecretProviderError {
   if (/no such secret|not found|no matching/.test(r.stderr)) return new SecretProviderError('SECRET_ABSENT','The requested secret is absent.');
   return new SecretProviderError('SECRET_STORE_UNAVAILABLE','Secret Service failed; no plaintext fallback was used.');
 }
+export function parseSecretCollectionLockedProperty(output: string): 'locked' | 'unlocked' | 'unknown' {
+  if (/\(\s*<true>\s*,?\s*\)/i.test(output)) return 'locked';
+  if (/\(\s*<false>\s*,?\s*\)/i.test(output)) return 'unlocked';
+  return 'unknown';
+}
+
 async function defaultCollectionState(): Promise<'unlocked' | 'locked' | 'unknown' | 'unavailable'> {
   const busAddress = process.env.DBUS_SESSION_BUS_ADDRESS;
   if (!busAddress) return 'unavailable';
@@ -42,9 +48,7 @@ async function defaultCollectionState(): Promise<'unlocked' | 'locked' | 'unknow
     const collectionPath = match?.[1];
     if (!collectionPath || collectionPath === '/') return 'unknown';
     const property = await execFileAsync('gdbus', ['call','--session','--dest','org.freedesktop.secrets','--object-path',collectionPath,'--method','org.freedesktop.DBus.Properties.Get','org.freedesktop.Secret.Collection','Locked'], { env, timeout: 2000, maxBuffer: 4096, encoding: 'utf8' });
-    if (/\(\s*<true>\s*\)/i.test(property.stdout)) return 'locked';
-    if (/\(\s*<false>\s*\)/i.test(property.stdout)) return 'unlocked';
-    return 'unknown';
+    return parseSecretCollectionLockedProperty(property.stdout);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'unknown';
     return 'unavailable';

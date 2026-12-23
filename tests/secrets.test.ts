@@ -1,8 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LinuxSecretServiceProvider } from '../src/secrets/linux.js';
+import { LinuxSecretServiceProvider, parseSecretCollectionLockedProperty } from '../src/secrets/linux.js';
 import { SecretProviderError } from '../src/secrets/contracts.js';
 
 afterEach(() => vi.unstubAllEnvs());
+
+describe('Secret Service D-Bus property parsing', () => {
+  it('accepts the trailing comma emitted by gdbus for boolean variants', () => {
+    expect(parseSecretCollectionLockedProperty('(<true>,)')).toBe('locked');
+    expect(parseSecretCollectionLockedProperty('(<false>,)')).toBe('unlocked');
+    expect(parseSecretCollectionLockedProperty('(<false>)')).toBe('unlocked');
+    expect(parseSecretCollectionLockedProperty('unexpected')).toBe('unknown');
+  });
+});
 
 describe.runIf(process.platform === 'linux')('Linux Secret Service provider', () => {
   it('fails closed when a user D-Bus session bus is absent', async () => {
