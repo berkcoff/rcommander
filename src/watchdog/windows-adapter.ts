@@ -14,6 +14,23 @@ const NETWORK_HOST = 'api.openai.com';
 const NETWORK_PORT = 443;
 interface CommandResult { stdout: string; stderr: string; exitCode: number; }
 
+export interface ParsedTunnelProcessStatus {
+  state: TunnelProcessState;
+  pid?: number;
+}
+
+export function parseTunnelProcessStatus(stdout: string, exitCode = 0): ParsedTunnelProcessStatus {
+  if (exitCode !== 0) return { state: 'UNKNOWN' };
+  if (/Tunnel Client:\s+RUNNING\./i.test(stdout)) {
+    const pid = Number(/PID:\s+(\d+)\./i.exec(stdout)?.[1]);
+    if (!Number.isSafeInteger(pid) || pid <= 0) return { state: 'UNKNOWN' };
+    return { state: 'RUNNING', pid };
+  }
+  if (/Tunnel Client:\s+STOPPED\./i.test(stdout)) return { state: 'STOPPED' };
+  if (/Tunnel Client:\s+UNMANAGED\./i.test(stdout)) return { state: 'UNMANAGED' };
+  return { state: 'UNKNOWN' };
+}
+
 async function runPowerShell(scriptPath: string, mode: 'status' | 'restart'): Promise<CommandResult> {
   try {
     const result = await execFileAsync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', scriptPath, '-Mode', mode], {
@@ -56,15 +73,13 @@ export class WindowsWatchdogAdapter implements WatchdogAdapter {
 
   async inspectProcess(): Promise<TunnelProcessState> {
     const result = await runPowerShell(this.#scriptPath, 'status');
-    if (/Tunnel Client:\s+RUNNING\./i.test(result.stdout)) {
-      const pid = Number(/PID:\s+(\d+)\./i.exec(result.stdout)?.[1]);
-      if (!Number.isSafeInteger(pid) || pid <= 0) return 'UNKNOWN';
-      this.#managedPid = pid;
+    const status = parseTunnelProcessStatus(result.stdout, result.exitCode);
+    if (status.state === 'RUNNING' && status.pid !== undefined) {
+      this.#managedPid = status.pid;
       return 'RUNNING';
     }
-    if (/Tunnel Client:\s+STOPPED\./i.test(result.stdout)) { this.#managedPid = undefined; return 'STOPPED'; }
-    if (/Tunnel Client:\s+UNMANAGED\./i.test(result.stdout)) return 'UNMANAGED';
-    return 'UNKNOWN';
+    if (status.state === 'STOPPED') this.#managedPid = undefined;
+    return status.state;
   }
 
   async readHealth(timeoutMs: number): Promise<TunnelHealthSnapshot | undefined> {
@@ -79,7 +94,7 @@ export class WindowsWatchdogAdapter implements WatchdogAdapter {
 
   async restartTunnel(): Promise<void> {
     const result = await runPowerShell(this.#scriptPath, 'restart');
-    if (result.exitCode !== 0 || !/Tunnel Client:\s+RUNNING\./i.test(result.stdout)) {
+    if (parseTunnelProcessStatus(result.stdout, result.exitCode).state !== 'RUNNING') {
       throw new Error('Managed Tunnel Client restart did not complete successfully.');
     }
   }

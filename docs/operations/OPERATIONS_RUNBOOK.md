@@ -1,5 +1,11 @@
 # RCommander Operations Runbook
 
+## Release 0.3.2 - 2026-12-23
+
+- Fixed Windows Watchdog parsing of rcommander-tunnel.ps1 status output; process state and PID now parse correctly, and non-zero PowerShell exit codes fail closed as UNKNOWN.
+- Added dedicated Windows adapter parser regression tests for RUNNING/PID, STOPPED, UNMANAGED, malformed output and non-zero exit status.
+- Watchdog remains disabled until the production daemon is explicitly enabled and reports HEALTHY on the live machine.
+
 ## Current RCommander runtime snapshot - 2026-12-08
 
 - Product/service identity: RCommander / rcommander@0.3.1; global CLI: rcommander.
