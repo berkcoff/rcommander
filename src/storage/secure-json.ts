@@ -1,8 +1,9 @@
-import { open, lstat, rename, rm, type FileHandle } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
+import { open, lstat, link, mkdir, rename, rm, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { StorageError, type UserDataLocation } from './contracts.js';
-import { applyAndVerifyAcl, assertNoReparsePoints, verifyAcl } from './windows.js';
+import { applyAndVerifyAcl, assertNoReparsePoints, ensurePlatformStorageParents, verifyAcl } from './platform.js';
 
 export const CONFIG_FILE_NAME = 'security-config.json';
 export const CONFIG_MAX_BYTES = 64 * 1024;
@@ -12,20 +13,25 @@ export type ProtectedJsonRead =
   | { state: 'VALID_JSON'; value: unknown }
   | { state: 'INVALID'; reason: 'TOO_LARGE' | 'UNSAFE_FILE' | 'UNREADABLE' | 'JSON' };
 
+function configRoot(location: UserDataLocation): string {
+  return location.xdgPaths?.config ?? location.root;
+}
+
 export async function readProtectedJsonAt(
   location: UserDataLocation,
   fileName: typeof CONFIG_FILE_NAME
 ): Promise<ProtectedJsonRead> {
-  const filePath = path.win32.join(location.root, fileName);
-  await assertNoReparsePoints(location.root);
+  const root = configRoot(location);
+  const filePath = path.join(root, fileName);
+  await assertNoReparsePoints(root);
   let rootInfo;
-  try { rootInfo = await lstat(location.root); }
+  try { rootInfo = await lstat(root); }
   catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'MISSING' };
     return { state: 'INVALID', reason: 'UNREADABLE' };
   }
   if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) return { state: 'INVALID', reason: 'UNSAFE_FILE' };
-  try { await verifyAcl(location.root, 'directory', location.userSid); }
+  try { await verifyAcl(root, 'directory', location.userSid); }
   catch { return { state: 'INVALID', reason: 'UNSAFE_FILE' }; }
   await assertNoReparsePoints(filePath);
   let info;
@@ -39,12 +45,13 @@ export async function readProtectedJsonAt(
   try { await verifyAcl(filePath, 'file', location.userSid); }
   catch { return { state: 'INVALID', reason: 'UNSAFE_FILE' }; }
   let handle: FileHandle;
-  try { handle = await open(filePath, 'r'); }
+  try { handle = await open(filePath, process.platform === 'linux' ? fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW : 'r'); }
   catch { return { state: 'INVALID', reason: 'UNREADABLE' }; }
   let contents: string;
   try {
     const before = await handle.stat();
     if (!before.isFile() || before.size > CONFIG_MAX_BYTES) return { state: 'INVALID', reason: 'TOO_LARGE' };
+    if (process.platform === 'linux' && (before.uid !== location.uid || (before.mode & 0o777) !== 0o600)) return { state: 'INVALID', reason: 'UNSAFE_FILE' };
     const buffer = Buffer.alloc(CONFIG_MAX_BYTES + 1);
     let total = 0;
     while (total < buffer.length) {
@@ -71,15 +78,19 @@ export async function createProtectedJsonAt(
   if (Buffer.byteLength(contents, 'utf8') > CONFIG_MAX_BYTES) {
     throw new StorageError('STORAGE_CONFIG_TOO_LARGE', 'The protected configuration exceeds the 64 KiB limit.');
   }
-  const targetPath = path.win32.join(location.root, fileName);
-  const lockPath = path.win32.join(location.root, 'security-config.lock');
-  const tempPath = path.win32.join(location.root, fileName + '.' + randomUUID() + '.tmp');
+  const root = configRoot(location);
+  const targetPath = path.join(root, fileName);
+  const lockPath = path.join(root, 'security-config.lock');
+  const tempPath = path.join(root, fileName + '.' + randomUUID() + '.tmp');
   let lockCreated = false;
   try {
-    await assertNoReparsePoints(location.root);
-    const rootInfo = await lstat(location.root);
+    await ensurePlatformStorageParents(location);
+    try { await mkdir(root, { mode: 0o700 }); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+    await assertNoReparsePoints(root);
+    const rootInfo = await lstat(root);
     if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new StorageError('STORAGE_ROOT_UNSAFE', 'The protected user-data root is not a regular directory.');
-    await verifyAcl(location.root, 'directory', location.userSid);
+    await verifyAcl(root, 'directory', location.userSid);
     let lock: FileHandle;
     try { lock = await open(lockPath, 'wx', 0o600); lockCreated = true; }
     catch (error) {
@@ -95,8 +106,21 @@ export async function createProtectedJsonAt(
     finally { await temp.close(); }
     await applyAndVerifyAcl(tempPath, 'file', location.userSid);
     await assertNoReparsePoints(targetPath);
-    await rename(tempPath, targetPath);
+    if (process.platform === 'linux') {
+      try { await link(tempPath, targetPath); }
+      catch (error) {
+        if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new StorageError('STORAGE_FILE_ALREADY_EXISTS', 'The protected configuration appeared during creation and was not overwritten.');
+        throw error;
+      }
+      await rm(tempPath);
+    } else {
+      await rename(tempPath, targetPath);
+    }
     await verifyAcl(targetPath, 'file', location.userSid);
+    if (process.platform === 'linux') {
+      const directoryHandle = await open(root, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY);
+      try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
+    }
     const verified = await readProtectedJsonAt(location, fileName);
     if (verified.state !== 'VALID_JSON' || JSON.stringify(verified.value) !== JSON.stringify(value)) {
       throw new StorageError('STORAGE_POST_WRITE_VERIFY_FAILED', 'The protected configuration failed read-back verification.');

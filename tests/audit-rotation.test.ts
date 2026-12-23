@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../src/storage/windows.js', () => ({
+vi.mock('../src/storage/platform.js', () => ({
   assertNoReparsePoints: vi.fn(async () => undefined),
   applyAndVerifyAcl: vi.fn(async () => undefined),
   verifyAcl: vi.fn(async () => undefined),

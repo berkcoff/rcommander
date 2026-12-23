@@ -3,7 +3,7 @@ import { open, lstat, readFile, readdir, rename, rm, type FileHandle } from 'nod
 import path from 'node:path';
 import * as z from 'zod/v4';
 import { ActionSchema } from './config.js';
-import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from '../storage/windows.js';
+import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from '../storage/platform.js';
 
 const zeroHash = '0'.repeat(64);
 const LOCK_WAIT_MS = 5_000;
@@ -151,7 +151,7 @@ async function resolveTarget(testFilePath?: string): Promise<AuditTarget> {
     return { filePath, directory: path.dirname(filePath), userSid: location.userSid, productionRoot: false };
   }
   return {
-    filePath: path.win32.join(location.root, AUDIT_FILE_NAME),
+    filePath: path.join(location.root, AUDIT_FILE_NAME),
     directory: location.root,
     userSid: location.userSid,
     productionRoot: true

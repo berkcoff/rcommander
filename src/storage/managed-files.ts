@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import { constants as fsConstants } from 'node:fs';
 import { lstat, mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { initializeUserStorageAt } from './journal.js';
 import { StorageError } from './contracts.js';
-import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
+import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, resolveUserDataLocation, verifyAcl, verifyAcls } from './platform.js';
+import { resolveXdgPaths } from '../platform/xdg-paths.js';
 
 export type ManagedArea = 'config' | 'prompts' | 'skills';
 
@@ -34,6 +37,11 @@ async function managedRootIsAbsent(): Promise<boolean> {
     try { await lstat(testLocationOverride.root); return false; }
     catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
   }
+  if (process.platform === 'linux') {
+    const root = resolveXdgPaths(os.homedir(), process.env).data;
+    try { await lstat(root); return false; }
+    catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT'; }
+  }
   const userProfile = process.env.USERPROFILE;
   if (!userProfile || !path.win32.isAbsolute(userProfile) || /^\\\\/.test(userProfile) || /^\\\\\?\\/.test(userProfile)) return false;
   try { await lstat(path.win32.join(userProfile, '.RCommander')); return false; }
@@ -55,7 +63,7 @@ async function getManagedParent(area: ManagedArea, segments: readonly string[], 
   for (const segment of segments) validateSegment(segment);
   if (!createParents && await managedRootIsAbsent()) return undefined;
   const location = await managedLocation();
-
+  const storageRoot = area === 'config' ? (location.xdgPaths?.config ?? location.root) : location.root;
   let parentAclAlreadyVerified = false;
   if (createParents) {
     if (!initializationPromise) {
@@ -72,7 +80,7 @@ async function getManagedParent(area: ManagedArea, segments: readonly string[], 
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       if (!create) return false;
-      await mkdir(directory);
+      await mkdir(directory, { mode: 0o700 });
       await applyAndVerifyAcl(directory, 'directory', location.userSid);
       info = await lstat(directory);
     }
@@ -82,8 +90,8 @@ async function getManagedParent(area: ManagedArea, segments: readonly string[], 
     return true;
   };
 
-  if (!await ensureDirectory(location.root, createParents)) return undefined;
-  let parent = path.join(location.root, area);
+  if (area !== 'config' && !await ensureDirectory(location.root, createParents)) return undefined;
+  let parent = area === 'config' ? storageRoot : path.join(location.root, area);
   if (!await ensureDirectory(parent, createParents)) return undefined;
 
   for (const segment of segments.slice(0, -1)) {
@@ -93,7 +101,7 @@ async function getManagedParent(area: ManagedArea, segments: readonly string[], 
 
   if (!parentAclAlreadyVerified) await verifyAcls(targets, location.userSid);
   const target = path.resolve(parent, segments.at(-1)!);
-  const relative = path.relative(path.join(location.root, area), target);
+  const relative = path.relative(area === 'config' ? storageRoot : path.join(location.root, area), target);
   if (relative.startsWith('..') || path.isAbsolute(relative)) throw new StorageError('MANAGED_PATH_INVALID', 'Managed storage path escapes its approved directory.');
   return { location, parent, target };
 }
@@ -118,9 +126,17 @@ export async function readManagedText(area: ManagedArea, segments: readonly stri
   }
   await assertNoReparsePoints(target);
   await verifyAcl(target, 'file', location.userSid);
-  const content = await readFile(target);
-  if (content.byteLength > maxBytes) throw new StorageError('MANAGED_FILE_TOO_LARGE', 'Managed file exceeds its size limit.');
-  return content.toString('utf8');
+  const handle = await open(target, process.platform === 'linux' ? fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW : 'r');
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile() || (process.platform === 'linux' && (opened.uid !== location.uid || (opened.mode & 0o777) !== 0o600))) {
+      throw new StorageError('MANAGED_FILE_INVALID', 'Managed file identity or permissions changed while opening it.');
+    }
+    if (opened.size > maxBytes) throw new StorageError('MANAGED_FILE_TOO_LARGE', 'Managed file exceeds its size limit.');
+    const content = await handle.readFile();
+    if (content.byteLength > maxBytes) throw new StorageError('MANAGED_FILE_TOO_LARGE', 'Managed file exceeds its size limit.');
+    return content.toString('utf8');
+  } finally { await handle.close(); }
 }
 
 export async function writeManagedTextAtomic(area: ManagedArea, segments: readonly string[], content: string, maxBytes = 262_144): Promise<void> {
@@ -153,6 +169,10 @@ export async function writeManagedTextAtomic(area: ManagedArea, segments: readon
     ], location.userSid);
     await rename(temporary, target);
     temporary = undefined;
+    if (process.platform === 'linux') {
+      const directoryHandle = await open(parent, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY);
+      try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
+    }
     await assertNoReparsePoints(target);
     await verifyAcl(target, 'file', location.userSid);
   } catch (error) {

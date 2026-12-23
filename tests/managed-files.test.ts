@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { deleteManagedText, readManagedText, setManagedUserDataLocationForTests, writeManagedTextAtomic } from '../src/storage/managed-files.js';
-import { resolveUserDataLocation } from '../src/storage/windows.js';
+import { resolveUserDataLocation } from '../src/storage/platform.js';
 
 const created: Array<{ area: 'config' | 'prompts' | 'skills'; segments: string[] }> = [];
 let isolatedLocalAppData: string | undefined;
@@ -13,7 +13,21 @@ let testLocation: Awaited<ReturnType<typeof resolveUserDataLocation>> | undefine
 beforeAll(async () => {
   const actual = await resolveUserDataLocation();
   isolatedLocalAppData = await mkdtemp(path.join(tmpdir(), 'rcommander-managed-'));
-  testLocation = { ...actual, localAppData: isolatedLocalAppData, root: path.join(isolatedLocalAppData, '.RCommander') };
+  const testRoot = path.join(isolatedLocalAppData, '.RCommander');
+  testLocation = {
+    ...actual,
+    localAppData: isolatedLocalAppData,
+    root: testRoot,
+    ...(actual.xdgPaths ? {
+      xdgPaths: {
+        ...actual.xdgPaths,
+        config: path.join(isolatedLocalAppData, 'xdg-config'),
+        data: testRoot,
+        state: path.join(isolatedLocalAppData, 'xdg-state'),
+        cache: path.join(isolatedLocalAppData, 'xdg-cache')
+      }
+    } : {})
+  };
   setManagedUserDataLocationForTests(testLocation);
 });
 
@@ -25,8 +39,9 @@ afterAll(async () => {
 afterEach(async () => {
   if (!testLocation) return;
   for (const item of created.splice(0)) {
-    await rm(path.join(testLocation.root, item.area, ...item.segments), { recursive: true, force: true });
-    await rm(path.join(testLocation.root, item.area, ...item.segments) + '.lock', { force: true });
+    const areaRoot = item.area === 'config' ? (testLocation.xdgPaths?.config ?? testLocation.root) : path.join(testLocation.root, item.area);
+    await rm(path.join(areaRoot, ...item.segments), { recursive: true, force: true });
+    await rm(path.join(areaRoot, ...item.segments) + '.lock', { force: true });
   }
 });
 
@@ -70,7 +85,7 @@ describe('managed files', () => {
   it('fails closed when another writer owns the exact file lock', async () => {
     const name = `test-${randomUUID()}.json`;
     if (!testLocation) throw new Error('test location not initialized');
-    const file = path.join(testLocation.root, 'config', name);
+    const file = path.join(testLocation.xdgPaths?.config ?? testLocation.root, name);
     const lock = file + '.lock';
     created.push({ area: 'config', segments: [name] });
     await writeFile(lock, 'held', { flag: 'wx' });

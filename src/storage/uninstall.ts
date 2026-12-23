@@ -3,7 +3,8 @@ import { lstat, readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { MANAGED_STORAGE_DIRECTORIES, StorageError, type UserDataLocation } from './contracts.js';
-import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from './windows.js';
+import { applyAndVerifyAcl, assertNoReparsePoints, resolveUserDataLocation, verifyAcl } from './platform.js';
+import { getSecretProvider } from '../secrets/index.js';
 
 export const RUNTIME_CREDENTIAL_TARGET = 'ZoneMCP-OpenAI-Tunnel-RuntimeKey';
 const OWNED_FILES = new Set([
@@ -12,6 +13,8 @@ const OWNED_FILES = new Set([
   'security-audit.3.jsonl', 'security-audit.4.jsonl', 'security-audit.manifest.json'
 ]);
 const OWNED_DIRECTORIES = new Set<string>(MANAGED_STORAGE_DIRECTORIES);
+const CONFIG_ROOT_FILES = new Set(['security-config.json', 'mcp.json']);
+const CONFIG_ROOT_DIRECTORIES = new Set(['tunnel-client']);
 const OWNED_LOCKS = new Set(['setup-journal.lock', 'security-config.lock', 'security-audit.jsonl.lock']);
 const HOST_STATE_FILES = new Set(['host-rendezvous.json', 'host-stop.request']);
 const TEMP_PATTERNS = [/^setup-journal\.[0-9a-f-]{36}\.tmp$/i, /^security-config\.json\.[0-9a-f-]{36}\.tmp$/i, /^security-audit\.manifest\.[0-9a-f-]{36}\.tmp$/i];
@@ -49,6 +52,7 @@ export interface UninstallPlatform {
 }
 
 function launcherProfilePaths(location: UserDataLocation): readonly { name: string; path: string }[] {
+  if (location.platform === 'linux') return [];
   if (location.userProfile === undefined) throw new StorageError('UNINSTALL_PROFILE_UNAVAILABLE', 'The canonical Windows user profile was not resolved.');
   const directory = path.win32.join(location.userProfile, '.config', 'tunnel-client');
   return [
@@ -83,6 +87,69 @@ export async function verifyManagedLauncherContent(filePath: string): Promise<vo
     throw new StorageError('UNINSTALL_EXTERNAL_FILE_MODIFIED', 'The per-user RCommander launcher was modified; it is preserved during product uninstall.');
   }
 }
+
+const linuxPlatform: UninstallPlatform = {
+  async verifyRoot(location) {
+    if (process.platform !== 'linux' || !location.xdgPaths || path.resolve(location.root) !== path.resolve(location.xdgPaths.data)) {
+      throw new StorageError('UNINSTALL_ROOT_MISMATCH', 'The Linux product root does not match its canonical XDG data location.');
+    }
+    await assertNoReparsePoints(location.root);
+    let info;
+    try { info = await lstat(location.root); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+    if (!info.isDirectory() || info.isSymbolicLink()) throw new StorageError('UNINSTALL_ROOT_UNSAFE', 'The Linux product root is not a regular directory.');
+    await verifyAcl(location.root, 'directory', location.userSid);
+  },
+  async verifyFile(filePath, location) {
+    await assertNoReparsePoints(filePath);
+    const info = await lstat(filePath);
+    if (!info.isFile() || info.isSymbolicLink()) throw new StorageError('UNINSTALL_FILE_UNSAFE', 'A Linux product entry is not a regular file.');
+    await verifyAcl(filePath, 'file', location.userSid);
+  },
+  async verifyDirectory(directoryPath, location) {
+    await assertNoReparsePoints(directoryPath);
+    const rootInfo = await lstat(directoryPath);
+    if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) throw new StorageError('UNINSTALL_DIRECTORY_UNSAFE', 'A Linux product entry is not a regular directory.');
+    await verifyAcl(directoryPath, 'directory', location.userSid);
+    const pending = [directoryPath];
+    while (pending.length) {
+      const current = pending.pop()!;
+      for (const name of await readdir(current)) {
+        if (/\.(?:lock|tmp|pid)$/i.test(name)) throw new StorageError('UNINSTALL_DIRECTORY_BUSY', 'A lock, temporary file or process marker exists in a Linux product directory.');
+        const child = path.join(current, name);
+        await assertNoReparsePoints(child);
+        const info = await lstat(child);
+        if (info.isSymbolicLink()) throw new StorageError('UNINSTALL_DIRECTORY_UNSAFE', 'A symbolic link exists inside the Linux product directory.');
+        if (info.isDirectory()) {
+          await verifyAcl(child, 'directory', location.userSid);
+          pending.push(child);
+        } else if (info.isFile()) {
+          await verifyAcl(child, 'file', location.userSid);
+        } else {
+          throw new StorageError('UNINSTALL_DIRECTORY_UNSAFE', 'A Linux product directory contains an unsupported filesystem entry.');
+        }
+      }
+    }
+  },
+  async verifyExternalFile() { throw new StorageError('UNINSTALL_EXTERNAL_PATH_INVALID', 'No external launcher/profile paths are managed by the Linux adapter yet.'); },
+  async protectExternalFile() { throw new StorageError('UNINSTALL_EXTERNAL_PATH_INVALID', 'No external launcher/profile paths are managed by the Linux adapter yet.'); },
+  async tunnelClientRunning() {
+    if (process.platform !== 'linux') throw new StorageError('UNINSTALL_PROCESS_CHECK_UNAVAILABLE', 'The Linux process check is unavailable.');
+    for (const entry of await readdir('/proc')) {
+      if (!/^\d+$/.test(entry)) continue;
+      try {
+        const name = (await readFile(path.join('/proc', entry, 'comm'), 'utf8')).trim();
+        if (name === 'tunnel-client') return true;
+      } catch { /* Process exited or proc entry is not readable; retry is performed by caller. */ }
+    }
+    return false;
+  },
+  removeFile: async (filePath) => { await rm(filePath, { force: false, recursive: false }); },
+  removeDirectory: async (directoryPath) => { await rm(directoryPath, { force: false, recursive: true }); },
+  removeRoot: async (root) => { await rmdir(root); },
+  credentialPresent: async (target) => getSecretProvider().has(target, 'runtime'),
+  deleteCredential: async (target) => getSecretProvider().delete(target, 'runtime')
+};
 
 const windowsPlatform: UninstallPlatform = {
   async verifyRoot(location) {
@@ -173,16 +240,32 @@ if (-not [RCommanderCredentialApi]::CredDelete($target, 1, 0)) { $code = [Runtim
 };
 
 export async function isRuntimeCredentialPresent(): Promise<boolean> {
-  return windowsPlatform.credentialPresent(RUNTIME_CREDENTIAL_TARGET);
+  return getSecretProvider().has(RUNTIME_CREDENTIAL_TARGET, 'runtime');
+}
+
+async function assertNoBlockingConfigEntries(location: UserDataLocation): Promise<void> {
+  if (location.platform !== 'linux' || !location.xdgPaths) return;
+  let entries: string[];
+  try { entries = await readdir(location.xdgPaths.config); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+  for (const name of entries) {
+    if (/\.(?:lock|tmp|pid)$/i.test(name) || (!CONFIG_ROOT_FILES.has(name) && !CONFIG_ROOT_DIRECTORIES.has(name))) {
+      throw new StorageError('UNINSTALL_CONFIG_ENTRY_UNKNOWN', 'An unknown, locked or transient entry exists in the Linux XDG config root.');
+    }
+  }
 }
 
 async function assertNoBlockingProductEntries(location: UserDataLocation): Promise<void> {
-  for (const name of await readdir(location.root)) {
+  let entries: string[];
+  try { entries = await readdir(location.root); }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === 'ENOENT') return; throw error; }
+  for (const name of entries) {
     const kind = classify(name);
     if (kind !== 'owned-file' && kind !== 'owned-directory') {
       throw new StorageError('UNINSTALL_CONCURRENT_ENTRY', 'A lock, Host marker, temporary file or unknown entry appeared during uninstall.');
     }
   }
+  await assertNoBlockingConfigEntries(location);
 }
 
 function classify(name: string): UninstallItem['kind'] {
@@ -198,7 +281,7 @@ export async function inspectUninstallAt(
   location: UserDataLocation,
   options: { platform?: UninstallPlatform; checkCredential?: boolean; installationId?: string } = {}
 ): Promise<UninstallInventory> {
-  const platform = options.platform ?? windowsPlatform;
+  const platform = options.platform ?? (location.platform === 'linux' ? linuxPlatform : windowsPlatform);
   const blockers: string[] = [];
   const items: UninstallItem[] = [];
   let rootExists = false;
@@ -216,7 +299,7 @@ export async function inspectUninstallAt(
     try {
       await platform.verifyRoot(location);
       for (const name of await readdir(location.root)) {
-        const target = path.win32.join(location.root, name);
+        const target = location.platform === 'linux' ? path.posix.join(location.root, name) : path.win32.join(location.root, name);
         const kind = classify(name);
         if (kind === 'unknown') {
           items.push({ name, path: target, kind, state: 'BLOCKED' });
@@ -242,6 +325,30 @@ export async function inspectUninstallAt(
       }
     } catch {
       blockers.push('Canonical product root or its protected ACL could not be verified.');
+    }
+  }
+
+  if (location.platform === 'linux' && location.xdgPaths?.config) {
+    try {
+      tunnelClientRunning = await linuxPlatform.tunnelClientRunning();
+      if (tunnelClientRunning) blockers.push('The Linux tunnel-client process is running; stop it before removing XDG product data.');
+    } catch {
+      tunnelClientRunning = 'NOT_CHECKED';
+      blockers.push('The Linux tunnel-client process state could not be verified.');
+    }
+    const configRoot = location.xdgPaths.config;
+    try {
+      await lstat(configRoot);
+      try {
+        await assertNoBlockingConfigEntries(location);
+        await linuxPlatform.verifyDirectory(configRoot, location);
+        items.push({ name: 'xdg-config', path: configRoot, kind: 'owned-directory', state: 'PRESENT' });
+      } catch {
+        items.push({ name: 'xdg-config', path: configRoot, kind: 'unsafe', state: 'BLOCKED' });
+        blockers.push('The XDG config directory is unsafe and was preserved.');
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') blockers.push('The XDG config directory could not be inspected.');
     }
   }
 
@@ -304,7 +411,7 @@ export async function uninstallProductDataAt(
   options: { confirmed: boolean; deleteRuntimeCredential?: boolean; platform?: UninstallPlatform }
 ): Promise<{ deleted: readonly string[]; credentialDeleted: boolean; remaining: readonly string[] }> {
   if (options.confirmed !== true) throw new StorageError('UNINSTALL_CONFIRMATION_REQUIRED', 'Product data deletion requires an explicit confirmation flag.');
-  const platform = options.platform ?? windowsPlatform;
+  const platform = options.platform ?? (location.platform === 'linux' ? linuxPlatform : windowsPlatform);
   const inventory = await inspectUninstallAt(location, { platform, checkCredential: options.deleteRuntimeCredential === true });
   if (!inventory.canDeleteProductData) throw new StorageError('UNINSTALL_BLOCKED', 'Product data deletion is blocked; unknown, locked, active-Host, active-tunnel or unsafe entries were preserved.');
   const deleted: string[] = [];
@@ -316,6 +423,10 @@ export async function uninstallProductDataAt(
   const orderedItems = [...inventory.items].sort((left, right) => Number(right.kind === 'launcher-profile') - Number(left.kind === 'launcher-profile'));
   for (const item of orderedItems) {
     if (item.state !== 'PRESENT') continue;
+    if (location.platform === 'linux' && await platform.tunnelClientRunning()) {
+      remaining.push(item.path);
+      break;
+    }
     try {
       if (item.kind === 'launcher-profile') {
         if (await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active during uninstall.');
@@ -324,7 +435,7 @@ export async function uninstallProductDataAt(
         await platform.verifyFile(item.path, location);
         if (await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active before launcher/profile deletion.');
       } else if (item.kind === 'owned-directory') {
-        if (hasLauncherProfile && await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active during uninstall.');
+        if ((hasLauncherProfile || item.name === 'xdg-config') && await platform.tunnelClientRunning()) throw new Error('External tunnel-client became active during uninstall.');
         await platform.verifyRoot(location);
         await assertNoBlockingProductEntries(location);
         await platform.verifyDirectory(item.path, location);
@@ -344,7 +455,9 @@ export async function uninstallProductDataAt(
     }
   }
   if (inventory.rootExists) {
-    if (remaining.length === 0) {
+    if (remaining.length === 0 && location.platform === 'linux' && await platform.tunnelClientRunning()) {
+      remaining.push(location.root);
+    } else if (remaining.length === 0) {
       try { await platform.verifyRoot(location); await assertNoBlockingProductEntries(location); await platform.removeRoot(location.root); }
       catch { remaining.push(location.root); }
     } else {

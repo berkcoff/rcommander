@@ -42,11 +42,17 @@ try {
 
   const status = jsonOf(await client.callTool({ name: 'system_info', arguments: {} }), 'system_info');
   if (status.status !== 'ok' || status.service !== 'rcommander' || status.version !== RCOMMANDER_VERSION) throw new Error('system_info returned an invalid status.');
-  for (const capability of ['filesystem', 'commands', 'processes', 'resources', 'desktop', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
+  for (const capability of ['filesystem', 'processes', 'git']) if (status.capabilities?.[capability] !== true) throw new Error('system_info capability ' + capability + ' is not true.');
+  for (const capability of ['commands', 'resources', 'desktop']) {
+    const expectedCapability = process.platform === 'win32';
+    if (status.capabilities?.[capability] !== expectedCapability) throw new Error('system_info capability ' + capability + ' does not match the current platform.');
+  }
   console.log('[PASS] system_info: status, service, version and declared capabilities');
 
   const headlessCi = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
-  if (headlessCi) {
+  if (process.platform !== 'win32') {
+    console.log('[SKIP] desktop interaction: this platform has no desktop automation adapter.');
+  } else if (headlessCi) {
     console.log('[SKIP] live desktop interaction: GitHub-hosted CI is non-interactive; desktop behavior is accepted on an interactive Windows session. Tool registration was verified above.');
   } else {
     const monitors = jsonOf(await client.callTool({ name: 'desktop_monitors', arguments: {} }), 'desktop_monitors');
@@ -66,16 +72,23 @@ try {
   if (!search.matches?.some((entry: any) => entry.path.toLowerCase().includes('package.json'))) throw new Error('fs_search did not find package.json.');
   console.log('[PASS] fs_list: project entry metadata; fs_search: recursive filename match');
 
+  if (process.platform === 'win32') {
   const ps = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: "Write-Output 'rcommander-powershell-ok'; $PSVersionTable.PSVersion.ToString()" } }), 'powershell_execute');
   if (ps.exitCode !== 0 || !ps.stdout.includes('rcommander-powershell-ok') || ps.timedOut !== false || ps.truncated !== false) throw new Error('PowerShell success response invalid: ' + JSON.stringify(ps));
   const psFailure = jsonOf(await client.callTool({ name: 'powershell_execute', arguments: { script: 'exit 7' } }), 'powershell_execute(exit 7)');
   if (psFailure.exitCode !== 7) throw new Error('PowerShell non-zero exit code was not preserved.');
   console.log('[PASS] powershell_execute: stdout/version command and non-zero exit-code propagation');
-
-  if (headlessCi) {
-    console.log('[SKIP] live process/resource/service inventory: GitHub-hosted Windows runners have nondeterministic WMI latency; bounded Windows APIs are covered by unit tests and interactive-host acceptance.');
   } else {
-    const processList = jsonOf(await client.callTool({ name: 'process_list', arguments: { nameContains: 'node.exe', limit: 100 } }), 'process_list');
+    console.log('[SKIP] powershell_execute: PowerShell is a Windows-only adapter.');
+  }
+
+  if (headlessCi || process.platform !== 'win32') {
+    console.log(process.platform !== 'win32'
+      ? '[SKIP] Windows resource/service inventory: these adapters are not implemented on Linux.'
+      : '[SKIP] live process/resource/service inventory: GitHub-hosted Windows runners have nondeterministic WMI latency; bounded Windows APIs are covered by unit tests and interactive-host acceptance.');
+  }
+  if (!headlessCi) {
+    const processList = jsonOf(await client.callTool({ name: 'process_list', arguments: { nameContains: process.platform === 'win32' ? 'node.exe' : 'node', limit: 100 } }), 'process_list');
     if (!Array.isArray(processList.processes) || !processList.processes.some((item: any) => item.pid === process.pid)) throw new Error('process_list did not include the smoke client Node process.');
     const processDetails = jsonOf(await client.callTool({ name: 'process_details', arguments: { pid: process.pid } }), 'process_details');
     if (processDetails.pid !== process.pid || !processDetails.creationTime || !processDetails.name.toLowerCase().includes('node')) throw new Error('process_details identity/metadata mismatch.');
@@ -90,6 +103,7 @@ try {
     console.log('[PASS] process_list/details: PID + creation-time identity and bounded metadata');
     console.log('[PASS] process_start/terminate/wait: exact child process lifecycle; caller protection');
 
+    if (process.platform === 'win32') {
     const cpu = jsonOf(await client.callTool({ name: 'resource_cpu', arguments: {} }), 'resource_cpu');
     if (!Array.isArray(cpu.processors) || cpu.logicalProcessorCount < 1) throw new Error('resource_cpu returned invalid processor metadata.');
     const memory = jsonOf(await client.callTool({ name: 'resource_memory', arguments: {} }), 'resource_memory');
@@ -120,6 +134,7 @@ try {
     console.log('[PASS] resource_cpu/memory/storage: bounded Windows telemetry and disk inventory');
     console.log('[PASS] network interfaces/connections: adapter inventory and bounded TCP/UDP endpoints');
     console.log('[PASS] service list/details, environment list/get and system_config: read-only inventory');
+    }
   }
 
   const gitStatus = jsonOf(await client.callTool({ name: 'git_status', arguments: { repositoryPath: process.cwd() } }), 'git_status');
@@ -137,17 +152,23 @@ try {
   if (!managers.node?.path || !managers.managers?.some((item: any) => item.name === 'npm' && item.available)) throw new Error('package_manager_discover response invalid.');
   const npmPackages = jsonOf(await client.callTool({ name: 'npm_package_list', arguments: { scope: 'project', projectPath: root, depth: 0 } }), 'npm_package_list');
   if (npmPackages.scope !== 'project' || !npmPackages.packages || npmPackages.exitCode !== 0) throw new Error('npm_package_list response invalid.');
-  const chocoPackages = jsonOf(await client.callTool({ name: 'choco_package_list', arguments: {} }), 'choco_package_list');
-  if (chocoPackages.exitCode !== 0 || !chocoPackages.stdout.toLowerCase().includes('chocolatey')) throw new Error('choco_package_list response invalid.');
-  console.log('[PASS] package_manager_discover, npm_package_list and choco_package_list: read-only manager inventory.');
+  if (process.platform === 'win32') {
+    const chocoPackages = jsonOf(await client.callTool({ name: 'choco_package_list', arguments: {} }), 'choco_package_list');
+    if (chocoPackages.exitCode !== 0 || !chocoPackages.stdout.toLowerCase().includes('chocolatey')) throw new Error('choco_package_list response invalid.');
+    console.log('[PASS] package_manager_discover, npm_package_list and choco_package_list: read-only manager inventory.');
+  } else {
+    console.log('[PASS] package_manager_discover and npm_package_list: Linux package-manager inventory.');
+  }
   const invalidNpmSpec = await client.callTool({ name: 'npm_package_install', arguments: { scope: 'project', projectPath: root, packages: ['--global'] } });
   if (!invalidNpmSpec.isError) throw new Error('npm_package_install accepted a command-line flag as a package spec.');
   const invalidGlobalScope = await client.callTool({ name: 'npm_package_install', arguments: { scope: 'global', projectPath: root, packages: ['is-number'] } });
   if (!invalidGlobalScope.isError) throw new Error('npm_package_install accepted a project path for global scope.');
-  const protectedNode = await client.callTool({ name: 'choco_package_install', arguments: { packageId: 'nodejs.install' } });
-  if (!protectedNode.isError) throw new Error('choco_package_install did not protect the active Node runtime.');
-  const protectedChocolatey = await client.callTool({ name: 'choco_package_uninstall', arguments: { packageId: 'chocolatey' } });
-  if (!protectedChocolatey.isError) throw new Error('choco_package_uninstall did not protect Chocolatey.');
+  if (process.platform === 'win32') {
+    const protectedNode = await client.callTool({ name: 'choco_package_install', arguments: { packageId: 'nodejs.install' } });
+    if (!protectedNode.isError) throw new Error('choco_package_install did not protect the active Node runtime.');
+    const protectedChocolatey = await client.callTool({ name: 'choco_package_uninstall', arguments: { packageId: 'chocolatey' } });
+    if (!protectedChocolatey.isError) throw new Error('choco_package_uninstall did not protect Chocolatey.');
+  }
   console.log('[PASS] package mutation guards: reject npm flags/global path ambiguity and protect active Node/Chocolatey packages.');
   if (process.env.RCOMMANDER_SMOKE_READ_ONLY !== '1') {
   const fixturePath = join(root, 'tests', 'fixtures', 'stdio-echo-server.mjs');
@@ -213,6 +234,7 @@ try {
     console.log('[SKIP] protected-storage CRUD and adapter rendering: CI smoke is read-only because GitHub-hosted Windows ACL/WMI latency is nondeterministic; full CRUD/rendering is covered by the complete local regression and integration tests.');
   }
 
+  if (process.platform === 'win32') {
   const protectedService = await client.callTool({ name: 'service_control', arguments: { serviceName: 'RCommanderHost', action: 'stop' } });
   if (!protectedService.isError) throw new Error('service_control did not protect the RCommander service name.');
   console.log('[PASS] service_control: protects RCommander service identity');
@@ -234,9 +256,9 @@ try {
     }
     console.log('[PASS] environment_set/get/delete: exact process-scope round trip; no value in mutation result');
   }
-
-
-
+  } else {
+    console.log('[SKIP] service and environment mutation checks: Windows-only adapters.');
+  }
 
   const fixture = await mkdtemp(path.join(os.tmpdir(), 'rcommander-acceptance-'));
   try {

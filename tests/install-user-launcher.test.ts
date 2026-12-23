@@ -32,7 +32,7 @@ async function runInstall(profile: string, globalInstall: boolean, startReady = 
   return { ...fixture, result };
 }
 
-describe('per-user PowerShell launcher installation', () => {
+describe.skipIf(process.platform !== 'win32')('per-user PowerShell launcher installation', () => {
   it('creates the launcher for a global npm install when production start is available', async () => {
     const profile = await mkdtemp(join(tmpdir(), 'rcommander-launcher-'));
     const fixture = await runInstall(profile, true);
@@ -160,6 +160,25 @@ describe('per-user PowerShell launcher installation', () => {
     try {
       expect(fixture.result.status).toBe(0);
       expect(fixture.result.stderr).toContain('deferred until the production rcommander start command is available');
+      await expect(readFile(join(profile, 'RCommander', 'Start-RCommander.ps1'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await rm(profile, { recursive: true, force: true });
+      await rm(fixture.root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe.skipIf(process.platform !== 'linux')('native Linux CLI launcher behavior', () => {
+  it('does not create a Windows launcher on Linux', async () => {
+    const profile = await mkdtemp(join(tmpdir(), 'rcommander-linux-profile-'));
+    const fixture = await createPackageFixture(true);
+    try {
+      const result = spawnSync(process.execPath, [fixture.script], {
+        encoding: 'utf8',
+        env: { ...process.env, HOME: profile, USERPROFILE: profile, npm_config_global: 'true' }
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('Linux uses the native rcommander CLI');
       await expect(readFile(join(profile, 'RCommander', 'Start-RCommander.ps1'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await rm(profile, { recursive: true, force: true });

@@ -7,6 +7,12 @@ describe('bootstrap status', () => {
 
     expect(status.status).toBe('ok');
     expect(status.service).toBe('rcommander');
-    expect(status.capabilities).toMatchObject({ filesystem: true, commands: true, processes: true });
+    expect(status.capabilities).toMatchObject({
+      filesystem: true,
+      commands: process.platform === 'win32',
+      processes: true,
+      resources: process.platform === 'win32',
+      desktop: process.platform === 'win32'
+    });
   });
 });

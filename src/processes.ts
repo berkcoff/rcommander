@@ -1,5 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { lstat, stat } from 'node:fs/promises';
+import { access, lstat, readFile, readdir, readlink, stat } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
 import type { OperationContext } from './operations/context.js';
 
@@ -117,14 +118,79 @@ function processQueryScript(filter: string, pid?: number): string {
   ].join('\n');
 }
 
+async function getLinuxProcessDetails(pid: number): Promise<ProcessDetails> {
+  const procRoot = path.join('/proc', String(pid));
+  let rawStat: string;
+  try { rawStat = await readFile(path.join(procRoot, 'stat'), 'utf8'); }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT' || (error as NodeJS.ErrnoException).code === 'ESRCH') throw new ProcessToolError('PROCESS_NOT_FOUND');
+    throw new ProcessToolError('PROCESS_QUERY_FAILED');
+  }
+  const close = rawStat.lastIndexOf(')');
+  if (close < 0) throw new ProcessToolError('PROCESS_QUERY_INVALID_RESPONSE');
+  const fields = rawStat.slice(close + 1).trim().split(/\s+/);
+  const parentPid = Number(fields[1]);
+  const userTicks = Number(fields[11]);
+  const systemTicks = Number(fields[12]);
+  const startTicks = fields[19];
+  if (!Number.isSafeInteger(parentPid) || typeof startTicks !== 'string' || !/^\d+$/.test(startTicks)) {
+    throw new ProcessToolError('PROCESS_QUERY_INVALID_RESPONSE');
+  }
+  let name = String(pid);
+  let executablePath: string | null = null;
+  let workingSetBytes: number | null = null;
+  try { name = (await readFile(path.join(procRoot, 'comm'), 'utf8')).trim() || name; } catch { }
+  try { executablePath = await readlink(path.join(procRoot, 'exe')); } catch { }
+  try {
+    const status = await readFile(path.join(procRoot, 'status'), 'utf8');
+    const rss = /^VmRSS:\s+(\d+)\s+kB$/m.exec(status);
+    if (rss) workingSetBytes = Number(rss[1]) * 1024;
+  } catch { }
+  let bootId = 'unknown-boot';
+  try { bootId = (await readFile('/proc/sys/kernel/random/boot_id', 'utf8')).trim(); } catch { }
+  const cpuSeconds = null;
+  return {
+    pid,
+    parentPid,
+    name,
+    executablePath,
+    creationTime: bootId + ':' + startTicks,
+    workingSetBytes,
+    cpuSeconds
+  };
+}
+
 export async function listProcesses(nameContains: string, limit: number, operation: OperationContext) {
   if (nameContains.length > 128 || !Number.isInteger(limit) || limit < 1 || limit > 200) throw new ProcessToolError('INVALID_ARGUMENT');
+  if (process.platform === 'linux') {
+    operation.throwIfAborted();
+    const pids = (await readdir('/proc')).filter((entry) => /^\d+$/.test(entry));
+    const rows: ProcessRecord[] = [];
+    let truncated = false;
+    for (const entry of pids) {
+      operation.throwIfAborted();
+      try {
+        const details = await getLinuxProcessDetails(Number(entry));
+        if (!nameContains || details.name.toLowerCase().includes(nameContains.toLowerCase())) {
+          if (rows.length < limit) rows.push(details);
+          else { truncated = true; break; }
+        }
+      } catch (error) {
+        if (!(error instanceof ProcessToolError) || !['PROCESS_NOT_FOUND', 'PROCESS_QUERY_FAILED'].includes(error.code)) throw error;
+      }
+    }
+    return { processes: rows, truncated };
+  }
   const rows = parseRows(await runPowerShell(processQueryScript(nameContains), operation));
   return { processes: rows.slice(0, limit), truncated: rows.length > limit || rows.length > 200 };
 }
 
 export async function getProcessDetails(pid: number, operation: OperationContext): Promise<ProcessDetails> {
   validatePid(pid);
+  if (process.platform === 'linux') {
+    operation.throwIfAborted();
+    return getLinuxProcessDetails(pid);
+  }
   const raw = await runPowerShell(processQueryScript('', pid), operation);
   const parsed = parseRows(raw)[0];
   if (!parsed) throw new ProcessToolError('PROCESS_NOT_FOUND');
@@ -137,12 +203,16 @@ export async function getProcessDetails(pid: number, operation: OperationContext
 }
 
 export async function launchProcess(executablePath: string, args: string[], cwd: string | undefined, operation: OperationContext) {
-  ensureWindows();
-  if (!path.isAbsolute(executablePath) || executablePath.includes('\0') || path.extname(executablePath).toLowerCase() !== '.exe') throw new ProcessToolError('INVALID_EXECUTABLE_PATH');
+  if (process.platform !== 'linux' && process.platform !== 'win32') throw new ProcessToolError('UNSUPPORTED_PLATFORM');
+  if (!path.isAbsolute(executablePath) || executablePath.includes('\0') || (process.platform === 'win32' && path.extname(executablePath).toLowerCase() !== '.exe')) throw new ProcessToolError('INVALID_EXECUTABLE_PATH');
   if (args.length > 64 || args.some(x => typeof x !== 'string' || x.includes('\0') || x.length > 4096) ||
       args.reduce((n, x) => n + x.length, 0) > 16_384) throw new ProcessToolError('INVALID_ARGUMENTS');
   const executable = await lstat(executablePath).catch(() => null);
   if (!executable?.isFile() || executable.isSymbolicLink()) throw new ProcessToolError('EXECUTABLE_NOT_FOUND');
+  if (process.platform === 'linux') {
+    if ((executable.mode & 0o111) === 0 || (executable.mode & 0o022) !== 0) throw new ProcessToolError('EXECUTABLE_NOT_ALLOWED');
+    await access(executablePath, fsConstants.X_OK).catch(() => { throw new ProcessToolError('EXECUTABLE_NOT_FOUND'); });
+  }
   if (cwd !== undefined) {
     if (!path.isAbsolute(cwd) || cwd.includes('\0')) throw new ProcessToolError('INVALID_WORKING_DIRECTORY');
     const working = await stat(cwd).catch(() => null);
@@ -150,7 +220,7 @@ export async function launchProcess(executablePath: string, args: string[], cwd:
   }
   operation.throwIfAborted();
   operation.markSideEffectStarted();
-  const child: ChildProcess = spawn(executablePath, args, { ...(cwd === undefined ? {} : { cwd }), windowsHide: true, stdio: 'ignore', shell: false, detached: false });
+  const child: ChildProcess = spawn(executablePath, args, { ...(cwd === undefined ? {} : { cwd }), ...(process.platform === 'win32' ? { windowsHide: true } : {}), stdio: 'ignore', shell: false, detached: false });
   const pid = await new Promise<number>((resolve, reject) => {
     child.once('spawn', () => child.pid ? resolve(child.pid) : reject(new ProcessToolError('PROCESS_LAUNCH_FAILED')));
     child.once('error', () => reject(new ProcessToolError('PROCESS_LAUNCH_FAILED')));
@@ -187,15 +257,24 @@ export async function waitForProcess(pid: number, creationTime: string, timeoutM
 }
 
 export async function terminateProcess(pid: number, creationTime: string, force: boolean, operation: OperationContext) {
-  ensureWindows();
+  if (process.platform !== 'linux' && process.platform !== 'win32') throw new ProcessToolError('UNSUPPORTED_PLATFORM');
   validatePid(pid);
   if (!creationTime || creationTime.length > 64) throw new ProcessToolError('INVALID_ARGUMENT');
   if (pid <= 4 || pid === process.pid || pid === process.ppid) throw new ProcessToolError('PROTECTED_PROCESS');
   const details = await getProcessDetails(pid, operation);
   if (details.creationTime !== creationTime) throw new ProcessToolError('PID_REUSED');
-  if (details.name.toLowerCase() === 'tunnel-client.exe') throw new ProcessToolError('PROTECTED_PROCESS');
+  if (['tunnel-client.exe', 'tunnel-client'].includes(details.name.toLowerCase())) throw new ProcessToolError('PROTECTED_PROCESS');
   operation.throwIfAborted();
   operation.markSideEffectStarted();
+  if (process.platform === 'linux') {
+    const latest = await getProcessDetails(pid, operation);
+    if (latest.creationTime !== creationTime) throw new ProcessToolError('PID_REUSED');
+    try { process.kill(pid, force ? 'SIGKILL' : 'SIGTERM'); }
+    catch (error) { operation.markSideEffectCompleted(); throw new ProcessToolError((error as NodeJS.ErrnoException).code === 'ESRCH' ? 'PROCESS_NOT_FOUND' : 'TERMINATION_FAILED'); }
+    operation.markSideEffectCompleted();
+    const finalState = await waitForProcess(pid, creationTime, 3_000, operation);
+    return { pid, terminationRequested: true, force, status: finalState.status };
+  }
   const child = spawn('taskkill.exe', ['/PID', String(pid), ...(force ? ['/F'] : [])], { windowsHide: true, stdio: 'ignore', shell: false });
   const exitCode = await new Promise<number>((resolve, reject) => {
     let settled = false;

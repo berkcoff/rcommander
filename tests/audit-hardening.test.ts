@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FileAuditWriter } from '../src/security/audit.js';
-import { applyAndVerifyAcl, resolveUserDataLocation, verifyAcl } from '../src/storage/windows.js';
+import { applyAndVerifyAcl, resolveUserDataLocation, verifyAcl } from '../src/storage/platform.js';
 
 const roots: string[] = [];
 const execFileAsync = promisify(execFile);
@@ -39,7 +39,7 @@ describe('D5-B audit writer hardening', () => {
     await verifyAcl(root, 'directory', identity.userSid);
     await verifyAcl(file, 'file', identity.userSid);
     const lockFixture = file + '.acl-test.lock';
-    await writeFile(lockFixture, '', 'utf8');
+    await writeFile(lockFixture, '', { encoding: 'utf8', mode: 0o600 });
     await applyAndVerifyAcl(lockFixture, 'file', identity.userSid);
     await verifyAcl(lockFixture, 'file', identity.userSid);
     await rm(lockFixture);
@@ -117,7 +117,7 @@ describe('D5-B audit writer hardening', () => {
     expect(await readFile(target, 'utf8')).toBe('preserve-me');
   }, 15000);
 
-  it('blocks the writer after an operating-system append failure', async () => {
+  it.skipIf(process.platform === 'linux')('blocks the writer after an operating-system append failure', async () => {
     const root = await fixture();
     const file = path.join(root, 'readonly.jsonl');
     const writer = new FileAuditWriter(file);
@@ -134,7 +134,7 @@ describe('D5-B audit writer hardening', () => {
     const root = await fixture();
     const file = path.join(root, 'partial.jsonl');
     const partial = '{"schemaVersion":2';
-    await writeFile(file, partial, 'utf8');
+    await writeFile(file, partial, { encoding: 'utf8', mode: 0o600 });
     const identity = await resolveUserDataLocation();
     await applyAndVerifyAcl(file, 'file', identity.userSid);
     const writer = new FileAuditWriter(file);

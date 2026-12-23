@@ -47,7 +47,7 @@ describe('loopback Streamable HTTP host', () => {
     });
   }
 
-  it('serves the local filesystem and PowerShell tool surface over the official Streamable HTTP client', async () => {
+  it.skipIf(process.platform !== 'win32')('serves the local filesystem and PowerShell tool surface over the official Streamable HTTP client', async () => {
     const endpoint = await startHost();
     const client = new Client({
       name: 'rcommander-http-test-client',

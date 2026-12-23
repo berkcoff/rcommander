@@ -44,8 +44,8 @@ function configFor(root: string): RCommanderConfig {
       ],
       pathRules: [{ id: 'project', root, operations: ['read', 'write'] }],
       commandProfiles: [{
-        id: 'build', executable: 'C:\\Program Files\\nodejs\\node.exe',
-        workingDirectory: 'C:\\work\\project', shell: false,
+        id: 'build', executable: process.platform === 'win32' ? 'C:\\Program Files\\nodejs\\node.exe' : '/usr/bin/node',
+        workingDirectory: root, shell: false,
         arguments: { target: { kind: 'string', required: true, allowedValues: ['test', 'build'], maxLength: 16 } },
         timeoutMs: 30000, maxOutputBytes: 65536
       }],
@@ -202,11 +202,11 @@ describe('central security engine', () => {
       operationId: 'build-1',
       commandProfileId: 'build',
       commandArguments: { target: 'test' },
-      workingDirectory: 'C:\\work\\project'
+      workingDirectory: root
     });
 
     expect(result.decision).toMatchObject({ decision: 'require_approval' });
-    expect(result.command).toMatchObject({ shell: false, executable: 'C:\\Program Files\\nodejs\\node.exe', args: ['test'] });
+    expect(result.command).toMatchObject({ shell: false, executable: process.platform === 'win32' ? 'C:\\Program Files\\nodejs\\node.exe' : '/usr/bin/node', args: ['test'] });
   });
 });
 

@@ -4,7 +4,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getBootstrapStatus, RCOMMANDER_VERSION } from './health.js';
 import type { DiagnosticCheck, DiagnosticReport, ReadinessState } from './cli-contracts.js';
-import { inspectUserStorage, isRuntimeCredentialPresent } from './storage/index.js';
+import { inspectUserStorage, isRuntimeCredentialPresent, resolveUserDataLocation } from './storage/index.js';
+import { getSecretProvider } from './secrets/index.js';
 
 interface PackageMetadata { name?: unknown; version?: unknown; private?: unknown; bin?: unknown; engines?: unknown; }
 interface TunnelPointer { schemaVersion?: unknown; version?: unknown; platform?: unknown; executable?: unknown; }
@@ -30,6 +31,20 @@ async function readJson(filePath: string): Promise<unknown> {
   const contents = (await readFile(filePath, 'utf8')).replace(/^\uFEFF/, '');
   return JSON.parse(contents) as unknown;
 }
+async function isSupportedLinuxTarget(architecture: string): Promise<boolean> {
+  if (architecture !== 'x64') return false;
+  try {
+    const release = await readFile('/etc/os-release', 'utf8');
+    const id = /^ID=(?:"([^"]+)"|([^\n]+))$/m.exec(release);
+    const version = /^VERSION_ID=(?:"([^"]+)"|([^\n]+))$/m.exec(release);
+    const distro = (id?.[1] ?? id?.[2] ?? '').trim();
+    const versionId = (version?.[1] ?? version?.[2] ?? '').trim();
+    return distro === 'ubuntu' && versionId === '26.04';
+  } catch {
+    return false;
+  }
+}
+
 async function readPackageMetadata(): Promise<PackageMetadata | undefined> {
   try {
     const packagePath = fileURLToPath(new URL('../package.json', import.meta.url));
@@ -45,12 +60,14 @@ async function inspectManagedTunnelClient(root: string): Promise<LocalInspection
   if (!(await isRegularFile(pointerPath))) return { state: 'NOT_CONFIGURED', evidence: 'components/tunnel-client/current.json is absent.' };
   try {
     const pointer = await readJson(pointerPath) as TunnelPointer;
+    const platformTag = process.platform === 'win32' ? 'windows-amd64' : process.platform === 'linux' ? 'linux-amd64' : 'unsupported';
+    const executableName = process.platform === 'win32' ? 'tunnel-client.exe' : 'tunnel-client';
     if (pointer.schemaVersion !== 1 || typeof pointer.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(pointer.version) ||
-      pointer.platform !== 'windows-amd64' || pointer.executable !== pointer.version + '/windows-amd64/tunnel-client.exe') {
+      pointer.platform !== platformTag || pointer.executable !== pointer.version + '/' + platformTag + '/' + executableName) {
       return { state: 'BLOCKED', evidence: 'Tunnel Client current pointer failed strict schema or path validation.' };
     }
-    const installDirectory = path.join(componentRoot, pointer.version, 'windows-amd64');
-    const executablePath = path.join(installDirectory, 'tunnel-client.exe');
+    const installDirectory = path.join(componentRoot, pointer.version, platformTag);
+    const executablePath = path.join(installDirectory, executableName);
     const manifestPath = path.join(installDirectory, 'zone-mcp-install-manifest.json');
     if (!(await isRegularFile(executablePath)) || !(await isRegularFile(manifestPath))) {
       return { state: 'BLOCKED', evidence: 'Current Tunnel Client executable or install manifest is missing or unsafe.' };
@@ -63,7 +80,7 @@ async function inspectManagedTunnelClient(root: string): Promise<LocalInspection
       typeof manifest.cloudflaredSha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(manifest.cloudflaredSha256)) {
       return { state: 'BLOCKED', evidence: 'Tunnel Client install manifest failed strict provenance or binary-hash metadata checks.' };
     }
-    const cloudflaredPath = path.join(installDirectory, 'cloudflared.exe');
+    const cloudflaredPath = path.join(installDirectory, process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
     if (!(await isRegularFile(cloudflaredPath))) return { state: 'BLOCKED', evidence: 'Managed cloudflared.exe is missing or unsafe.' };
     const binaryHash = createHash('sha256').update(await readFile(executablePath)).digest('hex');
     const cloudflaredHash = createHash('sha256').update(await readFile(cloudflaredPath)).digest('hex');
@@ -77,7 +94,9 @@ async function inspectManagedTunnelClient(root: string): Promise<LocalInspection
 }
 
 async function inspectManagedTunnelProfile(root: string): Promise<LocalInspection> {
-  const profilePath = path.join(root, 'config', 'tunnel-client', 'zone-mcp-local.yaml');
+  const profilePath = process.platform === 'linux'
+    ? path.join(root, 'tunnel-client', 'zone-mcp-local.yaml')
+    : path.join(root, 'config', 'tunnel-client', 'zone-mcp-local.yaml');
   if (!(await isRegularFile(profilePath))) return { state: 'NOT_CONFIGURED', evidence: 'config/tunnel-client/zone-mcp-local.yaml is absent.' };
   try {
     const contents = (await readFile(profilePath, 'utf8')).replace(/^\uFEFF/, '');
@@ -87,7 +106,7 @@ async function inspectManagedTunnelProfile(root: string): Promise<LocalInspectio
     const stdioCommand = commandLines.length === 1 && /^\s*command\s*:\s*"node [^"]*dist\/index\.js"\s*$/.test(commandLines[0]!);
     if (!safeCredentialReference) return { state: 'BLOCKED', evidence: 'Tunnel profile must reference CONTROL_PLANE_API_KEY; literal or ambiguous credentials are rejected.' };
     if (!stdioCommand) return { state: 'BLOCKED', evidence: 'Tunnel profile must launch the packaged RCommander stdio entrypoint.' };
-    return { state: 'READY', evidence: 'Managed stdio profile is present and references the protected Credential Manager secret through CONTROL_PLANE_API_KEY.' };
+    return { state: 'READY', evidence: 'Managed stdio profile is present and references the protected platform secret through CONTROL_PLANE_API_KEY.' };
   } catch {
     return { state: 'BLOCKED', evidence: 'Managed Tunnel Client profile could not be read safely.' };
   }
@@ -104,9 +123,12 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
   const npmVersion = npmVersionFromUserAgent(environment.npm_config_user_agent);
   const checks: DiagnosticCheck[] = [];
 
+  const supportedLinux = platform === 'linux' ? await isSupportedLinuxTarget(architecture) : false;
   checks.push(platform === 'win32'
-    ? check('runtime.os', 'READY', 'Windows runtime detected.', 'platform=' + platform + '; architecture=' + architecture)
-    : check('runtime.os', 'BLOCKED', 'RCommander currently targets Windows.', 'platform=' + platform + '; architecture=' + architecture, 'Run the Windows build on a supported Windows installation.'));
+    ? check('runtime.os', 'READY', 'Supported Windows runtime detected.', 'platform=' + platform + '; architecture=' + architecture)
+    : supportedLinux
+      ? check('runtime.os', 'READY', 'Supported Ubuntu 26.04 LTS x86_64 runtime detected.', 'platform=linux; distribution=Ubuntu 26.04; architecture=' + architecture)
+      : check('runtime.os', 'BLOCKED', 'The current operating system is outside the verified support baseline.', 'platform=' + platform + '; architecture=' + architecture, 'Use Windows 10 22H2 or newer, or Ubuntu 26.04 LTS x86_64.'));
   checks.push(Number.isInteger(parsedNodeMajor) && parsedNodeMajor >= 20
     ? check('runtime.node', 'READY', 'Node.js meets the declared engine floor.', 'node=' + nodeVersion + '; required>=20')
     : check('runtime.node', 'BLOCKED', 'Node.js does not meet the declared engine floor.', 'node=' + nodeVersion + '; required>=20', 'Install a supported Node.js 20 or newer release.'));
@@ -135,8 +157,8 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
     storage.state === 'READY' ? 'Windows Known Folder, local path components and exact user/SYSTEM/Administrators ACL were verified.' : storage.detail,
     storage.state === 'NOT_CONFIGURED' ? 'Run "rcommander storage init" to create the protected data root and initial setup journal.' : undefined));
   checks.push(check('storage.setup_journal', storageState,
-    storage.state === 'READY' ? 'Version 1 setup journal and managed directory ACLs are valid.' : storage.state === 'NOT_CONFIGURED' ? 'No initialized setup journal is available.' : 'Setup journal or managed directory state is blocked by storage verification.',
-    storage.state === 'READY' ? 'Strict schema, bounded size, managed directory tree and protected ACLs were verified.' : storage.detail,
+    storage.state === 'READY' ? 'Version 1 setup journal and managed directory protections are valid.' : storage.state === 'NOT_CONFIGURED' ? 'No initialized setup journal is available.' : 'Setup journal or managed directory state is blocked by storage verification.',
+    storage.state === 'READY' ? 'Strict schema, bounded size, managed directory tree, ownership and private permissions were verified.' : storage.detail,
     storage.state === 'NOT_CONFIGURED' ? 'Run "rcommander storage init"; malformed or unknown entries are never overwritten.' : undefined));
 
   const stdioEntry = fileURLToPath(new URL(import.meta.url.endsWith('.ts') ? './index.ts' : './index.js', import.meta.url));
@@ -144,40 +166,54 @@ export async function collectDiagnostics(environment: NodeJS.ProcessEnv = proces
     ? check('host.process', 'READY', 'Production MCP stdio entrypoint is packaged; Tunnel Client owns the child process lifecycle.', 'entry=' + path.basename(stdioEntry) + '; transport=stdio')
     : check('host.process', 'BLOCKED', 'Production MCP stdio entrypoint is missing or unsafe.', 'Expected the packaged RCommander stdio entrypoint beside diagnostics.', 'Rebuild and reinstall the RCommander npm package.'));
 
-  checks.push(check('security.trust_model', 'READY', 'Owner-approved local trust model uses the launching Windows account and OS ACL/UAC boundaries.', 'No separate local consent broker, Security Engine authorization layer or OAuth Resource Server gate is required for the approved stdio tunnel path.'));
+  checks.push(check('security.trust_model', 'READY', 'Local trust model uses the launching OS account and native filesystem/process permission boundaries.', 'No separate local consent broker, Security Engine authorization layer or OAuth Resource Server gate is required for the approved stdio tunnel path.'));
   const capabilities = getBootstrapStatus().capabilities;
-  const localAccessAvailable = capabilities.filesystem && capabilities.commands && capabilities.processes && capabilities.git;
+  const localAccessAvailable = capabilities.filesystem && capabilities.processes && capabilities.git && (platform === 'linux' || capabilities.commands);
   checks.push(localAccessAvailable
-    ? check('security.capabilities', 'READY', 'Local filesystem, PowerShell command, process and Git capabilities are registered under the Host process account.', 'Windows account permissions remain the effective privilege boundary; capability categories are controlled in ChatGPT plugin settings.')
+    ? check('security.capabilities', 'READY', 'Local filesystem, process and Git capabilities are registered under the Host process account.', 'The launching OS account and native filesystem/process permissions remain the effective privilege boundary; platform-specific command and desktop tools are reported separately.')
     : check('security.capabilities', 'BLOCKED', 'Expected local-PC capabilities are not registered.', 'The current MCP bootstrap capability invariant failed.'));
 
   const root = typeof storage.root === 'string' ? storage.root : undefined;
+  let configRoot = root;
+  if (root !== undefined && process.platform === 'linux') {
+    try { const location = await resolveUserDataLocation(); configRoot = location.xdgPaths?.config ?? root; }
+    catch { configRoot = root; }
+  }
   const tunnelInstall = root === undefined ? { state: 'NOT_CONFIGURED', evidence: 'Protected RCommander data root is unavailable.' } as const : await inspectManagedTunnelClient(root);
   checks.push(check('tunnel.binary', tunnelInstall.state,
     tunnelInstall.state === 'READY' ? 'Verified Tunnel Client is installed in the managed RCommander components directory.' : tunnelInstall.state === 'NOT_CONFIGURED' ? 'No managed Tunnel Client installation is selected.' : 'Managed Tunnel Client installation failed verification.',
     tunnelInstall.evidence,
     tunnelInstall.state === 'NOT_CONFIGURED' ? 'Run "rcommander tunnel install" to download and verify the official release.' : undefined));
 
-  const tunnelProfile = root === undefined ? { state: 'NOT_CONFIGURED', evidence: 'Protected RCommander data root is unavailable.' } as const : await inspectManagedTunnelProfile(root);
+  const tunnelProfile = configRoot === undefined ? { state: 'NOT_CONFIGURED', evidence: 'Protected RCommander config root is unavailable.' } as const : await inspectManagedTunnelProfile(configRoot);
   checks.push(check('tunnel.profile', tunnelProfile.state,
     tunnelProfile.state === 'READY' ? 'Managed Tunnel Client stdio profile is valid.' : tunnelProfile.state === 'NOT_CONFIGURED' ? 'No managed Tunnel Client profile is configured.' : 'Managed Tunnel Client profile failed safety validation.',
     tunnelProfile.evidence,
-    tunnelProfile.state === 'NOT_CONFIGURED' ? 'Configure config/tunnel-client/zone-mcp-local.yaml using the protected Credential Manager reference.' : undefined));
+    tunnelProfile.state === 'NOT_CONFIGURED' ? 'Configure the platform-specific managed tunnel profile using the protected platform secret reference.' : undefined));
 
   let credentialState: ReadinessState = 'NOT_CONFIGURED';
   let credentialEvidence = 'The exact RCommander runtime credential target has not been checked because no valid managed profile is present.';
   if (tunnelProfile.state === 'READY') {
     try {
-      const present = await isRuntimeCredentialPresent();
-      credentialState = present ? 'READY' : 'NOT_CONFIGURED';
-      credentialEvidence = present ? 'The exact generic Credential Manager target exists; secret bytes were not read or exposed.' : 'The exact RCommander runtime credential target is absent from Windows Credential Manager.';
+      const provider = getSecretProvider();
+      const store = await provider.inspect('runtime');
+      if (store.state !== 'available') {
+        credentialState = 'NOT_VERIFIED';
+        credentialEvidence = store.state === 'locked'
+          ? 'The platform secret store is locked; runtime secret access is fail-closed.'
+          : 'The platform secret store is unavailable or not verifiable (' + (store.reasonCode ?? store.state) + ').';
+      } else {
+        const present = await isRuntimeCredentialPresent();
+        credentialState = present ? 'READY' : 'NOT_CONFIGURED';
+        credentialEvidence = present ? 'The exact RCommander runtime secret exists in the platform secret store; secret bytes were not exposed.' : 'The exact RCommander runtime secret is absent from the platform secret store.';
+      }
     } catch {
       credentialState = 'NOT_VERIFIED';
-      credentialEvidence = 'Windows Credential Manager could not verify the exact runtime credential target.';
+      credentialEvidence = 'The platform secret provider could not verify the exact runtime credential target.';
     }
   }
   checks.push(check('tunnel.credential', credentialState,
-    credentialState === 'READY' ? 'RCommander runtime credential is present in Windows Credential Manager.' : credentialState === 'NOT_CONFIGURED' ? 'RCommander runtime credential is not configured.' : 'RCommander runtime credential presence could not be verified.',
+    credentialState === 'READY' ? 'RCommander runtime secret is present in the platform secret store.' : credentialState === 'NOT_CONFIGURED' ? 'RCommander runtime credential is not configured.' : 'RCommander runtime credential presence could not be verified.',
     credentialEvidence,
     credentialState === 'NOT_CONFIGURED' ? 'Create or restore the exact RCommander runtime credential through the approved setup flow.' : undefined));
 

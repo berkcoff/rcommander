@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadSetupJournalAt, initializeUserStorageAt } from '../src/storage/journal.js';
 import { CONFIG_FILE_NAME, createProtectedJsonAt, readProtectedJsonAt } from '../src/storage/secure-json.js';
-import { resolveUserDataLocation } from '../src/storage/windows.js';
+import { resolveUserDataLocation } from '../src/storage/platform.js';
 import type { UserDataLocation } from '../src/storage/contracts.js';
 import { getBootstrapStatus } from '../src/health.js';
 import { inspectSetupConfigAt } from '../src/setup/inspect.js';

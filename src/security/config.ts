@@ -2,12 +2,16 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as z from 'zod/v4';
 
-const absoluteWindowsPath = z.string().min(3).refine((value) => {
-  if (!path.win32.isAbsolute(value) || /^\\\\/.test(value) || value.indexOf(':', 2) !== -1) return false;
-  const segments = value.split(/[\\/]+/);
-  const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
-  return !segments.some((segment) => segment === '..' || reserved.test(segment) || /[. ]$/.test(segment));
-}, 'Expected a safe local absolute Windows path');
+const absolutePlatformPath = z.string().min(1).refine((value) => {
+  if (process.platform === 'win32') {
+    if (!path.win32.isAbsolute(value) || /^\\/.test(value) || value.indexOf(':', 2) !== -1) return false;
+    const segments = value.split(/[\\/]+/);
+    const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+    return !segments.some((segment) => segment === '..' || reserved.test(segment) || /[. ]$/.test(segment));
+  }
+  return path.posix.isAbsolute(value) && !value.startsWith('//') && !value.includes('\0') &&
+    !value.split('/').some((segment) => segment === '..');
+}, 'Expected a safe local absolute path for the current platform');
 
 const relativeAuditDirectory = z.string().min(1).max(1024).refine((value) => {
   if (path.win32.isAbsolute(value) || path.posix.isAbsolute(value) || value.includes(':') || value.includes('\0')) return false;
@@ -56,14 +60,14 @@ const CapabilityProfileSchema = z.object({
 
 const PathRuleSchema = z.object({
   id: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._-]+$/),
-  root: absoluteWindowsPath,
+  root: absolutePlatformPath,
   operations: z.array(PathOperationSchema).min(1).max(7)
 }).strict();
 
 const CommandProfileSchema = z.object({
   id: z.string().min(1).max(64).regex(/^[a-zA-Z0-9._-]+$/),
-  executable: absoluteWindowsPath,
-  workingDirectory: absoluteWindowsPath,
+  executable: absolutePlatformPath,
+  workingDirectory: absolutePlatformPath,
   shell: z.literal(false),
   arguments: z.record(z.string().min(1).max(64), ArgumentSpecSchema),
   timeoutMs: z.number().int().min(100).max(300000),

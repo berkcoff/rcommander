@@ -5,6 +5,7 @@ export type CommandValidation =
   | { valid: true; executable: string; workingDirectory: string; args: string[]; shell: false; timeoutMs: number; maxOutputBytes: number }
   | { valid: false; code: 'PROFILE_INVALID' | 'WORKING_DIRECTORY_OUTSIDE_PROFILE' | 'UNKNOWN_ARGUMENT' | 'MISSING_ARGUMENT' | 'INVALID_ARGUMENT' | 'SHELL_METACHARACTER' };
 
+const platformPath = process.platform === 'win32' ? path.win32 : path.posix;
 const shellMetacharacters = /[&|<>^%!?$"'(){};\r\n]/;
 
 function isSafeLocalAbsolutePath(value: string): boolean {
@@ -69,8 +70,8 @@ export function validateCommandInvocation(
 
   return {
     valid: true,
-    executable: path.win32.normalize(profile.executable),
-    workingDirectory: path.win32.normalize(requestedWorkingDirectory),
+    executable: platformPath.normalize(profile.executable),
+    workingDirectory: platformPath.normalize(requestedWorkingDirectory),
     args,
     shell: false,
     timeoutMs: profile.timeoutMs,

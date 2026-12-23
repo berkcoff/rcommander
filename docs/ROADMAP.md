@@ -979,3 +979,22 @@ Binding owner decision: docs/architecture/OWNER_DECISION_RCOMMANDER_BRAND_2026-1
 - Full Ubuntu suite: 24 files passed, 10 failed, 6 skipped; 161 tests passed, 35 failed, 49 skipped. The 35 failures match the previously observed Windows-bound failure baseline; key blockers include Windows-only protected storage, Windows path expectations, `git.exe`, PowerShell tool assumptions, and Windows executable validation. The new platform/XDG tests pass. No Windows runtime test was possible from this Ubuntu host.
 - This slice only establishes runtime identity and path calculation. It does NOT yet provide Linux ProtectedStorage, SecretProvider, MCP stdio execution, Host/Tunnel lifecycle, installer or full Ubuntu product operation.
 - Next: implement and test the Linux storage adapter (owner/mode/no-follow/atomic-write), then SecretProvider adapters (Windows Credential Manager parity and Linux Secret Service), before refactoring current storage/MCP Manager consumers.
+
+
+## 2026-12-23 — Linux ProtectedStorage and Secret Provider implementation slice
+
+Implementation progress is recorded in [RCOMMANDER_LINUX_STORAGE_AND_SECRET_PROVIDER_IMPLEMENTATION_2026-12-23.md](architecture/RCOMMANDER_LINUX_STORAGE_AND_SECRET_PROVIDER_IMPLEMENTATION_2026-12-23.md).
+
+- Linux XDG ProtectedStorage adapter and platform dispatch added; journal, protected JSON, managed files and uninstall now have Linux paths.
+- Shared Secret Provider contract added; Windows Credential Manager read path retained behind its adapter; Linux Secret Service adapter uses secret-tool with exact attributes and fail-closed D-Bus/locked-store handling.
+- MCP Manager stdio executable resolution, child environment and process lifecycle now have Linux implementations.
+- Focused tests and typecheck passed as recorded in the implementation report.
+- Acceptance remains OPEN: libsecret-tools is absent from the current Ubuntu image, so real secret-tool store/lookup/clear has not been exercised; KWallet runtime has not been exercised; Tunnel Client startup/secret injection and the full Linux/Windows regression matrix remain outstanding.
+
+
+## 2026-12-23 — Linux adapter regression update
+
+- Full Ubuntu suite now passes: 200 passed, 62 platform/acceptance skips, 0 failures (36 files passed, 7 skipped).
+- Full Linux smoke acceptance passes, including MCP Manager stdio child lifecycle and clean Host shutdown.
+- Platform capability reporting now marks Windows-only command/resource/desktop adapters unavailable on Linux; Linux package discovery and npm operations use native executables.
+- Live Secret Service CRUD and Tunnel Client installation/start remain OPEN pending system package and GitHub CLI prerequisite setup; see the implementation report for exact blockers.

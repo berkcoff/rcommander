@@ -8,13 +8,11 @@ export class DevelopmentToolError extends Error {
 }
 
 const MAX_OUTPUT = 512 * 1024;
+const GIT_EXECUTABLE = process.platform === 'win32' ? 'git.exe' : 'git';
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 type Capture = { stdout: string; stderr: string; exitCode: number; truncated: boolean };
 
-function ensureWindows(): void {
-  if (process.platform !== 'win32') throw new DevelopmentToolError('WINDOWS_ONLY');
-}
 
 function validateAbsoluteDirectory(value: string): void {
   if (!path.isAbsolute(value) || value.includes('\0') || value.length > 32767) {
@@ -40,12 +38,11 @@ function validateBranchName(value: string): void {
 
 async function capture(executable: string, args: string[], cwd: string | undefined,
   operation: OperationContext, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<Capture> {
-  ensureWindows();
   operation.throwIfAborted();
   return await new Promise<Capture>((resolve, reject) => {
     const child = spawn(executable, args, {
       ...(cwd === undefined ? {} : { cwd }),
-      windowsHide: true,
+      ...(process.platform === 'win32' ? { windowsHide: true } : {}),
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: process.env
@@ -91,17 +88,17 @@ async function repoRoot(repositoryPath: string, operation: OperationContext): Pr
   } catch {
     throw new DevelopmentToolError('REPOSITORY_NOT_FOUND');
   }
-  const result = await capture('git.exe', ['rev-parse', '--show-toplevel'], resolved, operation);
+  const result = await capture(GIT_EXECUTABLE, ['rev-parse', '--show-toplevel'], resolved, operation);
   if (result.exitCode !== 0) throw new DevelopmentToolError('NOT_A_GIT_REPOSITORY');
   const root = await realpath(result.stdout.trim());
-  if (path.resolve(root).toLowerCase() !== path.resolve(resolved).toLowerCase()) {
+  if ((process.platform === 'win32' ? path.resolve(root).toLowerCase() : path.resolve(root)) !== (process.platform === 'win32' ? path.resolve(resolved).toLowerCase() : path.resolve(resolved))) {
     throw new DevelopmentToolError('REPOSITORY_PATH_MUST_BE_ROOT');
   }
   return root;
 }
 
 async function git(root: string, args: string[], operation: OperationContext, timeoutMs?: number): Promise<Capture> {
-  const result = await capture('git.exe', ['--no-pager', '-c', 'core.quotepath=false', '--literal-pathspecs', ...args], root, operation, timeoutMs);
+  const result = await capture(GIT_EXECUTABLE, ['--no-pager', '-c', 'core.quotepath=false', '--literal-pathspecs', ...args], root, operation, timeoutMs);
   if (result.truncated) throw new DevelopmentToolError('DEVELOPMENT_OUTPUT_LIMIT');
   if (result.exitCode !== 0) throw new DevelopmentToolError('GIT_COMMAND_FAILED');
   return result;
@@ -212,7 +209,7 @@ export async function unstageGitPaths(repositoryPath: string, paths: string[], o
 export async function createGitCommit(repositoryPath: string, message: string, operation: OperationContext) {
   const root = await repoRoot(repositoryPath, operation);
   if (!message.trim() || message.length > 10_000 || message.includes('\0')) throw new DevelopmentToolError('INVALID_COMMIT_MESSAGE');
-  const staged = await capture('git.exe', ['diff', '--cached', '--quiet'], root, operation);
+  const staged = await capture(GIT_EXECUTABLE, ['diff', '--cached', '--quiet'], root, operation);
   if (staged.exitCode === 0) throw new DevelopmentToolError('NOTHING_STAGED');
   if (staged.exitCode !== 1) throw new DevelopmentToolError('GIT_COMMAND_FAILED');
   operation.markSideEffectStarted();
@@ -223,24 +220,50 @@ export async function createGitCommit(repositoryPath: string, message: string, o
 }
 
 async function executablePath(name: string, operation: OperationContext): Promise<string | null> {
-  const result = await capture('where.exe', [name], undefined, operation, 10_000);
+  const result = process.platform === 'win32'
+    ? await capture('where.exe', [name], undefined, operation, 10_000)
+    : await capture('which', [name], undefined, operation, 10_000);
   return result.exitCode === 0 ? result.stdout.split(/\r?\n/).find(Boolean) ?? null : null;
 }
 
 export async function getDevelopmentEnvironment(operation: OperationContext) {
-  const tools = ['node.exe', 'npm.cmd', 'git.exe', 'powershell.exe'];
-  const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+  if (process.platform === 'win32') {
+    const tools = ['node.exe', 'npm.cmd', 'git.exe', 'powershell.exe'];
+    const npmCli = path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js');
+    const paths: Record<string, string | null> = {};
+    for (const tool of tools) paths[tool] = await executablePath(tool, operation);
+    const versions: Record<string, string | null> = {};
+    for (const [tool, executable, args] of [
+      ['node', 'node.exe', ['--version']],
+      ['npm', process.execPath, [npmCli, '--version']],
+      ['git', 'git.exe', ['--version']],
+      ['powershell', 'powershell.exe', ['-NoLogo', '-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()']]
+    ] as const) {
+      try {
+        const result = await capture(executable, [...args], undefined, operation, 15_000);
+        versions[tool] = result.exitCode === 0 ? result.stdout.trim() : null;
+      } catch { versions[tool] = null; }
+    }
+    return { paths, versions };
+  }
+
+  const tools = ['node', 'npm', 'git', 'pwsh'];
   const paths: Record<string, string | null> = {};
-  for (const tool of tools) paths[tool] = await executablePath(tool, operation);
+  for (const tool of tools) {
+    try { paths[tool] = await executablePath(tool, operation); }
+    catch { paths[tool] = null; }
+  }
   const versions: Record<string, string | null> = {};
   for (const [tool, executable, args] of [
-    ['node', 'node.exe', ['--version']],
-    ['npm', process.execPath, [npmCli, '--version']],
-    ['git', 'git.exe', ['--version']],
-    ['powershell', 'powershell.exe', ['-NoLogo', '-NoProfile', '-Command', '$PSVersionTable.PSVersion.ToString()']]
+    ['node', process.execPath, ['--version']],
+    ['npm', 'npm', ['--version']],
+    ['git', GIT_EXECUTABLE, ['--version']],
+    ['powershell', 'pwsh', ['--version']]
   ] as const) {
-    const result = await capture(executable, [...args], undefined, operation, 15_000);
-    versions[tool] = result.exitCode === 0 ? result.stdout.trim() : null;
+    try {
+      const result = await capture(executable, [...args], undefined, operation, 15_000);
+      versions[tool] = result.exitCode === 0 ? result.stdout.trim() : null;
+    } catch { versions[tool] = null; }
   }
   return { paths, versions };
 }

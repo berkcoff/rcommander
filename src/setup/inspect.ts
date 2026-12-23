@@ -1,4 +1,4 @@
-import { resolveUserDataLocation } from '../storage/windows.js';
+import { resolveUserDataLocation } from '../storage/platform.js';
 import { CONFIG_FILE_NAME, readProtectedJsonAt } from '../storage/secure-json.js';
 import { parseRCommanderConfig } from '../security/config.js';
 import type { UserDataLocation } from '../storage/contracts.js';

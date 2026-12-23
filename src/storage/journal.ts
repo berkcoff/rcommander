@@ -1,3 +1,4 @@
+import { constants as fsConstants } from 'node:fs';
 import { open, lstat, mkdir, readdir, readFile, rename, rm, type FileHandle } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -12,7 +13,7 @@ import {
   type StorageStatus,
   type UserDataLocation
 } from './contracts.js';
-import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, copyManagedDirectoryTreeWithRobocopy, resolveUserDataLocation, verifyAcl, verifyAcls } from './windows.js';
+import { applyAndVerifyAcl, applyAndVerifyAcls, assertNoReparsePoints, copyManagedDirectoryTreeWithRobocopy, ensurePlatformStorageParents, resolveUserDataLocation, verifyAcl, verifyAcls } from './platform.js';
 
 const JOURNAL_NAME = 'setup-journal.json';
 const AUDIT_FILE_NAME = 'security-audit.jsonl';
@@ -42,10 +43,11 @@ async function getLocation(): Promise<UserDataLocation> {
 }
 
 async function ensureRoot(location: UserDataLocation): Promise<void> {
+  await ensurePlatformStorageParents(location);
   await assertNoReparsePoints(location.root);
   let created = false;
   try {
-    await mkdir(location.root);
+    await mkdir(location.root, { mode: 0o700 });
     created = true;
   } catch (error) {
     if (!isMissing(error) && (error as NodeJS.ErrnoException).code !== 'EEXIST') {
@@ -97,7 +99,7 @@ async function ensureManagedDirectories(location: UserDataLocation): Promise<voi
   const targets: { path: string; kind: 'directory' }[] = [{ path: location.root, kind: 'directory' }];
   for (const name of MANAGED_STORAGE_DIRECTORIES) {
     const directory = path.join(location.root, name);
-    try { await mkdir(directory); }
+    try { await mkdir(directory, { mode: 0o700 }); }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw new StorageError('STORAGE_DIRECTORY_CREATE_FAILED', 'A managed RCommander directory could not be created.');
     }
@@ -127,11 +129,12 @@ async function assertStorageEntries(location: UserDataLocation, aclAlreadyVerifi
 }
 async function readBoundedJournal(filePath: string): Promise<{ state: 'OK'; contents: string } | { state: 'TOO_LARGE' } | { state: 'UNREADABLE' }> {
   let handle;
-  try { handle = await open(filePath, 'r'); }
+  try { handle = await open(filePath, process.platform === 'linux' ? fsConstants.O_RDONLY | fsConstants.O_NOFOLLOW : 'r'); }
   catch { return { state: 'UNREADABLE' }; }
   try {
     const before = await handle.stat();
     if (!before.isFile()) return { state: 'UNREADABLE' };
+    if (process.platform === 'linux' && (before.uid !== process.geteuid?.() || (before.mode & 0o777) !== 0o600)) return { state: 'UNREADABLE' };
     if (before.size > JOURNAL_MAX_BYTES) return { state: 'TOO_LARGE' };
     const buffer = Buffer.alloc(JOURNAL_MAX_BYTES + 1);
     let total = 0;
@@ -150,7 +153,7 @@ async function readBoundedJournal(filePath: string): Promise<{ state: 'OK'; cont
   }
 }
 async function loadJournalAt(location: UserDataLocation, aclAlreadyVerified = false): Promise<JournalLoadResult> {
-  const filePath = path.win32.join(location.root, JOURNAL_NAME);
+  const filePath = path.join(location.root, JOURNAL_NAME);
   let info;
   try { info = await lstat(filePath); }
   catch (error) {
@@ -176,9 +179,9 @@ async function loadJournalAt(location: UserDataLocation, aclAlreadyVerified = fa
 }
 
 async function writeAtomic(location: UserDataLocation, journal: SetupJournal): Promise<void> {
-  const journalPath = path.win32.join(location.root, JOURNAL_NAME);
-  const lockPath = path.win32.join(location.root, LOCK_NAME);
-  const tempPath = path.win32.join(location.root, TEMP_PREFIX + randomUUID() + '.tmp');
+  const journalPath = path.join(location.root, JOURNAL_NAME);
+  const lockPath = path.join(location.root, LOCK_NAME);
+  const tempPath = path.join(location.root, TEMP_PREFIX + randomUUID() + '.tmp');
   let lockCreated = false;
   try {
     let lockHandle: FileHandle;
@@ -206,6 +209,10 @@ async function writeAtomic(location: UserDataLocation, journal: SetupJournal): P
     await assertNoReparsePoints(journalPath);
     await rename(tempPath, journalPath);
     await verifyAcl(journalPath, 'file', location.userSid);
+    if (process.platform === 'linux') {
+      const directoryHandle = await open(location.root, fsConstants.O_RDONLY | fsConstants.O_DIRECTORY);
+      try { await directoryHandle.sync(); } finally { await directoryHandle.close(); }
+    }
   } catch (error) {
     if (error instanceof StorageError) throw error;
     throw new StorageError('STORAGE_ATOMIC_WRITE_FAILED', 'The setup journal could not be replaced atomically. The previous journal, if present, was not intentionally removed.');
@@ -241,9 +248,12 @@ export async function inspectUserStorageAt(location: UserDataLocation): Promise<
     try { rootInfo = await lstat(location.root); }
     catch (error) {
       if (isMissing(error)) {
+        if (process.platform !== 'win32') {
+          return { state: 'NOT_CONFIGURED', root: location.root, detail: 'Linux XDG protected storage has not been initialized.' };
+        }
         const legacyRoots = [
-          path.win32.join(location.localAppData, 'RCommander'),
-          path.win32.join(location.localAppData, 'ZoneMCP')
+          path.join(location.localAppData, 'RCommander'),
+          path.join(location.localAppData, 'ZoneMCP')
         ];
         for (const legacyRoot of legacyRoots) {
           try {
@@ -287,10 +297,10 @@ async function collectLegacyTree(root: string): Promise<{
   const aclTargets: { path: string; kind: 'directory' | 'file' }[] = [{ path: root, kind: 'directory' }];
   const visit = async (directory: string): Promise<void> => {
     for (const entry of await readdir(directory)) {
-      const fullPath = path.win32.join(directory, entry);
+      const fullPath = path.join(directory, entry);
       const info = await lstat(fullPath);
       if (info.isSymbolicLink()) throw new StorageError('STORAGE_REPARSE_POINT', 'A reparse point was found in the legacy data tree; the source was preserved.');
-      const relativePath = path.win32.relative(root, fullPath);
+      const relativePath = path.relative(root, fullPath);
       if (info.isDirectory()) {
         manifest.push({ kind: 'directory', relativePath });
         aclTargets.push({ path: fullPath, kind: 'directory' });
@@ -317,7 +327,7 @@ async function collectLegacyTree(root: string): Promise<{
 async function copyLegacyUserDataRoot(legacyRoot: string, location: UserDataLocation): Promise<void> {
   let destinationCreated = false;
   try {
-    await mkdir(location.root);
+    await mkdir(location.root, { mode: 0o700 });
     destinationCreated = true;
     await applyAndVerifyAcl(location.root, 'directory', location.userSid);
     await copyManagedDirectoryTreeWithRobocopy(legacyRoot, location.root);
@@ -345,8 +355,9 @@ async function copyLegacyUserDataRoot(legacyRoot: string, location: UserDataLoca
 }
 
 async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<boolean> {
-  const activeLegacyRoot = path.win32.join(location.localAppData, 'RCommander');
-  const previousLegacyRoot = path.win32.join(location.localAppData, 'ZoneMCP');
+  if (process.platform !== 'win32') return false;
+  const activeLegacyRoot = path.join(location.localAppData, 'RCommander');
+  const previousLegacyRoot = path.join(location.localAppData, 'ZoneMCP');
   let legacyRoot = activeLegacyRoot;
   try { await lstat(legacyRoot); } catch (error) { if (!isMissing(error)) throw error; legacyRoot = previousLegacyRoot; }
   if (path.win32.normalize(legacyRoot).toLowerCase() === path.win32.normalize(location.root).toLowerCase()) return false;
@@ -368,7 +379,7 @@ async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<bo
   if (unknown.length > 0) throw new StorageError('STORAGE_LEGACY_ROOT_UNRECOGNIZED', 'The previous RCommander data root contains unrecognized entries; it was preserved for manual review.');
   for (const fileName of ['tunnel-client.json', 'tunnel-client.pid']) {
     try {
-      await lstat(path.win32.join(legacyRoot, 'state', fileName));
+      await lstat(path.join(legacyRoot, 'state', fileName));
       throw new StorageError('STORAGE_LEGACY_TUNNEL_ACTIVE', 'The previous Tunnel Client has runtime state. Run rcommander stop before migrating user data.');
     } catch (error) {
       if (error instanceof StorageError) throw error;
@@ -378,7 +389,7 @@ async function migrateLegacyUserDataRoot(location: UserDataLocation): Promise<bo
   const directories: { path: string; kind: 'directory' }[] = [];
   for (const entry of entries) {
     if (!KNOWN_DIRECTORIES.has(entry)) continue;
-    const directory = path.win32.join(legacyRoot, entry);
+    const directory = path.join(legacyRoot, entry);
     await verifyManagedDirectoryContents(directory);
     directories.push({ path: directory, kind: 'directory' });
   }

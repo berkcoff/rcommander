@@ -4,7 +4,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import type { UserDataLocation } from '../storage/contracts.js';
-import { assertNoReparsePoints } from '../storage/windows.js';
+import { assertNoReparsePoints } from '../storage/platform.js';
 
 const execFileAsync = promisify(execFile);
 const MODULE_DIRECTORY = path.dirname(fileURLToPath(import.meta.url));

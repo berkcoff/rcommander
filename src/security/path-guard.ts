@@ -12,44 +12,50 @@ export type PathAuthorization =
   | { allowed: true; ruleId: string; canonicalPath: string; canonicalRoot: string }
   | { allowed: false; code: PathDenialCode };
 
+const platformPath = process.platform === 'win32' ? path.win32 : path.posix;
+
 function isWithin(root: string, candidate: string): boolean {
-  const relative = path.win32.relative(root, candidate);
-  return relative === '' || (!relative.startsWith('..\\') && relative !== '..' && !path.win32.isAbsolute(relative));
+  const left = process.platform === 'win32' ? root.toLowerCase() : root;
+  const right = process.platform === 'win32' ? candidate.toLowerCase() : candidate;
+  const relative = platformPath.relative(left, right);
+  return relative === '' || (!relative.startsWith('..' + platformPath.sep) && relative !== '..' && !platformPath.isAbsolute(relative));
 }
 
-function validateWindowsPath(input: string): PathDenialCode | null {
+function validatePlatformPath(input: string): PathDenialCode | null {
   if (!input || input.includes('\0')) return 'INVALID_PATH';
-  if (!path.win32.isAbsolute(input)) return 'PATH_NOT_ABSOLUTE';
-  if (input.startsWith('\\\\?\\') || input.startsWith('\\\\.\\') || input.startsWith('\\??\\')) return 'DEVICE_PATH';
-  if (input.startsWith('\\\\')) return 'UNC_NOT_ALLOWED';
-
-  const segments = input.split(/[\\/]+/);
-  if (segments.some((segment) => segment === '..')) return 'TRAVERSAL';
-
-  const drivePrefix = /^[a-zA-Z]:/.test(input) ? 2 : 0;
-  if (input.indexOf(':', drivePrefix) !== -1) return 'ADS_NOT_ALLOWED';
-
-  const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
-  if (segments.some((segment) => reserved.test(segment) || /[. ]$/.test(segment))) return 'RESERVED_NAME';
-
+  if (process.platform === 'win32') {
+    if (!path.win32.isAbsolute(input)) return 'PATH_NOT_ABSOLUTE';
+    if (input.startsWith('\\\\?\\') || input.startsWith('\\\\.\\') || input.startsWith('\\??\\')) return 'DEVICE_PATH';
+    if (input.startsWith('\\\\')) return 'UNC_NOT_ALLOWED';
+    const segments = input.split(/[\\/]+/);
+    if (segments.some((segment) => segment === '..')) return 'TRAVERSAL';
+    const drivePrefix = /^[a-zA-Z]:/.test(input) ? 2 : 0;
+    if (input.indexOf(':', drivePrefix) !== -1) return 'ADS_NOT_ALLOWED';
+    const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+    if (segments.some((segment) => reserved.test(segment) || /[. ]$/.test(segment))) return 'RESERVED_NAME';
+    return null;
+  }
+  if (!path.posix.isAbsolute(input)) return 'PATH_NOT_ABSOLUTE';
+  if (input.startsWith('//')) return 'UNC_NOT_ALLOWED';
+  if (input.split('/').some((segment) => segment === '..')) return 'TRAVERSAL';
+  if (input.startsWith('/dev/') || input.startsWith('/proc/')) return 'DEVICE_PATH';
   return null;
 }
 
 async function resolveThroughExistingAncestor(candidate: string): Promise<string> {
-  let cursor = path.win32.normalize(candidate);
+  let cursor = platformPath.normalize(candidate);
   const suffix: string[] = [];
-
   for (;;) {
     try {
       await lstat(cursor);
       const resolved = await realpath(cursor);
-      return path.win32.resolve(resolved, ...suffix.reverse());
+      return platformPath.resolve(resolved, ...suffix.reverse());
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       if (code !== 'ENOENT' && code !== 'ENOTDIR') throw error;
-      const parent = path.win32.dirname(cursor);
+      const parent = platformPath.dirname(cursor);
       if (parent === cursor) throw error;
-      suffix.push(path.win32.basename(cursor));
+      suffix.push(platformPath.basename(cursor));
       cursor = parent;
     }
   }
@@ -66,22 +72,22 @@ export async function authorizePath(
 ): Promise<PathAuthorization> {
   if (!rule.operations.includes(operation)) return { allowed: false, code: 'OPERATION_NOT_ALLOWED' };
 
-  const inputError = validateWindowsPath(requestedPath);
+  const inputError = validatePlatformPath(requestedPath);
   if (inputError) return { allowed: false, code: inputError };
 
-  const rootError = validateWindowsPath(rule.root);
+  const rootError = validatePlatformPath(rule.root);
   if (rootError) return { allowed: false, code: 'ROOT_UNAVAILABLE' };
 
   try {
-    const canonicalRoot = path.win32.resolve(await realpath(rule.root));
-    const lexicalCandidate = path.win32.resolve(requestedPath);
-    const lexicalRoot = path.win32.resolve(rule.root);
+    const canonicalRoot = platformPath.resolve(await realpath(rule.root));
+    const lexicalCandidate = platformPath.resolve(requestedPath);
+    const lexicalRoot = platformPath.resolve(rule.root);
 
     if (!isWithin(lexicalRoot.toLowerCase(), lexicalCandidate.toLowerCase())) {
       return { allowed: false, code: 'OUTSIDE_ROOT' };
     }
 
-    const canonicalPath = path.win32.resolve(await resolveThroughExistingAncestor(lexicalCandidate));
+    const canonicalPath = platformPath.resolve(await resolveThroughExistingAncestor(lexicalCandidate));
     if (!isWithin(canonicalRoot.toLowerCase(), canonicalPath.toLowerCase())) {
       return { allowed: false, code: 'OUTSIDE_ROOT' };
     }

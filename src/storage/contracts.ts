@@ -51,6 +51,11 @@ export interface UserDataLocation {
   localAppData: string;
   userSid: string;
   userProfile?: string;
+  /** Runtime-selected platform identity; absent on legacy Windows fixture objects. */
+  platform?: 'windows' | 'linux';
+  uid?: number;
+  gid?: number;
+  xdgPaths?: { config: string; data: string; state: string; cache: string; runtime?: string };
 }
 
 export type StorageStatus =

@@ -11,6 +11,7 @@ import {
 } from '../src/development.js';
 
 const roots: string[] = [];
+const GIT = process.platform === 'win32' ? 'git.exe' : 'git';
 const contexts: ReturnType<typeof createOperationContext>[] = [];
 afterEach(async () => {
   for (const context of contexts.splice(0)) context.dispose();
@@ -24,13 +25,13 @@ function operation() {
 async function gitRepo(): Promise<string> {
   const root = await mkdtemp(path.join(tmpdir(), 'rcommander-git-'));
   roots.push(root);
-  execFileSync('git.exe', ['init', '-q', root]);
-  execFileSync('git.exe', ['-C', root, 'config', 'user.name', 'RCommander Test']);
-  execFileSync('git.exe', ['-C', root, 'config', 'user.email', 'rcommander-test@example.invalid']);
-  execFileSync('git.exe', ['-C', root, 'config', 'core.autocrlf', 'false']);
+  execFileSync(GIT, ['init', '-q', root]);
+  execFileSync(GIT, ['-C', root, 'config', 'user.name', 'RCommander Test']);
+  execFileSync(GIT, ['-C', root, 'config', 'user.email', 'rcommander-test@example.invalid']);
+  execFileSync(GIT, ['-C', root, 'config', 'core.autocrlf', 'false']);
   await writeFile(path.join(root, 'tracked.txt'), 'initial' + String.fromCharCode(10), 'utf8');
-  execFileSync('git.exe', ['-C', root, 'add', '--', 'tracked.txt']);
-  execFileSync('git.exe', ['-C', root, 'commit', '-m', 'initial']);
+  execFileSync(GIT, ['-C', root, 'add', '--', 'tracked.txt']);
+  execFileSync(GIT, ['-C', root, 'commit', '-m', 'initial']);
   return root;
 }
 
@@ -63,7 +64,7 @@ describe('Git development workflows', () => {
     expect(commit.commit).toMatch(/^[0-9a-f]{40,64}$/i);
     const status = await getGitStatus(root, operation());
     expect(status.entries.some((line: string) => line.includes('keep-untracked.txt'))).toBe(true);
-    expect(execFileSync('git.exe', ['-C', root, 'show', 'HEAD:tracked.txt'], { encoding: 'utf8' })).toBe('updated' + String.fromCharCode(10));
+    expect(execFileSync(GIT, ['-C', root, 'show', 'HEAD:tracked.txt'], { encoding: 'utf8' })).toBe('updated' + String.fromCharCode(10));
   });
 
   it.skipIf(process.platform !== 'win32')('creates, switches and safely deletes a branch', async () => {

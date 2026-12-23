@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { initializeUserStorageAt } from '../src/storage/journal.js';
-import { resolveUserDataLocation } from '../src/storage/windows.js';
+import { resolveUserDataLocation } from '../src/storage/platform.js';
 import { CONFIG_FILE_NAME, createProtectedJsonAt } from '../src/storage/secure-json.js';
 import { createDefaultRCommanderConfig } from '../src/setup/defaults.js';
 import type { UserDataLocation } from '../src/storage/contracts.js';
@@ -100,7 +100,21 @@ async function withHostStorageFixture(run: (location: UserDataLocation) => Promi
   const base = await mkdtemp(path.join(tmpdir(), 'rcommander-cli-host-'));
   try {
     const resolved = await resolveUserDataLocation();
-    const location: UserDataLocation = { ...resolved, root: path.win32.join(base, 'RCommander'), localAppData: base };
+    const root = path.join(base, 'RCommander');
+    const location: UserDataLocation = {
+      ...resolved,
+      root,
+      localAppData: base,
+      ...(resolved.xdgPaths ? {
+        xdgPaths: {
+          ...resolved.xdgPaths,
+          config: path.join(base, 'config'),
+          data: root,
+          state: path.join(base, 'state'),
+          cache: path.join(base, 'cache')
+        }
+      } : {})
+    };
     await initializeUserStorageAt(location);
     await createProtectedJsonAt(location, CONFIG_FILE_NAME, createDefaultRCommanderConfig());
     await run(location);

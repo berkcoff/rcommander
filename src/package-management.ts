@@ -84,13 +84,12 @@ async function runCommand(
   mutate: boolean,
   timeoutMs = MAX_COMMAND_TIMEOUT
 ): Promise<CommandResult> {
-  ensureWindows();
   operation.throwIfAborted();
   if (mutate) operation.markSideEffectStarted();
   return await new Promise<CommandResult>((resolve, reject) => {
     const child = spawn(executable, args, {
       ...(cwd === undefined ? {} : { cwd }),
-      windowsHide: true,
+      ...(process.platform === 'win32' ? { windowsHide: true } : { detached: true }),
       shell: false,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: process.env
@@ -114,13 +113,16 @@ async function runCommand(
       else resolve({ exitCode, stdout, stderr, truncated });
     };
     const killTree = () => {
-      if (child.pid) try {
+      if (process.platform === 'win32' && child.pid) try {
         const killer = spawn('taskkill.exe', ['/PID', String(child.pid), '/T', '/F'], {
           windowsHide: true, shell: false, stdio: 'ignore'
         });
         killer.unref();
       } catch { /* best-effort process-tree cleanup */ }
-      try { child.kill(); } catch { /* process may already have exited */ }
+      try {
+        if (process.platform !== 'win32' && child.pid) process.kill(-child.pid, 'SIGTERM');
+        else child.kill();
+      } catch { /* process may already have exited */ }
     };
     const abort = () => {
       killTree();
@@ -139,7 +141,9 @@ async function runCommand(
   });
 }
 async function whereCommand(name: string, operation: OperationContext): Promise<string | null> {
-  const result = await runCommand('where.exe', [name], undefined, operation, false, 10_000);
+  const result = process.platform === 'win32'
+    ? await runCommand('where.exe', [name], undefined, operation, false, 10_000)
+    : await runCommand('which', [name], undefined, operation, false, 10_000);
   return result.exitCode === 0 ? result.stdout.split(/\r?\n/).find(Boolean) ?? null : null;
 }
 async function resolveNpmScope(scope: 'project' | 'global', projectPath: string | undefined): Promise<string | undefined> {
@@ -148,11 +152,17 @@ async function resolveNpmScope(scope: 'project' | 'global', projectPath: string 
   return undefined;
 }
 async function runNpm(args: string[], cwd: string | undefined, operation: OperationContext, mutate: boolean): Promise<CommandResult> {
-  const cli = npmCliPath();
-  try { await access(cli); } catch { throw new PackageManagementError('NPM_CLI_NOT_FOUND'); }
-  return runCommand(process.execPath, [cli, ...args], cwd, operation, mutate);
+  if (process.platform === 'win32') {
+    const cli = npmCliPath();
+    try { await access(cli); } catch { throw new PackageManagementError('NPM_CLI_NOT_FOUND'); }
+    return runCommand(process.execPath, [cli, ...args], cwd, operation, mutate);
+  }
+  const executable = await whereCommand('npm', operation);
+  if (!executable) throw new PackageManagementError('NPM_CLI_NOT_FOUND');
+  return runCommand(executable, args, cwd, operation, mutate);
 }
 async function runChocolatey(args: string[], operation: OperationContext, mutate: boolean): Promise<CommandResult> {
+  ensureWindows();
   const executable = await whereCommand('choco.exe', operation);
   if (!executable) throw new PackageManagementError('CHOCOLATEY_NOT_FOUND');
   return runCommand(executable, args, undefined, operation, mutate);
@@ -171,6 +181,39 @@ function protectChocolateyPackage(packageId: string): void {
 }
 
 export async function discoverPackageManagers(operation: OperationContext) {
+  if (process.platform === 'linux') {
+    const [npmPath, apt, dpkg, snap, flatpak, dnf, pacman, zypper, corepack, pnpm, yarn] = await Promise.all([
+      whereCommand('npm', operation), whereCommand('apt-get', operation), whereCommand('dpkg', operation),
+      whereCommand('snap', operation), whereCommand('flatpak', operation), whereCommand('dnf', operation),
+      whereCommand('pacman', operation), whereCommand('zypper', operation), whereCommand('corepack', operation),
+      whereCommand('pnpm', operation), whereCommand('yarn', operation)
+    ]);
+    let npmVersion: string | null = null;
+    if (npmPath) {
+      const result = await runCommand(npmPath, ['--version'], undefined, operation, false, 15_000);
+      if (result.exitCode === 0) npmVersion = result.stdout.trim();
+    }
+    const nodeVersionResult = await runCommand(process.execPath, ['--version'], undefined, operation, false, 15_000);
+    const managers = [
+      { name: 'npm', available: Boolean(npmPath && npmVersion), path: npmPath, launcherOnPath: npmPath, version: npmVersion, mode: 'full' },
+      { name: 'apt', available: Boolean(apt), path: apt, version: null, mode: 'discovery-only' },
+      { name: 'dpkg', available: Boolean(dpkg), path: dpkg, version: null, mode: 'discovery-only' },
+      { name: 'snap', available: Boolean(snap), path: snap, version: null, mode: 'discovery-only' },
+      { name: 'flatpak', available: Boolean(flatpak), path: flatpak, version: null, mode: 'discovery-only' },
+      { name: 'dnf', available: Boolean(dnf), path: dnf, version: null, mode: 'discovery-only' },
+      { name: 'pacman', available: Boolean(pacman), path: pacman, version: null, mode: 'discovery-only' },
+      { name: 'zypper', available: Boolean(zypper), path: zypper, version: null, mode: 'discovery-only' },
+      { name: 'corepack', available: Boolean(corepack), path: corepack, version: null, mode: 'discovery-only' },
+      { name: 'pnpm', available: Boolean(pnpm), path: pnpm, version: null, mode: 'discovery-only' },
+      { name: 'yarn', available: Boolean(yarn), path: yarn, version: null, mode: 'discovery-only' }
+    ];
+    return {
+      node: { path: process.execPath, version: nodeVersionResult.exitCode === 0 ? nodeVersionResult.stdout.trim() : null, hostRuntime: true },
+      managers,
+      npmCli: { path: npmPath, version: npmVersion, execution: 'Native executable invocation; no shell' }
+    };
+  }
+  ensureWindows();
   const [npmLauncher, choco, winget, scoop, corepack, pnpm, yarn] = await Promise.all([
     whereCommand('npm.cmd', operation), whereCommand('choco.exe', operation), whereCommand('winget.exe', operation),
     whereCommand('scoop.cmd', operation), whereCommand('corepack.cmd', operation), whereCommand('pnpm.cmd', operation),

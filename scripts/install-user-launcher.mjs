@@ -92,6 +92,9 @@ async function assertOrdinaryDirectory(path) {
 }
 
 async function installLauncher(env = process.env, packageRoot = PACKAGE_ROOT) {
+  if (process.platform !== 'win32') {
+    return { state: 'SKIPPED_NATIVE_CLI' };
+  }
   if (!isGlobalNpmInstall(env)) {
     return { state: 'SKIPPED_LOCAL_INSTALL' };
   }
@@ -183,6 +186,8 @@ if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(
       process.stderr.write('RCommander launcher was not overwritten (' + result.state + '). Review the existing file: ' + result.path + '\n');
     } else if (result.state === 'ALREADY_CURRENT') {
       process.stdout.write('Per-user RCommander PowerShell launcher is already current.\n');
+    } else if (result.state === 'SKIPPED_NATIVE_CLI') {
+      process.stdout.write('Linux uses the native rcommander CLI; no PowerShell launcher is created.\n');
     } else if (result.state === 'SKIPPED_RUNTIME_NOT_READY') {
       process.stderr.write('Per-user launcher creation is deferred until the production rcommander start command is available.\n');
     }

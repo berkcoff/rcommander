@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UserDataLocation } from '../src/storage/contracts.js';
 
-vi.mock('../src/storage/windows.js', () => ({
+vi.mock('../src/storage/platform.js', () => ({
   assertNoReparsePoints: vi.fn(async () => undefined),
   verifyAcl: vi.fn(async () => undefined),
   verifyAcls: vi.fn(async () => undefined),

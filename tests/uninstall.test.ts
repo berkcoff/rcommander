@@ -30,7 +30,7 @@ async function fixture(): Promise<{ location: UserDataLocation; platform: Uninst
 }
 afterEach(async () => { await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true }))); });
 
-describe('D5-D uninstall inventory and deletion', () => {
+describe.skipIf(process.platform !== 'win32')('D5-D Windows uninstall inventory and deletion', () => {
   it('lists only recognized product files and dry-run inspection does not mutate them', async () => {
     const { location, platform } = await fixture();
     await writeFile(path.join(location.root, 'setup-journal.json'), '{"test":true}');

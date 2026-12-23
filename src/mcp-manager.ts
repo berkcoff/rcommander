@@ -4,7 +4,8 @@ import { lookup as dnsLookup } from 'node:dns';
 import { isIP } from 'node:net';
 import { promisify } from 'node:util';
 import path from 'node:path';
-import { lstat } from 'node:fs/promises';
+import { access, lstat, realpath } from 'node:fs/promises';
+import { constants as fsConstants } from 'node:fs';
 import * as z from 'zod/v4';
 import { StreamableHTTPClientTransport, type Transport } from '@modelcontextprotocol/client';
 import { BridgeError, McpBridge, type BridgeConnectedHook } from './mcp-bridge/bridge.js';
@@ -17,7 +18,8 @@ import { createOperationContext, runBoundedOperation, OperationTracker, type Ope
 import { HostLifecycle } from './operations/host-lifecycle.js';
 import { getProcessDetails, waitForProcess } from './processes.js';
 import { readManagedText, writeManagedTextAtomic } from './storage/managed-files.js';
-import { assertNoReparsePoints } from './storage/windows.js';
+import { assertNoReparsePoints } from './storage/platform.js';
+import { getSecretProvider, SecretProviderError } from './secrets/index.js';
 
 const execFile = promisify(execFileCallback);
 const CONFIG_PATH = ['mcp.json'] as const;
@@ -215,9 +217,30 @@ export const validateMcpHttpEndpoint = validateHttpEndpoint;
 
 async function resolveExecutable(command: string, signal?: AbortSignal): Promise<string> {
   if (signal?.aborted) throw signal.reason ?? new McpManagerError('MCP_OPERATION_CANCELLED');
+  if (process.platform === 'linux') {
+    if (/[\/]/.test(command) && !path.isAbsolute(command)) throw new McpManagerError('MCP_STDIO_COMMAND_MUST_BE_ABSOLUTE');
+    const candidates = path.isAbsolute(command)
+      ? [command]
+      : (process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin').split(path.delimiter).filter(path.isAbsolute).map((directory) => path.join(directory, command));
+    for (const candidate of candidates) {
+      if (signal?.aborted) throw signal.reason ?? new McpManagerError('MCP_OPERATION_CANCELLED');
+      try {
+        const canonical = await realpath(candidate);
+        await assertNoReparsePoints(canonical);
+        const info = await lstat(canonical);
+        if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o111) === 0 || (info.mode & 0o022) !== 0) continue;
+        const uid = process.geteuid?.();
+        if (info.uid !== 0 && info.uid !== uid) continue;
+        await access(canonical, fsConstants.X_OK);
+        return canonical;
+      } catch { /* Try the next PATH candidate; unsafe candidates are never launched. */ }
+    }
+    throw new McpManagerError('MCP_STDIO_EXECUTABLE_NOT_FOUND');
+  }
+  if (process.platform !== 'win32') throw new McpManagerError('MCP_STDIO_EXECUTABLE_NOT_ALLOWED');
   let candidate = command;
   if (!path.isAbsolute(candidate)) {
-    if (/[\\/]/.test(candidate)) throw new McpManagerError('MCP_STDIO_COMMAND_MUST_BE_ABSOLUTE');
+    if (candidate.includes('/') || candidate.includes('\\')) throw new McpManagerError('MCP_STDIO_COMMAND_MUST_BE_ABSOLUTE');
     try {
       const result = await execFile('where.exe', [candidate], { windowsHide: true, timeout: 5000, maxBuffer: 16 * 1024, ...(signal ? { signal } : {}) });
       candidate = result.stdout.split(/\r?\n/).map((line) => line.trim()).find(Boolean) ?? '';
@@ -234,52 +257,28 @@ async function resolveExecutable(command: string, signal?: AbortSignal): Promise
   return path.resolve(candidate);
 }
 
-const CREDENTIAL_SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
-$definition = @'
-using System;
-using System.Runtime.InteropServices;
-[StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-public struct RCommanderCredential { public UInt32 Flags; public UInt32 Type; public string TargetName; public string Comment; public Int64 LastWritten; public UInt32 CredentialBlobSize; public IntPtr CredentialBlob; public UInt32 Persist; public UInt32 AttributeCount; public IntPtr Attributes; public string TargetAlias; public string UserName; }
-public static class RCommanderCredentialApi { [DllImport("Advapi32.dll", EntryPoint="CredReadW", CharSet=CharSet.Unicode, SetLastError=true)] public static extern bool CredRead(string target, UInt32 type, UInt32 flags, out IntPtr credential); [DllImport("Advapi32.dll", EntryPoint="CredFree")] public static extern void CredFree(IntPtr credential); }
-'@
-Add-Type -TypeDefinition $definition
-$target = $env:RCOMMANDER_CREDENTIAL_TARGET
-if ($target -notmatch '^RCommander-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$') { throw 'Credential target rejected.' }
-$pointer = [IntPtr]::Zero
-if (-not [RCommanderCredentialApi]::CredRead($target, 1, 0, [ref]$pointer)) { $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error(); if ($code -eq 1168) { [Console]::WriteLine('MISSING'); exit 0 }; throw "Credential read failed: $code" }
-try {
-  $credential = [Runtime.InteropServices.Marshal]::PtrToStructure($pointer, [type][RCommanderCredential])
-  if ($credential.CredentialBlobSize -lt 2 -or $credential.CredentialBlobSize -gt 2560 -or ($credential.CredentialBlobSize % 2) -ne 0) { throw 'Credential blob size rejected.' }
-  $bytes = New-Object byte[] $credential.CredentialBlobSize
-  [Runtime.InteropServices.Marshal]::Copy($credential.CredentialBlob, $bytes, 0, $bytes.Length)
-  try { [Console]::WriteLine([Convert]::ToBase64String($bytes)) } finally { [Array]::Clear($bytes, 0, $bytes.Length) }
-} finally { [RCommanderCredentialApi]::CredFree($pointer) }`;
-
 async function readCredential(target: string, signal?: AbortSignal): Promise<string> {
   if (signal?.aborted) throw signal.reason ?? new McpManagerError('MCP_OPERATION_CANCELLED');
-  if (process.platform !== 'win32') throw new McpManagerError('MCP_CREDENTIAL_MANAGER_UNAVAILABLE');
-  if (!/^RCommander-MCP-[a-z0-9-]{1,32}-[A-Z_][A-Z0-9_]{0,63}$/.test(target)) throw new McpManagerError('MCP_CREDENTIAL_TARGET_INVALID');
-  const safeEnv: NodeJS.ProcessEnv = {};
-  for (const name of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'ProgramData', 'PATH']) {
-    const value = process.env[name];
-    if (value) safeEnv[name] = value;
-  }
-  safeEnv.RCOMMANDER_CREDENTIAL_TARGET = target;
   try {
-    const result = await execFile('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', CREDENTIAL_SCRIPT], { windowsHide: true, timeout: 5000, maxBuffer: 8 * 1024, env: safeEnv, encoding: 'utf8', ...(signal ? { signal } : {}) });
-    const encoded = result.stdout.trim();
-    if (encoded === 'MISSING') throw new McpManagerError('MCP_CREDENTIAL_MISSING');
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) throw new McpManagerError('MCP_CREDENTIAL_READ_FAILED');
-    const bytes = Buffer.from(encoded, 'base64');
-    try {
-      const value = bytes.toString('utf16le').replace(/\0+$/, '');
-      if (!value) throw new McpManagerError('MCP_CREDENTIAL_EMPTY');
-      return value;
-    } finally { bytes.fill(0); }
+    return await getSecretProvider().read(target, 'mcp-server', signal);
   } catch (error) {
     if (signal?.aborted) throw signal.reason ?? new McpManagerError('MCP_OPERATION_CANCELLED');
-    if (error instanceof McpManagerError) throw error;
-    throw new McpManagerError('MCP_CREDENTIAL_READ_FAILED');
+    if (error instanceof SecretProviderError) {
+      const mapped: Record<string, string> = {
+        SECRET_ABSENT: 'MCP_CREDENTIAL_MISSING',
+        SECRET_EMPTY: 'MCP_CREDENTIAL_EMPTY',
+        SECRET_TARGET_INVALID: 'MCP_CREDENTIAL_TARGET_INVALID',
+        SECRET_STORE_LOCKED: 'MCP_CREDENTIAL_STORE_LOCKED',
+        SECRET_STORE_UNAVAILABLE: 'MCP_CREDENTIAL_MANAGER_UNAVAILABLE',
+        SECRET_TOOL_UNAVAILABLE: 'MCP_CREDENTIAL_PROVIDER_UNAVAILABLE',
+        SECRET_OUTPUT_TOO_LARGE: 'MCP_CREDENTIAL_READ_FAILED',
+        SECRET_OPERATION_TIMEOUT: 'MCP_CREDENTIAL_READ_TIMEOUT',
+        SECRET_OPERATION_CANCELLED: 'MCP_OPERATION_CANCELLED',
+        SECRET_READ_FAILED: 'MCP_CREDENTIAL_READ_FAILED'
+      };
+      throw new McpManagerError(mapped[error.code] ?? 'MCP_CREDENTIAL_READ_FAILED', { cause: error });
+    }
+    throw new McpManagerError('MCP_CREDENTIAL_READ_FAILED', { cause: error });
   }
 }
 
@@ -300,7 +299,10 @@ function validateConfigForId(id: string, config: ServerConfig): void {
 
 function safeChildEnvironment(config: Extract<ServerConfig, { transport: 'stdio' }>, credentials: Record<string, string>): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const name of ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'ProgramData', 'PATH', 'PATHEXT', 'COMSPEC', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN']) {
+  const inheritedNames = process.platform === 'linux'
+    ? ['HOME', 'PATH', 'TMPDIR', 'LANG', 'LC_ALL', 'LC_CTYPE', 'USER', 'LOGNAME', 'SHELL', 'XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_STATE_HOME', 'XDG_CACHE_HOME', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'WAYLAND_DISPLAY']
+    : ['SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'ProgramData', 'PATH', 'PATHEXT', 'COMSPEC', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN'];
+  for (const name of inheritedNames) {
     const value = process.env[name];
     if (value) result[name] = value;
   }

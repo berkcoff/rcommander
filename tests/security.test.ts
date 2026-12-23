@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { applyAndVerifyAcl, resolveUserDataLocation } from '../src/storage/windows.js';
+import { applyAndVerifyAcl, resolveUserDataLocation } from '../src/storage/platform.js';
 import {
   ApprovalBroker,
   DenyingApprovalChannel,
@@ -55,10 +55,10 @@ function makeConfig(overrides: Partial<RCommanderConfig> = {}): RCommanderConfig
           pathRuleIds: [], commandProfileIds: []
         }
       ],
-      pathRules: [{ id: 'project-root', root: 'C:\\work\\project', operations: ['read', 'write'] }],
+      pathRules: [{ id: 'project-root', root: process.platform === 'win32' ? 'C:\\work\\project' : '/tmp/rcommander-project', operations: ['read', 'write'] }],
       commandProfiles: [{
-        id: 'build', executable: 'C:\\Program Files\\nodejs\\node.exe',
-        workingDirectory: 'C:\\work\\project', shell: false,
+        id: 'build', executable: process.platform === 'win32' ? 'C:\\Program Files\\nodejs\\node.exe' : '/usr/bin/node',
+        workingDirectory: process.platform === 'win32' ? 'C:\\work\\project' : '/tmp/rcommander-project', shell: false,
         arguments: { target: { kind: 'string', required: true, allowedValues: ['test', 'build'], maxLength: 16 } },
         timeoutMs: 30000, maxOutputBytes: 65536
       }],
@@ -184,11 +184,13 @@ describe('filesystem path guard', () => {
   it('rejects traversal, UNC, device paths, alternate streams and unapproved operations', async () => {
     const root = await makeTempDirectory();
     const rule: PathRule = { id: 'temp', root, operations: ['read'] };
-    expect(await authorizePath(rule, 'read', root + '\\..\\escape.txt')).toMatchObject({ allowed: false, code: 'TRAVERSAL' });
-    expect(await authorizePath(rule, 'read', '\\\\server\\share\\file.txt')).toMatchObject({ allowed: false, code: 'UNC_NOT_ALLOWED' });
-    expect(await authorizePath(rule, 'read', '\\\\?\\C:\\Windows\\win.ini')).toMatchObject({ allowed: false, code: 'DEVICE_PATH' });
-    expect(await authorizePath(rule, 'read', path.join(root, 'file.txt:stream'))).toMatchObject({ allowed: false, code: 'ADS_NOT_ALLOWED' });
-    expect(await authorizePath(rule, 'read', path.join(root, 'CON.txt'))).toMatchObject({ allowed: false, code: 'RESERVED_NAME' });
+    expect(await authorizePath(rule, 'read', process.platform === 'win32' ? root + '\\..\\escape.txt' : root + path.sep + '..' + path.sep + 'escape.txt')).toMatchObject({ allowed: false, code: 'TRAVERSAL' });
+    expect(await authorizePath(rule, 'read', process.platform === 'win32' ? '\\\\server\\share\\file.txt' : '//server/share/file.txt')).toMatchObject({ allowed: false, code: 'UNC_NOT_ALLOWED' });
+    expect(await authorizePath(rule, 'read', process.platform === 'win32' ? '\\\\?\\C:\\Windows\\win.ini' : '/dev/null')).toMatchObject({ allowed: false, code: 'DEVICE_PATH' });
+    if (process.platform === 'win32') {
+      expect(await authorizePath(rule, 'read', path.join(root, 'file.txt:stream'))).toMatchObject({ allowed: false, code: 'ADS_NOT_ALLOWED' });
+      expect(await authorizePath(rule, 'read', path.join(root, 'CON.txt'))).toMatchObject({ allowed: false, code: 'RESERVED_NAME' });
+    }
     expect(await authorizePath(rule, 'delete', path.join(root, 'file.txt'))).toMatchObject({ allowed: false, code: 'OPERATION_NOT_ALLOWED' });
   });
 
@@ -217,8 +219,8 @@ describe('filesystem path guard', () => {
 describe('command profile validation', () => {
   const profile: CommandProfile = {
     id: 'build',
-    executable: 'C:\\Program Files\\nodejs\\node.exe',
-    workingDirectory: 'C:\\work\\project',
+    executable: process.platform === 'win32' ? 'C:\\Program Files\\nodejs\\node.exe' : '/usr/bin/node',
+    workingDirectory: process.platform === 'win32' ? 'C:\\work\\project' : '/tmp/rcommander-project',
     shell: false,
     arguments: {
       target: { kind: 'string', required: true, allowedValues: ['test', 'build'], maxLength: 16 },
@@ -229,20 +231,20 @@ describe('command profile validation', () => {
   };
 
   it('returns a fixed executable and argument vector without a shell', () => {
-    expect(validateCommandInvocation(profile, { target: 'test', verbose: true }, 'C:\\work\\project')).toMatchObject({
+    expect(validateCommandInvocation(profile, { target: 'test', verbose: true }, profile.workingDirectory)).toMatchObject({
       valid: true, shell: false, args: ['test', 'true']
     });
   });
 
   it('rejects unknown, missing, invalid and shell-like arguments', () => {
-    expect(validateCommandInvocation(profile, { target: 'test', arbitrary: 'x' }, 'C:\\work\\project')).toMatchObject({ valid: false, code: 'UNKNOWN_ARGUMENT' });
-    expect(validateCommandInvocation(profile, {}, 'C:\\work\\project')).toMatchObject({ valid: false, code: 'MISSING_ARGUMENT' });
-    expect(validateCommandInvocation(profile, { target: 'clean' }, 'C:\\work\\project')).toMatchObject({ valid: false, code: 'INVALID_ARGUMENT' });
-    expect(validateCommandInvocation(profile, { target: 'test&whoami' }, 'C:\\work\\project')).toMatchObject({ valid: false, code: 'INVALID_ARGUMENT' });
+    expect(validateCommandInvocation(profile, { target: 'test', arbitrary: 'x' }, profile.workingDirectory)).toMatchObject({ valid: false, code: 'UNKNOWN_ARGUMENT' });
+    expect(validateCommandInvocation(profile, {}, profile.workingDirectory)).toMatchObject({ valid: false, code: 'MISSING_ARGUMENT' });
+    expect(validateCommandInvocation(profile, { target: 'clean' }, profile.workingDirectory)).toMatchObject({ valid: false, code: 'INVALID_ARGUMENT' });
+    expect(validateCommandInvocation(profile, { target: 'test&whoami' }, profile.workingDirectory)).toMatchObject({ valid: false, code: 'INVALID_ARGUMENT' });
   });
 
   it('rejects working directories outside the profile', () => {
-    expect(validateCommandInvocation(profile, { target: 'test' }, 'C:\\Windows')).toMatchObject({
+    expect(validateCommandInvocation(profile, { target: 'test' }, process.platform === 'win32' ? 'C:\\Windows' : '/tmp/elsewhere')).toMatchObject({
       valid: false, code: 'WORKING_DIRECTORY_OUTSIDE_PROFILE'
     });
   });
@@ -412,7 +414,7 @@ describe('redaction and audit chain', () => {
       schemaVersion: 1, eventId: 'legacy', timestamp: '2026-12-05T00:00:00.000Z',
       principal: 'local-owner', toolName: 'test', action: 'read', decision: 'allow',
       policyVersion: 'v1', resultCode: 'OK', previousHash: '0'.repeat(64), hash: '0'.repeat(64)
-    }) + '\n', 'utf8');
+    }) + '\n', { encoding: 'utf8', mode: 0o600 });
     const identity = await resolveUserDataLocation();
     await applyAndVerifyAcl(file, 'file', identity.userSid);
 
